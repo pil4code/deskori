@@ -480,7 +480,9 @@ internal static class OpenWindows
             var moved = result.Before.Select(b => b.Window).ToHashSet();
             KeepFront(front, moved);
             // Each goes behind the one before it. Then the order is right even when one of them is slow to follow.
-            nint above = behind;
+            // An app in use that is not part of the layout stays above it, except the desktop itself, which is below everything.
+            bool stays = behind == 0 && front != 0 && !moved.Contains(front) && (Long(front, ExStyle) & Topmost) == 0 && Class(front) is not ("Progman" or "WorkerW");
+            nint above = stays ? front : behind;
             foreach (var pair in pairs.Where(p => p.At >= 0 && p.Saved.State != "min"))
             {
                 nint window = (nint)long.Parse(open[pair.At].Id, CultureInfo.InvariantCulture);

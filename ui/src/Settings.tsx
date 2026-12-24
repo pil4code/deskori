@@ -56,7 +56,7 @@ export function SettingsPage(){
     </section>
     <section className="panel">
       <PanelTitle title="Local data" icon={ShieldCheck}/>
-      <p>Notes, reminders, habits, snippets, rules, preferences and recent Deskori alerts are saved for your Windows account. Clipboard history is encrypted. Nothing is sent online. Other apps’ notifications are never saved in your workspace. Live PC readings are held in memory.</p>
+      <p>Notes, reminders, habits, snippets, rules, preferences and recent Deskori alerts are saved for your Windows account. Clipboard history is encrypted. None of it is sent online. Other apps’ notifications are never saved in your workspace. Live PC readings are held in memory.</p>
       <Setting label="Backup" sub="One readable file with your notes, reminders, habits, snippets, rules, profiles, window layouts and settings. Clipboard history and running timers are not included.">
         <AsyncButton small run={async()=>{if(await rpc('backup.save'))toast('Backup saved')}}>Save a backup</AsyncButton>
         <Button small onClick={()=>confirmAction('Restore a backup?','Everything Deskori has saved, including notes, reminders, habits, snippets, rules, profiles, window layouts, game shortcuts and settings, is replaced by the file. Global shortcuts, running timers and clipboard history stay. A copy of what you have now is kept in the data folder.','Choose a file',async()=>{if(await rpc('backup.load'))toast('Backup restored')},true)}>Restore</Button><Button small tone="quiet" onClick={()=>act('backup.folder')}>Open folder</Button></Setting>

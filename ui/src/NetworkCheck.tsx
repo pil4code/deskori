@@ -18,7 +18,7 @@ export function NetworkCheckPanel(){
  const r=result?.reading,v=result?.verdict,Icon=v&&icons[v.state]
  const steps=r?.connected?[
    {name:'Router',icon:Router,value:!r.hasRouter?'Not found':r.router===null?'Does not answer':ms(r.router)+(r.lost?', '+r.lost+'% lost':'')},
-   {name:'Finding websites',icon:Search,value:r.lookup===null?'Failed':ms(r.lookup)},
+   {name:'Finding websites',icon:Search,value:r.lookup===null?r.internet===null?'Failed':'Through a proxy':ms(r.lookup)},
    {name:'Internet',icon:Globe2,value:r.internet===null?'Failed':r.signIn?'Sign-in needed':ms(r.internet)},
  ]:[]
  return <section className="panel netCheck" aria-label="Connection check">

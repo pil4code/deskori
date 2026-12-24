@@ -1,14 +1,71 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+
 namespace Deskori.Core;
 
 /// <param name="Router">Average answer time in ms. Null: no answer.</param>
-/// <param name="Lookup">How long finding an address took. Null: failed.</param>
+/// <param name="Lookup">How long finding an address took. Null: failed, or left to a proxy when the internet answers.</param>
 /// <param name="Internet">Average time to connect. Null: failed.</param>
 /// <param name="SignIn">Something else answered in place of the test page, such as a hotel's sign-in page.</param>
 internal sealed record NetworkReading(bool Connected, bool HasRouter, int? Router, int Lost, int? Lookup, int? Internet, int Jitter, bool SignIn);
+/// <param name="Real">A network card, not a VPN or another adapter made by software that says so.</param>
+/// <param name="Used">Windows sends internet traffic through it.</param>
+internal sealed record NetworkWay(IPAddress[] Gateways, bool Real, bool Used);
 internal sealed record NetworkVerdict(string State, string Title, string Advice);
 
 internal static class NetworkCheck
 {
+    /// <summary>The router in this home or office. Virtual adapters have gateways too, and a VPN hides the real one behind its own.</summary>
+    public static IPAddress? Router(IEnumerable<NetworkWay> ways) => ways.OrderByDescending(w => w.Real).ThenByDescending(w => w.Used)
+        .SelectMany(w => w.Gateways).Where(a => !a.Equals(IPAddress.Any) && !a.Equals(IPAddress.IPv6Any))
+        .OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).FirstOrDefault();
+
+    /// <summary>Average time to connect and how much it varies. Null: no answer.</summary>
+    public static async Task<(int? Average, int Jitter)> Connect(IPAddress[] addresses, int port, CancellationToken stop)
+    {
+        const int Limit = 2500;
+        async Task<int?> Once(IPAddress address)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            limit.CancelAfter(Limit);
+            using var client = new TcpClient(address.AddressFamily);
+            var watch = Stopwatch.StartNew();
+            try { await client.ConnectAsync(address, port, limit.Token); return (int)watch.ElapsedMilliseconds; }
+            catch (Exception e) when (e is SocketException || e is OperationCanceledException && !stop.IsCancellationRequested) { return null; }
+        }
+        // All at the same time, like a browser. One after the other, broken IPv6 would use up the time of an IPv4 that works.
+        var some = addresses.GroupBy(a => a.AddressFamily).SelectMany(g => g.Take(2)).ToArray();
+        for (int tries = 0; tries < 2; tries++)
+        {
+            var first = await Task.WhenAll(some.Select(Once));
+            if (first.Min() is not { } best) continue;
+            List<int> times = [best];
+            var address = some[Array.IndexOf(first, best)];
+            for (int i = 0; i < 4; i++) times.Add(await Once(address) ?? Limit); // one that gets lost is slow, not absent
+            return ((int)Math.Round(times.Average()), times.Max() - times.Min());
+        }
+        return (null, 0);
+    }
+
+    /// <summary>Asks for a page with a known text. True: it came. False: something else answered, such as a sign-in page. Null: no useful answer.</summary>
+    public static async Task<bool?> Page(HttpClient web, string address, string expected, CancellationToken stop)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(5000);
+        try
+        {
+            using var reply = await web.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            if (!reply.IsSuccessStatusCode) return (int)reply.StatusCode is >= 300 and < 400 or 511 ? false : null;
+            // Only the start is needed. Sign-in pages can be large.
+            using var body = await reply.Content.ReadAsStreamAsync(limit.Token);
+            var start = new byte[expected.Length + 64];
+            int length = await body.ReadAtLeastAsync(start, start.Length, false, limit.Token);
+            return System.Text.Encoding.UTF8.GetString(start, 0, length).Trim() == expected;
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException || e is OperationCanceledException && !stop.IsCancellationRequested) { return null; }
+    }
+
     /// <summary>Says where the connection stops, in the order a person would check it.</summary>
     public static NetworkVerdict Judge(NetworkReading r)
     {

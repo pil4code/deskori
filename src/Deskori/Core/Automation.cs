@@ -117,6 +117,9 @@ public static class Automation
     public static Rule[] BatteryRules(IEnumerable<Rule> rules, int before, int now) =>
         rules.Where(r => r is { Enabled: true, When: "battery" } && int.Parse(r.Value, CultureInfo.InvariantCulture) is var limit && before > limit && now <= limit).ToArray();
 
+    /// <summary>Plugged in now, or while the PC slept or Deskori was closed. Readings can go up a little without that.</summary>
+    public static bool Charged(string level, int now) => now > 100 || now > Math.Min(int.Parse(level, CultureInfo.InvariantCulture) + 5, 99);
+
     public static Rule[] DueTimes(IEnumerable<Rule> rules, DateTimeOffset last, DateTimeOffset now, TimeZoneInfo? zone = null) => rules.Where(r =>
     {
         if (!r.Enabled || r.When != "time" || now <= last ||

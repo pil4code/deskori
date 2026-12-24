@@ -95,6 +95,7 @@ internal sealed partial class MainWindow
                 return null;
             case "sleep.start":
                 bedtime = SleepTimer.Start(p.Text("action"), p.GetProperty("minutes").GetInt32(), DateTimeOffset.Now);
+                awayTimer = null; // this one was chosen by hand
                 CloseNotice();
                 Push("runtime", Runtime());
                 return null;
