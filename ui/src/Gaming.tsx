@@ -106,7 +106,7 @@ export function GamingPage(){
        const linked=state.presets.find(p=>p.id===item.profileId)
        return <div className="shortcut" key={item.id}>
          <button className="launch" title={'Launch '+item.name+(linked?' with '+linked.name:'')} onClick={()=>act('shortcut.launch',{id:item.id})}>
-          {item.icon?<img src={item.icon} alt=""/>:<BadgeIcon icon={Gamepad2}/>}<span className="grow"><strong className="ellipsis">{item.name}</strong><small>{linked?.name||'Launch'}</small></span><ArrowUpRight size={15}/>
+          {item.icon?<img src={item.icon} alt=""/>:<BadgeIcon icon={Gamepad2}/>}<span className="grow"><strong className="ellipsis">{item.name}</strong><small className="ellipsis">{linked?.name||'Launch'}</small></span><ArrowUpRight size={15}/>
          </button>
          <IconButton icon={MoreHorizontal} label={'Edit shortcut '+item.name} onClick={()=>pop({kind:'shortcut',item})}/>
        </div>

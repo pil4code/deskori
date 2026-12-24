@@ -192,7 +192,7 @@ export function TextPage(){
  useEffect(()=>{show=setTab;return ()=>{show=null}},[])
  return <>
   <PageTitle title="Text tools" sub="Everything here happens on this PC.">{tab==='snippets'&&<Button icon={Plus} tone="primary" onClick={()=>pop({kind:'snippet'})}>New snippet</Button>}</PageTitle>
-  <div className="textTabs"><Segments label="Text tools" items={tabs} value={tab} set={next=>{last=next;setTab(next)}}/></div>
+  <div className="toolbar"><Segments label="Text tools" items={tabs} value={tab} set={next=>{last=next;setTab(next)}}/></div>
   <View/>
  </>
 }

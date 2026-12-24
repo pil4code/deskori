@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {memo,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {CloudDownload,Copy,Crop,FolderOpen,ImageOff,Images,Monitor,Pencil,Pin,PinOff,RefreshCw,ScanText,Trash2} from 'lucide-react'
 import {act,confirmAction,pop,report,rpc,toast,useHub} from './bridge'
 import {capacity,dateKey,time} from './format'
@@ -25,17 +25,17 @@ function title(shot:Shot,use24Hour:boolean){
  return own?time(shot.at,use24Hour)+(own[1]?' · Edited':''):shot.name.replace(/\.[^.]+$/,'')
 }
 
-function Card({shot,removed}:{shot:Shot;removed:()=>void}){
- const {state:{settings:{use24Hour}}}=useHub()
+/** Hundreds can be listed, so a card is only drawn again when its own picture changes. */
+const Card=memo(function Card({shot,day,use24Hour,removed}:{shot:Shot;day:string;use24Hour:boolean;removed:(name:string)=>void}){
  const [broken,setBroken]=useState(false)
- const name=title(shot,use24Hour),label=name+', '+dayName(dateKey(new Date(shot.at)))
+ const name=title(shot,use24Hour),label=name+', '+day
  const url='shots/thumb/'+encodeURIComponent(shot.name)+'?v='+Date.parse(shot.at)
  useEffect(()=>setBroken(false),[url])
  async function readText(){
    const text=await rpc<string>('shots.text',{name:shot.name})
    if(text)toast('Text copied',text.length>90?text.slice(0,90)+'…':text);else toast('No text found','This picture has no text that Windows can read.')
  }
- const recycle=()=>confirmAction('Move to Recycle Bin?','“'+shot.name+'” is moved to the Recycle Bin. You can get it back from there.','Move to Recycle Bin',async()=>{await rpc('shots.recycle',{name:shot.name});removed();toast('Moved to Recycle Bin')},true)
+ const recycle=()=>confirmAction('Move to Recycle Bin?','“'+shot.name+'” is moved to the Recycle Bin. You can get it back from there.','Move to Recycle Bin',async()=>{await rpc('shots.recycle',{name:shot.name});removed(shot.name);toast('Moved to Recycle Bin')},true)
  return <li className="shotCard">
   <div className="shotFrame">
    <button type="button" className={'shotOpen'+(shot.width&&shot.width<360&&shot.height<230?' little':'')} title={shot.name} aria-label={'Edit '+label} onClick={()=>pop({kind:'shot',name:shot.name})}>
@@ -52,7 +52,7 @@ function Card({shot,removed}:{shot:Shot;removed:()=>void}){
   </div>
   <div className="shotInfo"><div className="grow"><h3 className="ellipsis" title={shot.name}>{name}</h3><p className="ellipsis">{shot.width?shot.width+' × '+shot.height+' · ':''}{capacity(shot.size)}</p></div><Pencil size={14} className="muted" aria-hidden="true"/></div>
  </li>
-}
+})
 
 const delays=[['0','Now'],['3','3 sec'],['5','5 sec'],['10','10 sec']] as const
 function NewShot({pins}:{pins:number}){
@@ -75,9 +75,10 @@ function NewShot({pins}:{pins:number}){
 }
 
 export function CapturesPage(){
- const {shotsRevision}=useHub()
+ const {shotsRevision,state:{settings:{use24Hour}}}=useHub()
  const [list,setList]=useState<List|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const turn=useRef(0)
+ const removed=useCallback((name:string)=>setList(old=>old&&{...old,items:old.items.filter(o=>o.name!==name)}),[])
  /** The first page again, keeping older pictures that were already loaded. */
  async function load(fresh=false){
    const mine=++turn.current
@@ -102,16 +103,15 @@ export function CapturesPage(){
      if(mine===turn.current)setList(old=>{const known=new Set(old!.items.map(s=>s.name));return {...next,items:[...old!.items,...next.items.filter(s=>!known.has(s.name))].sort(byAge)}})
    }catch(e){report(e)}finally{setBusy(false)}
  }
- const days=new Map<string,Shot[]>()
- for(const shot of list?.items??[]){const key=dateKey(new Date(shot.at));days.set(key,[...days.get(key)??[],shot])}
+ const days=useMemo(()=>{const all=new Map<string,Shot[]>();for(const shot of list?.items??[]){const key=dateKey(new Date(shot.at));all.set(key,[...all.get(key)??[],shot])}return all},[list])
  return <>
   <PageTitle title="Captures" sub="Your screenshots, ready to edit, copy or pin."><IconButton icon={RefreshCw} label="Refresh pictures" onClick={()=>load(true)}/><Button icon={FolderOpen} onClick={()=>act('capture.folder')}>Open folder</Button></PageTitle>
   <div className="stack">
    <NewShot pins={list?.pins??0}/>
    {error?<section className="panel"><Failed error={error} retry={()=>load(true)}/></section>:!list?<Loading label="Looking for your pictures"/>:!list.items.length?
     <section className="panel"><Empty icon={Images} title="No captures yet" sub="Screenshots you take with Deskori appear here. They are saved in Pictures, in the Deskori folder."/></section>:<>
-    {[...days].map(([day,shots])=><section key={day} className="shotDay" aria-label={dayName(day)}><h2>{dayName(day)}</h2>
-      <ul className="shotGrid">{shots.map(s=><Card key={s.name} shot={s} removed={()=>setList(old=>old&&{...old,items:old.items.filter(o=>o.name!==s.name)})}/>)}</ul></section>)}
+    {[...days].map(([key,shots])=>{const day=dayName(key);return <section key={key} className="shotDay" aria-label={day}><h2>{day}</h2>
+      <ul className="shotGrid">{shots.map(s=><Card key={s.name} shot={s} day={day} use24Hour={use24Hour} removed={removed}/>)}</ul></section>})}
     {list.items.length<list.total&&<div className="more shotMore"><p>{list.items.length.toLocaleString('en-US')} of {plural(list.total,'picture','pictures')}</p><Button disabled={busy} aria-busy={busy||undefined} onClick={more}>Show more</Button></div>}
    </>}
   </div>

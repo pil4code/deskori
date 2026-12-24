@@ -135,7 +135,8 @@ export function CityDialog(){
 export function ClockPage(){
  const [tab,setTab]=useState<Tab>(lastTab)
  return <>
-  <PageTitle title="Clock" sub="Timers, a stopwatch and the time in other places."><Segments label="Clock view" value={tab} set={v=>{lastTab=v;setTab(v)}} items={[['timers','Timers'],['stopwatch','Stopwatch'],['world','World clock']]}/></PageTitle>
+  <PageTitle title="Clock" sub="Timers, a stopwatch and the time in other places."/>
+  <div className="toolbar"><Segments label="Clock view" value={tab} set={v=>{lastTab=v;setTab(v)}} items={[['timers','Timers'],['stopwatch','Stopwatch'],['world','World clock']]}/></div>
   {tab==='timers'?<Timers/>:tab==='stopwatch'?<Stopwatch/>:<World/>}
  </>
 }

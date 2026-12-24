@@ -140,6 +140,11 @@ internal sealed partial class MainWindow
             t.Check(Near(one.Seen(), first) && Near(two.Seen(), second) && result.GetProperty("placed").GetInt32() == 2, "a layout comes back, also after a title changed");
             t.Check(result.GetProperty("missing")[0].GetProperty("title").GetString() == "Needs room", "a closed window is reported");
 
+            await t.Api("wins.place", new { id = one.Id, zone = "right" });
+            await t.Api("rule.save", new { name = "Desk", enabled = true, when = "device", value = "Dock", @do = "layout", target = layout.Id, undo = false });
+            await RunRule(store.Current.Rules.Single(r => r.Name == "Desk"));
+            t.Check(Near(one.Seen(), first) && store.Current.Alerts[0].Body.StartsWith("Check layout restored"), "a rule restores a layout");
+
             // A maximized window comes back behind the one that was above it.
             async Task<bool> Above() { var ids = (await Task.Run(OpenWindows.Read)).Select(w => w.Id).ToList(); return ids.IndexOf(one.Id) < ids.IndexOf(two.Id); }
             await t.Api("wins.place", new { id = two.Id, zone = "full" });

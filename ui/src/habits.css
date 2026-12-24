@@ -47,7 +47,7 @@
 .panel.habitStrip{display:flex;align-items:center;gap:12px;padding-block:10px;min-height:52px}
 .habitStrip .heading{flex-shrink:0}
 .habitChips{display:flex;gap:8px;flex:1;min-width:0;justify-content:flex-end}
-.habitChips button{display:flex;align-items:center;gap:7px;min-width:0;height:32px;padding:0 12px;border-radius:16px;font-size:12.5px;font-weight:530;background:var(--wash);border:1px solid var(--line)}
+.habitChips button{display:flex;align-items:center;gap:7px;min-width:78px;max-width:180px;height:32px;padding:0 12px;border-radius:16px;font-size:12.5px;font-weight:530;background:var(--wash);border:1px solid var(--line)}
 .habitChips button:hover{background:var(--hover)}
 .habitChips svg{color:var(--ink)}
 .habitChips small{font-size:11.5px;color:var(--secondary);font-variant-numeric:tabular-nums}
