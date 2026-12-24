@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {AlarmClock,CalendarCheck2,CalendarDays,Check,Clock3,ListChecks,Plus,Repeat2,Trash2} from 'lucide-react'
 import {act,confirmAction,pop,rpc,toast,useHub} from './bridge'
+import {parseReminder} from './smart'
 import {dateKey,due,sorted,timeKey,when} from './format'
 import {Button,CheckCircle,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,SearchBox,Segments} from './shared'
 import type {Reminder} from './types'
@@ -30,9 +31,11 @@ export function ReminderDialog({item,title:prefill}:{item?:Reminder;title?:strin
    await rpc('reminder.save',{id:item?.id,title,due:value.toISOString(),repeat})
    toast(item?'Reminder updated':'Reminder set',when(value.getTime(),use24))
  }
+ const typed=parseReminder(title)
  return <Modal title={item?'Edit reminder':'New reminder'}>
    <Form submit={item?'Save changes':'Set reminder'} onSave={save}>
      <label className="field">Reminder<input data-focus required maxLength={160} placeholder="What should I remind you about?" value={title} onChange={e=>setTitle(e.target.value)}/></label>
+     {typed&&<div><Button small icon={CalendarCheck2} onClick={()=>{setTitle(typed.title);change(typed.due)}}>Use {when(typed.due.getTime(),use24)}</Button></div>}
      <div className="fields">
        <label className="field">Date<input required type="date" min={dateKey(new Date())} value={date} onChange={e=>setDate(e.target.value)}/></label>
        <label className="field">Time<input required type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>

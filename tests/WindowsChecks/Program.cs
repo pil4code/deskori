@@ -115,6 +115,18 @@ if (args.Contains("--reversible"))
             () => Displays.SetBrightness(display.Id, before), () => Near(before, "brightness restored"));
     }
 
+    var dimmed = displays.Where(d => d.Brightness != null).ToArray();
+    if (dimmed.Length > 0)
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "profile test");
+        var store = new Deskori.Core.LocalStore(folder);
+        store.Commit(new Deskori.Core.Workspace { Presets = [new("dim", "Dim", "iris", Brightness: 50)] });
+        var profiles = new Profiles(store);
+        int[] Levels() { Thread.Sleep(700); return [.. dimmed.Select(d => Displays.Read().Single(x => x.Id == d.Id).Brightness ?? -1)]; }
+        Undo("brightness profile", () => profiles.Activate("dim"), () => Check(Levels().All(l => Math.Abs(l - 50) <= 1), "profile sets every display"),
+            profiles.Restore, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1) && store.Current.Active == null, "profile restores each display"));
+    }
+
     if (audio.Output is { Volume: >= 5 } output)
     {
         Endpoint Now() => Audio.Read().Devices.Single(d => d.Id == output.Id);

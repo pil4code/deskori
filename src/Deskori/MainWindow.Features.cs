@@ -111,6 +111,22 @@ internal sealed partial class MainWindow
                 bigFiles = [.. bigFiles.Where(f => f != file)];
                 return bigFiles;
             }
+            case "backup.save":
+            {
+                await Task.Yield();
+                using var picker = new SaveFileDialog { Title = "Save a Deskori backup", Filter = "Deskori backup (*.json)|*.json", FileName = $"Deskori backup {DateTime.Now:yyyy-MM-dd}.json" };
+                if (picker.ShowDialog(this) != DialogResult.OK) return false;
+                LocalStore.Export(store.Current, picker.FileName);
+                return true;
+            }
+            case "backup.load":
+            {
+                await Task.Yield();
+                using var picker = new OpenFileDialog { Title = "Choose a Deskori backup", Filter = "Deskori backup (*.json)|*.json" };
+                if (picker.ShowDialog(this) != DialogResult.OK) return false;
+                Restore(picker.FileName);
+                return true;
+            }
             case "panel.open":
                 panel?.Hide();
                 Go(p.Text("page", 24));
@@ -119,6 +135,16 @@ internal sealed partial class MainWindow
             case "panel.hide": panel?.Hide(); return null;
         }
         throw new ArgumentException("Unknown command.");
+    }
+
+    private void Restore(string file)
+    {
+        var now = store.Current;
+        var saved = LocalStore.Import(file, now);
+        LocalStore.Export(now, Path.Combine(directory, "before-restore.json"));
+        // Shortcuts belong to this PC and are already registered, so they stay.
+        Commit(saved with { Settings = saved.Settings with { Hotkey = now.Settings.Hotkey, Hotkeys = now.Settings.Hotkeys } });
+        WatchClipboard(store.Current.Settings.ClipboardHistory);
     }
 
     private BigFile KnownFile(string path) => bigFiles.SingleOrDefault(f => f.Path == path) ??

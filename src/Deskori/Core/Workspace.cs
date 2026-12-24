@@ -25,9 +25,9 @@ public record FocusClock(string Mode, int Seconds, int Remaining, DateTimeOffset
 public record Session(string Mode, int Seconds, DateTimeOffset At);
 public record Shortcut(string Id, string Name, string Target, string? ProfileId = null, string? Icon = null);
 public record Preset(string Id, string Name, string Color, Guid? Scheme = null, int? Volume = null,
-    bool? MicMute = null, bool? Quiet = null, bool KeepAwake = false);
+    bool? MicMute = null, bool? Quiet = null, bool KeepAwake = false, int? Brightness = null);
 public record RestorePoint(string ProfileId, Guid? Scheme, int? Volume, string? OutputId, bool? MicMute,
-    string? InputId, bool Quiet, bool WasAwake, DateTimeOffset Started);
+    string? InputId, bool Quiet, bool WasAwake, DateTimeOffset Started, Dictionary<string, int>? Brightness = null);
 
 public record Workspace
 {

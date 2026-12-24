@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import {Bell,Clock3,FolderCog,Keyboard,Palette,Power,ShieldCheck,Timer} from 'lucide-react'
-import {act,confirmAction,pop,rpc,settings,useHub} from './bridge'
-import {Button,Modal,PageTitle,PanelTitle,Segments,Setting,Toggle,Tool} from './shared'
+import {act,confirmAction,pop,rpc,settings,toast,useHub} from './bridge'
+import {AsyncButton,Button,Modal,PageTitle,PanelTitle,Segments,Setting,Toggle,Tool} from './shared'
 import {Colors} from './Gaming'
 import {HotkeySettings} from './Tools'
 
@@ -56,6 +56,9 @@ export function SettingsPage(){
     <section className="panel">
       <PanelTitle title="Local data" icon={ShieldCheck}/>
       <p>Notes, reminders, rules, preferences and recent Deskori alerts are saved for your Windows account. Clipboard history is encrypted. Nothing is sent online. Other apps’ notifications are never saved in your workspace. Live PC readings are held in memory.</p>
+      <Setting label="Backup" sub="One readable file with your notes, reminders, rules, profiles and settings. Clipboard history is not included.">
+        <AsyncButton small run={async()=>{if(await rpc('backup.save'))toast('Backup saved')}}>Save a backup</AsyncButton>
+        <Button small onClick={()=>confirmAction('Restore a backup?','Your notes, reminders, rules, profiles and settings will be replaced by the ones in the file. A copy of what you have now is kept in the Deskori data folder.','Choose a file',async()=>{if(await rpc('backup.load'))toast('Backup restored')},true)}>Restore</Button></Setting>
       <Button tone="quiet" small onClick={()=>pop({kind:'licenses'})}>Third-party notices</Button>
     </section>
    </div>

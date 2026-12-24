@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test'
 import {mkdirSync} from 'node:fs'
+import {calculate,parseReminder} from '../src/smart'
 
 // The presentation fixture is test-only. It never ships with the native release.
 // Native data, storage and timer handling are tested in the Windows and Core checks.
@@ -204,6 +205,50 @@ test('search ignores word order and hyphens and finds profiles',async({page})=>{
    await input.fill(query)
    await expect(page.getByRole('dialog').getByRole('option').first()).toContainText(result)
  }
+})
+
+test('sums and typed reminders are understood, other text is left alone',()=>{
+ const sums:[string,number|null][]=[['12*4',48],['(3+4)/2',3.5],['15% of 80',12],['2^10',1024],['-3 + 5',2],['1,250 x 2',2500],['0.1+0.2',0.3],['10 % 3',1],['50%',0.5],
+   ['7',null],['wifi',null],['5/0',null],['(2+3',null],['2+',null],['alert(1)',null],['x',null]]
+ for(const [text,value] of sums)expect(calculate(text),text).toBe(value)
+ const now=new Date(2026,8,9,14,21,30) // a Wednesday
+ const times:[string,string,Date][]=[
+   ['Call Sam tomorrow at 5pm','Call Sam',new Date(2026,8,10,17)],['remind me to stretch in 10 min','Stretch',new Date(2026,8,9,14,31)],
+   ['gym friday 18:30','Gym',new Date(2026,8,11,18,30)],['wednesday review','Review',new Date(2026,8,16,9)],['water plants at 9am','Water plants',new Date(2026,8,10,9)],
+   ['movie tonight','Movie',new Date(2026,8,9,20)],['pay rent in 2 days at 12 pm','Pay rent',new Date(2026,8,11,12)],['nap in an hour','Nap',new Date(2026,8,9,15,21)]]
+ for(const [text,title,due] of times)expect(parseReminder(text,now),text).toEqual({title,due})
+ for(const text of ['tomorrow','display settings','buy 5 apples','lunch today at 9am','call at 25:00','photos in 3 folders'])expect(parseReminder(text,now),text).toBeNull()
+})
+
+test('search creates a typed reminder and copies a result',async({page})=>{
+ const errors=await start(page)
+ await page.keyboard.press('Control+k')
+ await page.getByLabel('Search commands').fill('12 * 4')
+ await expect(page.getByRole('dialog').getByRole('option').first()).toContainText('= 48')
+ await page.keyboard.press('Enter')
+ expect(await sent(page,'copy')).toEqual([{text:'48'}])
+ await page.keyboard.press('Control+k')
+ await page.getByLabel('Search commands').fill('Call Sam tomorrow at 5pm')
+ await page.keyboard.press('Enter')
+ await expect.poll(()=>sent(page,'reminder.save')).toEqual([{title:'Call Sam',due:await page.evaluate(()=>new Date(2026,8,10,17).toISOString()),repeat:'none'}])
+ expect(errors).toEqual([])
+})
+
+test('profile brightness is saved and a backup asks before replacing data',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Game hub')
+ await nav(page,'New profile')
+ await page.getByPlaceholder('For example, Game night').fill('Movie')
+ await page.getByRole('switch',{name:'Set display brightness'}).click()
+ await nav(page,'Save profile')
+ expect((await sent(page,'preset.save'))[0]).toMatchObject({name:'Movie',brightness:60})
+ await nav(page,'Settings')
+ await nav(page,'Restore')
+ await expect(page.getByRole('dialog')).toContainText('will be replaced')
+ expect(await sent(page,'backup.load')).toHaveLength(0)
+ await nav(page,'Choose a file')
+ await expect.poll(async()=>(await sent(page,'backup.load')).length).toBe(1)
+ expect(errors).toEqual([])
 })
 
 test('keyboard search opens matching devices, pinning and category filters work',async({page})=>{

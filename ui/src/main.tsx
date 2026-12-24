@@ -1,10 +1,10 @@
 import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
+import {Activity,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
-import {act,close,go,init,isPanel,openTool,report,pop,settings,snapshot,toggleSidebar,useHub} from './bridge'
-import {countdown,remaining,time} from './format'
+import {act,close,copy,go,init,isPanel,openTool,report,pop,rpc,settings,snapshot,toast,toggleSidebar,useHub} from './bridge'
+import {countdown,remaining,time,when} from './format'
 import {Button,ConfirmDialog,IconButton,Loading,Message,Modal,useNow} from './shared'
 import type {Page} from './types'
 import {Customize,Home} from './Home'
@@ -24,6 +24,7 @@ import {ClipboardPage} from './Clipboard'
 import {DisplaysPage,KeepModeDialog} from './Displays'
 import {TrayView} from './Panel'
 import {capture,loadApps,pickColor,ToolsPage} from './Tools'
+import {calculate,parseReminder} from './smart'
 import './styles.css'
 import './dashboard.css'
 import './views.css'
@@ -134,10 +135,18 @@ function Finder({add=false}:{add?:boolean}){
    ...state.reminders.map(r=>({name:r.title,icon:AlarmClock,run:()=>pop({kind:'reminder',item:r}),hint:'Reminder'})),
    ...(devices??[]).map(d=>({name:d.name,icon:deviceIcon(d),run:()=>pop({kind:'device',item:d}),hint:d.group,keywords:d.className})),
  ]:[]
- const entries=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>{const text=plain(i.name+' '+(i.keywords??''));return words.every(w=>text.includes(w))}).slice(0,40)
+ const smart:Command[]=[]
+ const sum=add?null:calculate(query)
+ if(sum!==null){const text=sum.toLocaleString('en-US',{maximumFractionDigits:10});smart.push({name:'= '+text,icon:Calculator,run:()=>{close();void copy(String(sum))},hint:'Copy result'})}
+ const typed=add?null:parseReminder(query)
+ const reminder:Command[]=typed?[{name:'Remind me: '+typed.title,icon:AlarmClock,hint:when(typed.due.getTime(),state.settings.use24Hour),run:()=>{
+   close();rpc('reminder.save',{title:typed.title,due:typed.due.toISOString(),repeat:'none'}).then(()=>toast('Reminder set',when(typed.due.getTime(),state.settings.use24Hour)),report)}}]:[]
+ const found=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>{const text=plain(i.name+' '+(i.keywords??''));return words.every(w=>text.includes(w))}).slice(0,40)
+ // Someone who starts with "remind me" wants the reminder first. Otherwise real matches win.
+ const entries=[...smart,...(/^remind/i.test(query)||!found.length?[...reminder,...found]:[...found,...reminder])]
  useEffect(()=>{results.current?.children[active]?.scrollIntoView({block:'nearest'})},[active])
  return <Modal title={add?'Quick add':'Search Deskori'} wide={!add}>
-   {!add&&<div className="commandInput"><Search size={18}/><input role="combobox" aria-expanded="true" aria-controls="finderList" aria-activedescendant={entries.length?'found'+active:undefined} aria-label="Search commands" placeholder="Find an app, control, device or note" data-focus value={query} onChange={e=>{set(e.target.value);select(0)}} onKeyDown={e=>{
+   {!add&&<div className="commandInput"><Search size={18}/><input role="combobox" aria-expanded="true" aria-controls="finderList" aria-activedescendant={entries.length?'found'+active:undefined} aria-label="Search commands" placeholder="Search, calculate or type “Call Sam tomorrow at 5pm”" data-focus value={query} onChange={e=>{set(e.target.value);select(0)}} onKeyDown={e=>{
      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();select(i=>(i+(e.key==='ArrowDown'?1:-1)+entries.length)%Math.max(1,entries.length))}
      if(e.key==='Enter'){e.preventDefault();entries[active]?.run()}
    }}/></div>}

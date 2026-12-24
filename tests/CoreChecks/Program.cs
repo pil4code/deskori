@@ -11,7 +11,7 @@ void Check(bool ok, string description)
 void Reject(Action action, string description)
 {
     try { action(); }
-    catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or JsonException)
+    catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or JsonException or InvalidDataException)
     {
         Check(true, description);
         return;
@@ -83,6 +83,18 @@ Check(new LocalStore(directory).Current.Alerts.Single().Title == "Workspace coul
 File.WriteAllText(Path.Combine(directory, "workspace.json"), """{"version":2,"notes":"new format"}""");
 try { _ = new LocalStore(directory); throw new Exception("Opened a newer workspace"); }
 catch (InvalidDataException) { Check(File.Exists(Path.Combine(directory, "workspace.json")), "leave a newer workspace untouched"); }
+File.Delete(Path.Combine(directory, "workspace.json"));
+var exported = Path.Combine(directory, "backup.json");
+var mine = new Workspace { Notes = [new("n", "Kept", "Body", false, start)], Active = new("play", null, null, null, null, null, false, false, start) };
+LocalStore.Export(mine, exported);
+var imported = LocalStore.Import(exported, new Workspace());
+Check(imported.Notes.Single().Title == "Kept" && imported.Active == null, "back up and restore without the running profile");
+Check(LocalStore.Import(exported, mine with { Presets = [new("play", "Mine", "iris", Quiet: true)] }).Presets.Count(p => p is { Id: "play", Name: "Mine" }) == 1, "restoring keeps the profile in use");
+File.WriteAllText(exported, """{"notes":[null,{"id":"x"}],"rules":[{"id":"r","name":"Bad","enabled":true,"when":"app","value":"a","do":"launch"}],"presets":[{"id":"p","name":"Loud","color":"iris","volume":900}],"colors":["red;","#112233"]}""");
+var repaired = LocalStore.Import(exported, new Workspace());
+Check(repaired.Notes.Length == 0 && repaired.Rules.Length == 0 && repaired.Presets.Length == 0 && repaired.Colors.Single() == "#112233", "drop invalid parts of a backup");
+File.WriteAllText(exported, "[1,2]");
+Reject(() => LocalStore.Import(exported, new Workspace()), "refuse a file that is not a backup");
 var steam = Path.Combine(directory, "Steam");
 var steamApps = Path.Combine(steam, "steamapps");
 var library = Path.Combine(directory, "More Games");

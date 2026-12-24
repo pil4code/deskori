@@ -11,6 +11,8 @@ A personal control center for Windows. Sound, displays, clipboard, screenshots, 
 - **Tools**: area screenshots, color picker, app launcher, optional global shortcuts
 - **Clipboard history**: text only, encrypted for your Windows account. Items marked private by password managers are skipped
 - **PC care**: startup apps, temporary file cleanup, large file finder, drive health
+- **Profiles**: change power plan, volume, brightness and microphone together, then restore them
+- **Smart search**: Ctrl + K finds apps and settings, does sums and understands "call Sam tomorrow at 5pm"
 - **Automation**: apply a profile when an app is open or during set hours, then put things back
 - **Notes, reminders and focus timer**, game launcher, hardware and performance readings
 
@@ -42,4 +44,6 @@ The app lands in `artifacts\release\Deskori.exe`. Add `-Check` to run the tests 
 
 ## Privacy
 
-There is no account, analytics or cloud sync. Everything is stored in `%LOCALAPPDATA%\Deskori`. Clipboard history can be turned off or cleared at any time.
+There is no account, analytics or cloud sync. Everything is stored in `%LOCALAPPDATA%\Deskori`. Clipboard history can be turned off or cleared at any time. Settings can save a backup file of everything except clipboard history.
+
+Set the `DESKORI_DATA` environment variable to a full folder path to keep the data somewhere else.

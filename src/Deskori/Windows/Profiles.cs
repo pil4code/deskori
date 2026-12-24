@@ -14,8 +14,10 @@ internal sealed class Profiles(LocalStore store)
         var input = selected.MicMute != true ? null : audio?.Input ?? throw new InvalidOperationException("Connect a default microphone first.");
         var scheme = selected.Scheme.HasValue ? Power.Current() : null;
         if (selected.Scheme.HasValue && scheme == null) throw new InvalidOperationException("The active power scheme is unavailable.");
+        var screens = selected.Brightness == null ? null : Displays.Read().Where(d => d.Brightness != null).ToDictionary(d => d.Id, d => d.Brightness!.Value);
+        if (screens is { Count: 0 }) throw new InvalidOperationException("None of your displays accept brightness changes.");
         var restore = new RestorePoint(selected.Id, scheme, output?.Volume, output?.Id, input?.Muted, input?.Id,
-            state.Settings.Quiet, Power.Awake, DateTimeOffset.Now);
+            state.Settings.Quiet, Power.Awake, DateTimeOffset.Now, screens);
 
         // Write the recovery data before the very first Windows change, even if the app later exits.
         store.Commit(state with
@@ -26,6 +28,7 @@ internal sealed class Profiles(LocalStore store)
         {
             if (selected.Scheme is { } plan) Power.Choose(plan);
             if (selected.KeepAwake) Power.KeepAwake(true);
+            foreach (var screen in screens?.Keys.ToArray() ?? []) Displays.SetBrightness(screen, selected.Brightness!.Value);
             if (output != null) Audio.Set("device", output.Id, level: selected.Volume);
             if (input != null && !input.Muted) Audio.Set("device", input.Id, mute: true);
         }
@@ -52,10 +55,16 @@ internal sealed class Profiles(LocalStore store)
             Attempt("output volume", () => Audio.Set("device", previous.OutputId, level: volume));
         if (previous.MicMute is { } muted && previous.InputId != null)
             Attempt("microphone", () => Audio.Set("device", previous.InputId, mute: muted));
+        // A display that was unplugged since then keeps its own setting and should not block the rest.
+        if (previous.Brightness is { Count: > 0 } levels)
+        {
+            var connected = Displays.Read().Select(d => d.Id).ToHashSet();
+            foreach (var (screen, level) in levels.Where(l => connected.Contains(l.Key))) Attempt("brightness", () => Displays.SetBrightness(screen, level));
+        }
         if (preset.KeepAwake) Attempt("sleep settings", () => Power.KeepAwake(previous.WasAwake));
 
         if (errors.Count != 0)
-            throw new InvalidOperationException("Could not restore " + string.Join(", ", errors) + ". Reconnect missing devices and retry.");
+            throw new InvalidOperationException("Could not restore " + string.Join(", ", errors.Distinct()) + ". Reconnect missing devices and retry.");
         store.Commit(state with
         {
             Active = null, Settings = state.Settings with { Quiet = preset.Quiet.HasValue ? previous.Quiet : state.Settings.Quiet }

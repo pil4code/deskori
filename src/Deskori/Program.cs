@@ -10,6 +10,8 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         const string appId = "Deskori.Desktop.v1";
         string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Deskori");
+        // Lets you keep the data somewhere else, such as a USB drive or a test folder.
+        if (Environment.GetEnvironmentVariable("DESKORI_DATA") is { Length: > 0 } custom && Path.IsPathFullyQualified(custom)) directory = custom;
         bool verify = false;
 #if DEBUG
         verify = args.Contains("--verify-ui");

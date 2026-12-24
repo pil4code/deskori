@@ -52,5 +52,5 @@ Game hub
 Your data
   Local files include private notes, schedules, launcher paths and recent Deskori alerts.
   The portable version uses %LOCALAPPDATA%\Deskori. Keep this folder out of GitHub.
-  Quit before copying workspace.json and workspace.json.bak for a backup.
+  Settings > Local data saves and restores a backup. It is a readable file, so store it safely.
   Deskori has no cloud sync or analytics.

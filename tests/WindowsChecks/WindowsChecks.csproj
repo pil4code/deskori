@@ -10,6 +10,7 @@
     <Compile Include="../../src/Deskori/Windows/Audio.cs" Link="Audio.cs" />
     <Compile Include="../../src/Deskori/Windows/Devices.cs" Link="Devices.cs" />
     <Compile Include="../../src/Deskori/Windows/Integration.cs" Link="Integration.cs" />
+    <Compile Include="../../src/Deskori/Windows/Profiles.cs" Link="Profiles.cs" />
     <Compile Include="../../src/Deskori/Windows/Power.cs" Link="Power.cs" />
     <Compile Include="../../src/Deskori/Windows/Displays.cs" Link="Displays.cs" />
     <Compile Include="../../src/Deskori/Windows/Care.cs" Link="Care.cs" />

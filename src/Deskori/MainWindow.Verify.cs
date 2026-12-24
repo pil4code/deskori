@@ -138,6 +138,13 @@ internal sealed partial class MainWindow
         reopened.Load();
         Check(reopened.Items.Single().Text == "Encrypted sample" && !File.ReadAllText(Path.Combine(directory, "clipboard.dat")).Contains("Encrypted"), "clipboard history is saved encrypted");
         Commit(new Workspace());
+        TogglePanel();
+        for (int i = 0; i < 100 && (panel == null || panel.View.CoreWebView2 == null || !pages.Contains(panel.View.CoreWebView2)); i++) await Task.Delay(100);
+        await Task.Delay(1500); // real brightness and audio arrive after the page
+        await using (var stream = File.Create(Path.Combine(output, "tray.png")))
+            await panel!.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+        Check(await panel.View.CoreWebView2.ExecuteScriptAsync("(e=>e.scrollHeight-e.clientHeight)(document.querySelector('.trayView'))") == "0", "tray panel fits its content");
+        ClosePanel();
         File.WriteAllLines(Path.Combine(output, "checks.txt"), stats);
         Quit();
     }

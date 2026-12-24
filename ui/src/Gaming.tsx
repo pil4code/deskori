@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {ArrowUpRight,BellOff,Bolt,Check,Coffee,FolderPlus,Gamepad2,Gauge,LayoutGrid,MicOff,Monitor,Moon,MoreHorizontal,Pencil,Play,Plus,RotateCcw,Target,Trash2,Video,Volume2,Zap} from 'lucide-react'
+import {ArrowUpRight,BellOff,Bolt,Check,Coffee,FolderPlus,Gamepad2,Gauge,LayoutGrid,MicOff,Monitor,Moon,MoreHorizontal,Pencil,Play,Plus,RotateCcw,Sun,Target,Trash2,Video,Volume2,Zap} from 'lucide-react'
 import {act,confirmAction,pop,rpc,toast,useHub} from './bridge'
 import {when} from './format'
 import {AsyncButton,BadgeIcon,Button,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,Toggle,Tool} from './shared'
@@ -15,7 +15,7 @@ export function Colors({value,set}:{value:Accent;set:(c:Accent)=>void}){
 
 export function PresetDialog({item}:{item?:Preset}){
  const {info,audio}=useHub()
- const [p,set]=useState<Preset>(item??{id:'',name:'',color:'iris',scheme:null,volume:null,micMute:null,quiet:null,keepAwake:true})
+ const [p,set]=useState<Preset>(item??{id:'',name:'',color:'iris',scheme:null,volume:null,micMute:null,quiet:null,keepAwake:true,brightness:null})
  const patch=(change:Partial<Preset>)=>set({...p,...change})
  return <Modal title={item?'Edit profile':'New profile'} wide>
    <Form submit="Save profile" onSave={async()=>{await rpc('preset.save',p);toast('Profile saved')}} footer={item&&
@@ -28,6 +28,8 @@ export function PresetDialog({item}:{item?:Preset}){
      <div>
        <Toggle label="Set output volume" icon={Volume2} value={p.volume!==null} onChange={v=>patch({volume:v?audio?.devices.find(d=>!d.input&&d.primary)?.volume??35:null})}/>
        {p.volume!==null&&<div className="row profileRange"><Range label="Profile volume" value={p.volume} set={volume=>patch({volume})}/><span className="levelValue">{p.volume}%</span></div>}
+       <Toggle label="Set display brightness" icon={Sun} sub="For displays that accept brightness changes." value={p.brightness!=null} onChange={v=>patch({brightness:v?60:null})}/>
+       {p.brightness!=null&&<div className="row profileRange"><Range label="Profile brightness" value={p.brightness} set={brightness=>patch({brightness})}/><span className="levelValue">{p.brightness}%</span></div>}
        <Toggle label="Mute default microphone" icon={MicOff} value={p.micMute===true} onChange={v=>patch({micMute:v?true:null})}/>
        <Toggle label="Quiet Deskori alerts" sub="Alerts still appear in the inbox." icon={BellOff} value={p.quiet===true} onChange={v=>patch({quiet:v?true:null})}/>
        <Toggle label="Keep PC and display awake" sub="Ends when you quit Deskori or restore the profile." icon={Coffee} value={p.keepAwake} onChange={keepAwake=>patch({keepAwake})}/>
@@ -49,6 +51,7 @@ export function RestoreDialog(){
       <dl className="details compactDetails">
        {restore.scheme&&<><dt>Power plan</dt><dd>{plan?.name||'Previous scheme'}</dd></>}
        {restore.volume!==null&&<><dt>Volume</dt><dd>{restore.volume}%</dd></>}
+       {restore.brightness&&<><dt>Brightness</dt><dd>{Object.values(restore.brightness).map(v=>v+'%').join(', ')}</dd></>}
        {restore.micMute!==null&&<><dt>Original microphone</dt><dd className={restore.micMute?'':'warning'}>{restore.micMute?'Muted':'Will be unmuted'}</dd></>}
        {state.presets.find(p=>p.id===restore.profileId)?.quiet!=null&&<><dt>Quiet mode</dt><dd>{restore.quiet?'On':'Off'}</dd></>}
        {state.presets.find(p=>p.id===restore.profileId)?.keepAwake&&<><dt>Keep awake</dt><dd>{restore.wasAwake?'On':'Off'}</dd></>}
@@ -77,7 +80,7 @@ function ProfileCard({item:p}:{item:Preset}){
  const active=state.active?.profileId===p.id
  const plan=info?.plans.find(s=>s.id===p.scheme)?.name
  const Icon=p.id==='play'?Gamepad2:p.id==='night'?Moon:p.id==='deep'?Target:Zap
- const tags=[p.scheme?plan||'Power plan':null,p.volume===null?null:'Volume '+p.volume+'%',p.micMute?'Mic muted':null,p.quiet?'Quiet mode':null,p.keepAwake?'Keep awake':null].filter(Boolean)
+ const tags=[p.scheme?plan||'Power plan':null,p.volume===null?null:'Volume '+p.volume+'%',p.brightness==null?null:'Brightness '+p.brightness+'%',p.micMute?'Mic muted':null,p.quiet?'Quiet mode':null,p.keepAwake?'Keep awake':null].filter(Boolean)
  return <section className={'panel profileCard ink-'+p.color+(active?' active':'')}>
     <div className="row"><BadgeIcon icon={Icon} color={p.color} size={22}/><span className="grow"/>{active?<span className="status"><i/>Active</span>:<IconButton icon={Pencil} label={'Edit '+p.name} onClick={()=>pop({kind:'preset',item:p})}/>}</div>
     <h2 className="ellipsis" title={p.name}>{p.name}</h2><p>{tags.join(' · ')}</p>

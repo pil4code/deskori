@@ -31,6 +31,44 @@ public sealed class LocalStore
         return state;
     }
 
+    public static void Export(Workspace value, string file) =>
+        File.WriteAllText(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
+
+    /// <summary>Reads a backup and checks every part. What is running right now stays as it is.</summary>
+    public static Workspace Import(string file, Workspace now)
+    {
+        if (new FileInfo(file).Length > 50_000_000) throw new InvalidDataException("That file is too large to be a Deskori backup.");
+        Workspace saved;
+        try { saved = Read(file); }
+        catch (JsonException) { throw new InvalidDataException("That file is not a Deskori backup."); }
+        T[] Clean<T>(T[] items, Func<T, bool> valid) where T : class => items.Where(i => i != null && valid(i)).ToArray();
+        saved = saved with
+        {
+            Settings = Changes.Validate(saved.Settings),
+            Notes = Clean(saved.Notes, n => n is { Id: not null, Title: not null, Body: not null }),
+            Reminders = Clean(saved.Reminders, r => r is { Id: not null, Title: not null, Repeat: "none" or "daily" or "weekly" or "weekdays" }),
+            Alerts = Clean(saved.Alerts, a => a is { Id: not null, Kind: not null, Title: not null, Body: not null }),
+            Presets = Clean(saved.Presets, p => p is { Id: not null, Name: not null, Color: not null, Volume: null or >= 0 and <= 100, Brightness: null or >= 0 and <= 100, MicMute: not false }),
+            Shortcuts = Clean(saved.Shortcuts, s => s is { Id: not null, Name: not null, Target: not null }),
+            Sessions = Clean(saved.Sessions, s => s.Mode is "focus" or "break"),
+            Pins = Clean(saved.Pins, _ => true),
+            Colors = Clean(saved.Colors, c => c.Length == 7 && c[0] == '#' && c[1..].All(char.IsAsciiHexDigit)),
+            PinNames = saved.PinNames ?? [],
+            Active = now.Active, Holds = now.Holds, Clock = now.Clock
+        };
+        // The profile in use must stay available so it can be restored.
+        if (now.Active is { } active)
+            saved = saved with { Presets = [now.Presets.Single(p => p.Id == active.ProfileId), .. saved.Presets.Where(p => p.Id != active.ProfileId)] };
+        return saved with
+        {
+            Rules = Clean(saved.Rules, r =>
+            {
+                try { return r.Id != null && Automation.Validate(r, saved) != null; }
+                catch (ArgumentException) { return false; }
+            })
+        };
+    }
+
     private Workspace Load()
     {
         bool damaged = false;

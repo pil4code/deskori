@@ -274,7 +274,7 @@ internal sealed partial class MainWindow
                 finally { if (activated) SyncProfile(); }
                 break;
             }
-            case var _ when command.Split('.')[0] is "clip" or "media" or "display" or "apps" or "capture" or "care" or "panel" || command == "color.pick":
+            case var _ when command.Split('.')[0] is "clip" or "media" or "display" or "apps" or "capture" or "care" or "backup" or "panel" || command == "color.pick":
                 return await Feature(command, p);
             default:
                 Commit(Changes.Apply(state, command, p, DateTimeOffset.Now));

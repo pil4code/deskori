@@ -104,9 +104,9 @@ public static class Changes
                     };
                 var preset = p.Read<Preset>() with { Id = id.Length == 0 ? Workspace.Id() : id, Name = p.Text("name", 50) };
                 if (preset.Color is not ("iris" or "aqua" or "peach" or "pink" or "blue") ||
-                    preset.Volume is < 0 or > 100 || preset.MicMute == false)
+                    preset.Volume is < 0 or > 100 || preset.Brightness is < 0 or > 100 || preset.MicMute == false)
                     throw new ArgumentException("Check the profile settings.");
-                if (preset is { Scheme: null, Volume: null, MicMute: null, Quiet: null, KeepAwake: false })
+                if (preset is { Scheme: null, Volume: null, MicMute: null, Quiet: null, KeepAwake: false, Brightness: null })
                     throw new ArgumentException("Select at least one profile action.");
                 return s with { Presets = [preset, ..s.Presets.Where(t => t.Id != id)] };
             }
