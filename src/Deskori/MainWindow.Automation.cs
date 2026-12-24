@@ -197,7 +197,8 @@ internal sealed partial class MainWindow
                 case "layout":
                     var layout = WindowLayouts.Find(state, rule.Target);
                     if (rule.When == "app") await Task.Delay(2500); // its window needs a moment to appear
-                    var (moved, missing) = await Alone(() => OpenWindows.Restore(layout));
+                    nint self = Integration.Foreground() == Handle ? Handle : 0; // from the tray there is nothing to stay behind
+                    var (moved, missing) = await Alone(() => OpenWindows.Restore(layout, self));
                     if (moved.Before.Length > 0) windowsBefore = moved.Before;
                     if (moved.Before.Length == 0) throw new InvalidOperationException(moved.Problems.FirstOrDefault() ?? "None of its windows are open.");
                     result = layout.Name + " layout restored" + (missing.Length > 0 ? $". {missing.Length} not open" : "");
