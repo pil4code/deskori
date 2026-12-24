@@ -101,6 +101,9 @@ export function Form({children,onSave,submit='Save',danger=false,footer,remove}:
  const field=useRef<HTMLElement|null>(null)
  const {dialog,asking}=useHub()
  useEffect(()=>()=>markUnsaved(false),[])
+ const failed=useRef<HTMLDivElement>(null)
+ // Save stays in view while a long dialog scrolls, so the reason may be further down.
+ useEffect(()=>{if(error&&!busy)failed.current?.scrollIntoView({block:'nearest'})},[error,busy])
  // Typing raises input events. Switches, segments and swatches are buttons, so watch those too.
  const pressed=(e:{target:EventTarget})=>{
    const button=(e.target as Element).closest('[role=switch],[aria-pressed]')
@@ -115,7 +118,7 @@ export function Form({children,onSave,submit='Save',danger=false,footer,remove}:
    try{await onSave();if(dialog===snapshot().dialog)close()}
    catch(err){setError(err instanceof Error?err.message:'Could not save your changes.');setBusy(false)}
  }}>
-   <div className="formBody">{children}{error&&<div className="formError" role="alert">{error}</div>}</div>
+   <div className="formBody">{children}{error&&<div ref={failed} className="formError" role="alert">{error}</div>}</div>
    {asking?<div className="formFoot" role="alertdialog" aria-label="Discard your changes?"><strong className="grow">Discard your changes?</strong><Button autoFocus onClick={()=>{keepEditing();field.current?.focus()}}>Keep editing</Button><Button tone="danger" onClick={close}>Discard</Button></div>:
    removing?<div className="formFoot" role="alertdialog" aria-label={remove!.question}><strong className="grow">{remove!.question}</strong><Button autoFocus onClick={()=>{setRemoving(false);field.current?.focus()}}>Keep it</Button><Button tone="danger" disabled={busy} onClick={erase}>Delete</Button></div>:
    <div className="formFoot">{remove&&<IconButton icon={Trash2} className="dangerHover" label={remove.label} onClick={()=>setRemoving(true)}/>}{footer}<span className="grow"/><Button onClick={dismiss}>Cancel</Button><Button disabled={busy} type="submit" tone={danger?'danger':'primary'} icon={busy?LoaderCircle:undefined}>{submit}</Button></div>}

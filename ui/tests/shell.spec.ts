@@ -82,6 +82,33 @@ test('sidebar groups fold, stay folded and never hide the open page',async({page
  await expect(page.locator('.navLink[data-page=devices]')).toBeVisible()
 })
 
+test('a small window without group headings shows every page, also of folded groups',async({page})=>{
+ await start(page)
+ await page.getByRole('button',{name:'System',exact:true}).click()
+ await expect(page.locator('.navLink[data-page=devices]')).toHaveCount(0)
+ await page.setViewportSize({width:850,height:575})
+ await expect(page.locator('.navLink[data-page=devices]')).toBeVisible()
+ await expect(page.locator('.navHeading').first()).toBeHidden()
+ expect(await page.locator('nav').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0)
+ await page.setViewportSize({width:1340,height:875})
+ await expect(page.locator('.navLink[data-page=devices]')).toHaveCount(0)
+})
+
+test('an error in a long dialog is shown even when Save was pressed at the top',async({page})=>{
+ await start(page)
+ await page.setViewportSize({width:850,height:575})
+ await nav(page,'Automation');await nav(page,'Create a rule')
+ await page.getByPlaceholder('For example, Game time').fill('Evening')
+ await page.getByLabel('When',{exact:true}).selectOption('time')
+ await page.evaluate(()=>{(window as any).fail={'rule.save':'Choose at least one day.'}})
+ for(let i=0;i<2;i++){ // the same message again counts too
+   await page.locator('dialog').evaluate(d=>d.scrollTo(0,0))
+   await nav(page,'Save rule')
+   await expect(page.locator('.formError')).toBeVisible()
+   await expect.poll(()=>page.locator('.formError').evaluate(e=>{const r=e.getBoundingClientRect(),f=document.querySelector('dialog .formFoot')!.getBoundingClientRect();return r.top>0&&r.bottom<=f.top})).toBe(true)
+ }
+})
+
 test('save stays in view in a long dialog',async({page})=>{
  await start(page)
  await page.setViewportSize({width:850,height:575})
@@ -627,6 +654,27 @@ test('tray panel fits, controls media and opens pages in the main window',async(
  expect(await sent(page,'panel.open')).toEqual([{page:'clipboard'}])
  expect(await sent(page,'visit')).toHaveLength(0)
  expect(errors).toEqual([])
+})
+
+test('the tray panel shows running timers before old ones and marks a late reminder',async({page})=>{
+ await page.setViewportSize({width:384,height:700})
+ await page.addInitScript(()=>{(window as any).replies={}})
+ await start(page,'#panel')
+ const names=()=>page.locator('.glance [role=timer]').evaluateAll(all=>all.map(e=>e.getAttribute('aria-label')!.split(',')[0]))
+ await page.evaluate(()=>{
+   const w=window as any,s=w.testWorkspace,at=(m:number)=>new Date(Date.now()+m*60000).toISOString(),timer=(name:string,more:object)=>({id:name,name,seconds:600,remaining:600,end:null,repeat:false,finished:null,...more})
+   s.clocks.timers=[timer('Old',{finished:at(-3000)}),timer('Eggs',{finished:at(-2)}),timer('Paused',{remaining:90}),timer('Long',{end:at(50)}),timer('Short',{end:at(5)})]
+   s.reminders=[{id:'x',title:'Late one',due:at(-60),repeat:'none',done:false,fired:true}]
+   w.send('state',{...s})
+ })
+ await expect.poll(names).toEqual(['Short','Long','Eggs'])
+ await page.evaluate(()=>{const w=window as any,s=w.testWorkspace;s.clocks.timers[4].name='A very long timer name that keeps going and going and going';w.send('state',{...s})})
+ await expect(page.locator('.glanceRow').first()).toContainText('A very long')
+ expect(await page.locator('.glance').evaluate(g=>[...g.querySelectorAll('.glanceRow>*')].filter(e=>e.getBoundingClientRect().right>g.getBoundingClientRect().right).length)).toBe(0)
+ const color=(name:string)=>page.evaluate(n=>{const probe=document.body.appendChild(document.createElement('i'));probe.style.color='var(--'+n+')';const c=getComputedStyle(probe).color;probe.remove();return c},name)
+ expect(await page.locator('.glance small').evaluate(e=>getComputedStyle(e).color)).toBe(await color('peach'))
+ await page.evaluate(()=>{const w=window as any,s=w.testWorkspace;s.clocks.timers=s.clocks.timers.slice(0,1);s.reminders=[];w.send('state',{...s})})
+ await expect(page.locator('.glance')).toHaveCount(0)
 })
 
 test('pages with tabs share one place and size for them, and a long profile name stays in its shortcut',async({page})=>{

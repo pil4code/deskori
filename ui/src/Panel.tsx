@@ -10,6 +10,7 @@ import {MediaCard} from './Media'
 import {Button,IconButton,Loading,useNow} from './shared'
 import {SoundPanel} from './Sound'
 import {capture,pickColor} from './Tools'
+import type {Countdown} from './types'
 
 function PanelDisplays(){
  const {list}=useDisplays()
@@ -20,7 +21,9 @@ function PanelDisplays(){
 /** What is running or comes next. Takes no room when there is nothing. */
 function Glance(){
  const {state}=useHub()
- const timers=state.clocks.timers.filter(t=>t.end||t.finished||t.remaining<t.seconds).slice(0,3)
+ // Running ones first, the next to ring on top. One that is done stays for an hour.
+ const place=(t:Countdown)=>t.end?Date.parse(t.end):t.finished?1e15:2e15
+ const timers=state.clocks.timers.filter(t=>t.end||(t.finished?Date.now()-Date.parse(t.finished)<3600000:t.remaining<t.seconds)).sort((a,b)=>place(a)-place(b)).slice(0,3)
  const next=sorted(state.reminders.filter(r=>!r.done))[0]
  // A new minute redraws the panel, so a reminder turns late on time.
  if(!timers.length&&!next)return null

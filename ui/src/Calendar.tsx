@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react'
+import {useMemo,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,CalendarDays,Plus,Repeat2} from 'lucide-react'
 import {pop,useHub} from './bridge'
 import {dateKey,time} from './format'
@@ -12,17 +12,21 @@ export function CalendarView(){
  const {state:{reminders,settings:{use24Hour}}}=useHub()
  const [chosen,choose]=useState(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())})
  const grid=useRef<HTMLDivElement>(null)
- const month=chosen.getMonth(),year=chosen.getFullYear(),today=dateKey(new Date()),days=monthDays(year,month)
- const byDay=new Map<string,{item:Reminder;at:Date}[]>()
- for(const item of reminders)for(const at of occurrences(item,days[0],days.at(-1)!)){const k=dateKey(at);byDay.set(k,[...byDay.get(k)??[],{item,at}])}
- for(const list of byDay.values())list.sort((a,b)=>+a.at-+b.at)
+ const month=chosen.getMonth(),year=chosen.getFullYear(),today=dateKey(new Date())
+ // New PC readings redraw the page every few seconds. The month is only worked out again when it or a reminder changes.
+ const {days,byDay}=useMemo(()=>{
+   const days=monthDays(year,month),byDay=new Map<string,{item:Reminder;at:Date}[]>()
+   for(const item of reminders)for(const at of occurrences(item,days[0],days.at(-1)!)){const k=dateKey(at),list=byDay.get(k);if(list)list.push({item,at});else byDay.set(k,[{item,at}])}
+   for(const list of byDay.values())list.sort((a,b)=>+a.at-+b.at)
+   return {days,byDay}
+ },[reminders,year,month])
  const key=dateKey(chosen),list=byDay.get(key)??[]
  // The same day in another month, or its last day when that month is shorter.
  const turn=(by:number)=>choose(new Date(year,month+by,Math.min(chosen.getDate(),new Date(year,month+by+1,0).getDate())))
  function move(d:Date){choose(d);requestAnimationFrame(()=>grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus())}
  function add(){
    const now=new Date(),d=new Date(year,month,chosen.getDate(),9)
-   if(d<=now){d.setHours(now.getHours()+1,0,0,0)}
+   if(d<=now){d.setHours(now.getHours()+1,0,0,0);if(d.getDate()!==chosen.getDate())d.setHours(-1,59)} // late in the evening, still today
    pop({kind:'reminder',due:d>now?d:undefined})
  }
  return <div className="calendarColumns">
