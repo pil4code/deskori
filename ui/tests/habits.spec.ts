@@ -96,3 +96,25 @@ test('the overview row ticks habits, can be hidden and never makes the page scro
  await expect(row).toHaveCount(0)
  expect(errors).toEqual([])
 })
+
+test('one long habit name leaves room for the others on the overview',async({page})=>{
+ await start(page)
+ await page.evaluate(()=>{const w=window as any,base=w.testWorkspace.habits[0];w.testWorkspace.habits=['L'.repeat(60),'Walk','Read','Tea','Yoga'].map((name,i)=>({...base,id:'n'+i,name}));w.send('state',{...w.testWorkspace})})
+ for(const [width,height] of [[1340,875],[1180,752]]){
+   await page.setViewportSize({width,height})
+   const cut=await page.locator('.habitChips button:not(:first-child) .ellipsis').evaluateAll(all=>all.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent))
+   expect(cut,width+' wide').toEqual([])
+ }
+})
+
+test('new PC readings do not draw every habit again',async({page})=>{
+ await start(page)
+ await page.evaluate(()=>{const w=window as any,all=w.testWorkspace.habits;w.testWorkspace.habits=Array.from({length:12},(_,i)=>({...all[i%2],id:'n'+i}));w.send('state',{...w.testWorkspace})})
+ await nav(page,'Habits')
+ // Every square of a heatmap makes a date text while it is drawn.
+ const drawn=await page.evaluate(async()=>{const w=window as any,real=Date.prototype.toLocaleDateString;let n=0
+   Date.prototype.toLocaleDateString=function(...a:any){n++;return (real as any).apply(this,a)}
+   for(let i=0;i<5;i++){w.send('sample',{cpu:i,gpu:1,ram:3e10,available:1e10,uplink:0,down:1,up:1,uptime:1,scheme:'one',battery:null,plugged:true,adapters:[],at:new Date().toISOString()});await new Promise(r=>setTimeout(r,20))}
+   Date.prototype.toLocaleDateString=real;return n})
+ expect(drawn).toBeLessThan(50)
+})

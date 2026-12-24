@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState,type CSSProperties} from 'react'
+import {memo,useEffect,useMemo,useState,type CSSProperties} from 'react'
 import {Archive,ArchiveRestore,BookOpen,Brain,Check,ChevronDown,ChevronRight,ChevronUp,Droplets,Dumbbell,Flame,Footprints,Heart,Leaf,Minus,Moon,Music,Pencil,PenLine,Pill,Plus,Trash2,type LucideIcon} from 'lucide-react'
 import {act,confirmAction,go,pop,rpc,toast,useHub} from './bridge'
 import {dateKey,time} from './format'
@@ -82,13 +82,13 @@ function Heatmap({habit:h,today}:{habit:Habit;today:string}){
  })}</div>
 }
 const days=(n:number)=>n+(n===1?' day':' days')
-function HabitCard({habit:h,today,first,last}:{habit:Habit;today:string;first:boolean;last:boolean}){
- const {settings}=useHub().state
+/** Only drawn again when the habit changes. New PC readings arrive every few seconds and each card has over 200 squares. */
+const HabitCard=memo(function HabitCard({habit:h,today,first,last,use24}:{habit:Habit;today:string;first:boolean;last:boolean;use24:boolean}){
  const {streak,best,rate}=useMemo(()=>stats(h,today),[h,today])
  const plan=planOn(h,today)
  return <section className={'panel habitCard ink-'+h.accent} aria-label={h.name}>
   <div className="habitHead"><BadgeIcon icon={iconOf(h)} color={h.accent} size={20}/>
-   <div className="grow"><h2 className="ellipsis" title={h.name}>{h.name}</h2><p className="ellipsis">{plannedOn(h,today)?dayText(plan.days):'Day off · '+dayText(plan.days)}{h.nudge&&' · '+clock(h.nudge,settings.use24Hour)}</p></div>
+   <div className="grow"><h2 className="ellipsis" title={h.name}>{h.name}</h2><p className="ellipsis">{plannedOn(h,today)?dayText(plan.days):'Day off · '+dayText(plan.days)}{h.nudge&&' · '+clock(h.nudge,use24)}</p></div>
    <TodayControl habit={h} today={today}/></div>
   <DayStrip habit={h} today={today}/>
   <div className="habitPast"><Heatmap habit={h} today={today}/>
@@ -101,14 +101,14 @@ function HabitCard({habit:h,today,first,last}:{habit:Habit;today:string;first:bo
    <IconButton icon={Pencil} size={16} label={'Edit '+h.name} onClick={()=>pop({kind:'habit',item:h})}/>
   </div>
  </section>
-}
+})
 export function HabitsPage(){
- const {state:{habits}}=useHub(),today=useToday()
+ const {state:{habits,settings:{use24Hour}}}=useHub(),today=useToday()
  const active=habits.filter(h=>!h.archived),resting=habits.filter(h=>h.archived),planned=active.filter(h=>plannedOn(h,today)),done=planned.filter(h=>doneOn(h,today)).length
  return <>
   <PageTitle title="Habits" sub={!planned.length?active.length?'Nothing planned today.':'Small things you do every day.':done===planned.length?'All done for today. Well done.':done+' of '+planned.length+' done today'}><Button tone="primary" icon={Plus} onClick={add}>New habit</Button></PageTitle>
   <div className="stack">
-   {active.length?<div className="habitGrid">{active.map((h,i)=><HabitCard key={h.id} habit={h} today={today} first={!i} last={i===active.length-1}/>)}</div>:
+   {active.length?<div className="habitGrid">{active.map((h,i)=><HabitCard key={h.id} habit={h} today={today} first={!i} last={i===active.length-1} use24={use24Hour}/>)}</div>:
     <section className="panel"><Empty icon={Flame} title={resting.length?'No active habits':'Start with one small thing'} sub="Drink water, read a few pages or take a walk. Tick it off each day and watch your streak grow."><Button icon={Plus} onClick={add}>Add a habit</Button></Empty></section>}
    {resting.length>0&&<section className="panel"><PanelTitle title="Archived" icon={Archive}><span className="count">{resting.length}</span></PanelTitle>
     {resting.map(h=><div className="listRow" key={h.id}><BadgeIcon icon={iconOf(h)} color="gray"/><div className="grow"><h3>{h.name}</h3><p>Best streak {days(stats(h,today).best)}</p></div>

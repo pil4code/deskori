@@ -1,4 +1,4 @@
-import {useEffect,useRef,useSyncExternalStore} from 'react'
+import {useEffect,useRef,useSyncExternalStore,type CSSProperties} from 'react'
 import {CloudRain,Flame,Headphones,Pause,Play,Radio,Waves,Wind,AudioLines,type LucideIcon} from 'lucide-react'
 import {useHub} from './bridge'
 import {Button,PanelTitle,Toggle} from './shared'
@@ -28,7 +28,7 @@ export function SoundsPanel(){
     const level=levels[key]??0
     return <div key={key} className={'soundTile'+(level?' on':'')+(level&&playing?' live':'')}>
       <button type="button" aria-pressed={level>0} onClick={()=>setLevel(key,level?0:50)}><Icon size={21}/><span>{label}</span></button>
-      <input type="range" min="0" max="100" step="5" aria-label={label+' volume'} value={level} onChange={e=>setLevel(key,+e.target.value)}/>
+      <input type="range" className="range" min="0" max="100" step="5" aria-label={label+' volume'} aria-valuetext={level+'%'} value={level} style={{'--value':level+'%'} as CSSProperties} onChange={e=>setLevel(key,+e.target.value)}/>
     </div>})}</div>
   <Toggle label="Follow the focus timer" sub="Your mix starts with a focus session and pauses with it." value={follow} onChange={followTimer}/>
  </section>

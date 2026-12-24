@@ -4,6 +4,7 @@
 .renameRules .panelTitle{margin-bottom:0}
 .renameRules .setting{padding:4px 0;min-height:0}
 .renameRules .segments{justify-self:start}
+.renameRules .fields>:only-child{grid-column:1/-1}
 .fields.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .renameList{list-style:none;margin:0;padding:0}
 .renameList li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:7px 0;font-size:13px}

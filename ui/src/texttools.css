@@ -1,7 +1,4 @@
 /* Text tools page */
-.textTabs{margin-bottom:var(--gap)}
-.textTabs .segments button{padding:7px 16px;font-size:12.5px}
-
 .field textarea{color:var(--text);font-weight:450}
 .snippetGroups{gap:6px}
 .snippetGroups .filter{max-width:180px}

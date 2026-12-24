@@ -595,3 +595,26 @@ test('tray panel fits, controls media and opens pages in the main window',async(
  expect(await sent(page,'visit')).toHaveLength(0)
  expect(errors).toEqual([])
 })
+
+test('pages with tabs share one place and size for them, and a long profile name stays in its shortcut',async({page})=>{
+ await start(page)
+ const seen:object[]=[]
+ for(const [name,group] of [['PC care',''],['Clock','Clock view'],['Text tools','Text tools'],['File tools','']]){
+   await nav(page,name)
+   seen.push(await page.locator('main .toolbar .segments').first().evaluate(el=>{const r=el.getBoundingClientRect();return {x:Math.round(r.x),height:Math.round(r.height)}}))
+   if(group)await expect(page.locator('main .toolbar').getByRole('group',{name:group})).toBeVisible()
+ }
+ expect(new Set(seen.map(s=>JSON.stringify(s))).size).toBe(1)
+ await page.evaluate(()=>{const w=window as any,s=w.testWorkspace;s.presets[0].name='W'.repeat(60);s.shortcuts=[{id:'g',name:'Game',target:'C:\\Games\\Game.exe',profileId:s.presets[0].id,icon:null}];w.send('state',{...s})})
+ await nav(page,'Game hub')
+ expect(await page.locator('.shortcut').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0)
+ expect(await page.locator('.shortcut small').evaluate(el=>el.getBoundingClientRect().right<=el.closest('.shortcut')!.getBoundingClientRect().right)).toBe(true)
+})
+
+test('a failed clean up check does not claim there is nothing to clean',async({page})=>{
+ await start(page)
+ await page.evaluate(()=>{(window as any).fail={'care.scan':'Try again later.'}})
+ await nav(page,'PC care')
+ await expect(page.getByText('Could not load this').first()).toBeVisible()
+ await expect(page.getByRole('button',{name:'Nothing to clean'})).toHaveCount(0)
+})

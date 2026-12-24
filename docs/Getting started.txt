@@ -16,7 +16,7 @@ Everyday shortcuts
   Ctrl + Alt + Space opens search globally only when enabled in Settings.
   Ctrl + Alt + Shift + T copies text from the screen. With S, V, C or M instead of T,
   the shortcut takes a screenshot, opens the clipboard, picks a color or
-  mute the microphone. Turn on the ones you want in Tools.
+  mutes the microphone. With an arrow key it places the window in use. Turn on the ones you want in Tools.
 
 Tray panel
   Click the tray icon for volume, brightness, media and quick switches. Double-click opens the app.
@@ -29,6 +29,24 @@ Clipboard history
   Copied text is saved and encrypted for your Windows account. Files are not saved.
   Pictures are saved only if you turn that on.
   Items that password managers mark as private are skipped. Turn it off in Settings.
+
+Captures
+  Take a screenshot now or after 3, 5 or 10 seconds. Pictures are saved in Pictures\Deskori.
+  Click one to edit it. Your original stays, the edited picture is saved as a copy.
+  A pinned picture stays in front of other windows. Press Esc on it to close it.
+
+Window layout
+  Click an open window, then a position. Tick several to arrange them together. Undo puts them back.
+  A saved layout moves windows that are open. It never opens apps.
+
+File tools
+  Renaming shows every new name first, and the last batch can be undone.
+  Converted pictures are saved as copies in a Converted folder. Originals are never changed.
+  Duplicates you remove go to the Recycle Bin.
+
+Text tools
+  A snippet can fill in the date, the time or the text you copied last. Find it with Ctrl + K.
+  Passwords are made on this PC and never saved. Keep them in your password manager.
 
 PC care
   Cleanup removes the old temporary files, error reports and caches you select. It can also
@@ -43,6 +61,12 @@ Automation
 Tools
   Copy text works for the languages installed in Windows.
   The sleep timer warns one minute before. Cancel it in Tools or from the tray menu.
+
+Habits and Clock
+  Choose the days and how many times a day. A nudge comes once a day, only if it is not done yet.
+  Timers keep running while Deskori is in the tray. In search you can type "timer 10 min tea".
+  World clock: move the slider to see what time it is elsewhere when you plan a call.
+  Focus sounds are on the Focus timer page and can start and pause with it.
 
 Timers and alerts
   Closing the window keeps the app in the system tray by default. Double-click its tray icon to reopen.
@@ -59,7 +83,7 @@ Game hub
   Keep awake ends when the app quits. Restoring a previously live microphone can unmute it.
 
 Your data
-  Local files include private notes, schedules, launcher paths and recent Deskori alerts.
+  Local files include private notes, schedules, habits, snippets, launcher paths and recent Deskori alerts.
   The portable version uses %LOCALAPPDATA%\Deskori. Keep this folder out of GitHub.
   Settings > Local data saves and restores a backup. It is a readable file, so store it safely.
   Deskori has no cloud sync or analytics.

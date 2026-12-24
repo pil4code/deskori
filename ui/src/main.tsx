@@ -245,7 +245,7 @@ function Welcome(){
  const finish=()=>{localStorage.setItem('welcomed','yes');close()}
  return <Modal title="Welcome to Deskori" onClose={finish}>
   <div className="formBody welcome">
-   <p>Your sound, displays, reminders and everyday tools in one place. A few things to know:</p>
+   <p>Sound, displays, reminders, habits and timers, with tools for windows, files, text and screenshots. A few things to know:</p>
    <Setting icon={Search} label="Find anything with Ctrl + K" sub="Open apps and settings, do sums or type “Call Sam tomorrow at 5pm”."/>
    <Setting icon={PanelsTopLeft} label="Quick panel in the tray" sub="Click the Deskori icon next to the clock. Closing the window keeps Deskori there."/>
    <Toggle icon={ClipboardList} label="Save clipboard history" sub="Text you copy is kept, encrypted, on this PC only." value={p.clipboardHistory} onChange={clipboardHistory=>settings({clipboardHistory})}/>
