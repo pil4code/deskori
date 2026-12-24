@@ -125,6 +125,16 @@ internal sealed partial class MainWindow
                     catch { store.Commit(state); throw; }
                     result = "Microphone muted";
                     break;
+                case "volume":
+                    var speaker = Audio.Read().Output ?? throw new InvalidOperationException("No sound output is connected.");
+                    Audio.Set("device", speaker.Id, level: int.Parse(rule.Target));
+                    nextAudio = 0;
+                    result = "Volume set to " + rule.Target + "%";
+                    break;
+                case "brightness":
+                    profiles.SetBrightness(int.Parse(rule.Target));
+                    result = "Brightness set to " + rule.Target + "%";
+                    break;
                 case "focus":
                     if (state.Clock != null) return;
                     store.Commit(Scheduler.Timer(state, "start", "focus", int.Parse(rule.Target), DateTimeOffset.Now));

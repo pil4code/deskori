@@ -8,7 +8,7 @@ import type {Preset,Rule} from './types'
 const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 const week=[1,2,3,4,5,6,0]
 const triggers=[['app','App opens'],['time','Time of day'],['device','Device connects']] as const
-const actions:Record<Rule['do'],string>={profile:'Apply a profile',quiet:'Turn on quiet mode',loud:'Turn off quiet mode',awake:'Keep the PC awake',mic:'Mute the microphone',focus:'Start a focus session',notify:'Show a message'}
+const actions:Record<Rule['do'],string>={profile:'Apply a profile',quiet:'Turn on quiet mode',loud:'Turn off quiet mode',awake:'Keep the PC awake',mic:'Mute the microphone',volume:'Set the volume',brightness:'Set the brightness',focus:'Start a focus session',notify:'Show a message'}
 const canUndo=(r:Rule)=>r.when!=='time'&&['profile','quiet','awake','mic'].includes(r.do)
 function days(list:number[]|null){
  if(!list?.length)return ''
@@ -20,7 +20,7 @@ function days(list:number[]|null){
 function clock(value:string,use24Hour:boolean){const [h,m]=value.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return time(d,use24Hour)}
 export function describe(r:Rule,presets:Preset[],use24Hour:boolean){
  const start=r.when==='app'?'When '+r.value+' opens':r.when==='device'?'When “'+r.value+'” connects':'At '+clock(r.value,use24Hour)+' '+days(r.days)
- const then=r.do==='profile'?'apply '+(presets.find(p=>p.id===r.target)?.name??'a deleted profile'):r.do==='focus'?'start a '+r.target+' minute focus session':r.do==='notify'?'show “'+r.target+'”':actions[r.do].toLowerCase()
+ const then=r.do==='profile'?'apply '+(presets.find(p=>p.id===r.target)?.name??'a deleted profile'):r.do==='focus'?'start a '+r.target+' minute focus session':r.do==='volume'||r.do==='brightness'?'set the '+r.do+' to '+r.target+'%':r.do==='notify'?'show “'+r.target+'”':actions[r.do].toLowerCase()
  return start+', '+then.replace('keep the pc','keep the PC')+(r.undo&&canUndo(r)?r.when==='app'?', then undo it when the app closes':', then undo it when it disconnects':'')
 }
 const blank:Rule={id:'',name:'',enabled:true,when:'app',value:'',do:'profile',target:'',undo:true,days:[1,2,3,4,5]}
@@ -30,7 +30,7 @@ export function RuleDialog({item}:{item?:Rule}){
  const [running,setRunning]=useState<string[]>([])
  useEffect(()=>{void rpc<string[]>('apps.running').then(v=>setRunning(v??[])).catch(()=>{})},[])
  const patch=(change:Partial<Rule>)=>set(v=>({...v,...change}))
- function choose(next:Rule['do']){patch({do:next,target:next==='profile'?presets[0]?.id??'':next==='focus'?'25':''})}
+ function choose(next:Rule['do']){patch({do:next,target:next==='profile'?presets[0]?.id??'':next==='focus'?'25':next==='volume'||next==='brightness'?'40':''})}
  const picked=r.days??[]
  return <Modal title={item?'Edit rule':'New rule'} wide>
   <Form submit="Save rule" onSave={async()=>{await rpc('rule.save',r);toast('Rule saved')}} remove={item&&{label:'Delete rule',question:'Delete this rule?',run:()=>rpc('rule.delete',{id:item.id})}}>
@@ -43,6 +43,7 @@ export function RuleDialog({item}:{item?:Rule}){
    <label className="field">Do this<select value={r.do} onChange={e=>choose(e.target.value as Rule['do'])}>{Object.entries(actions).filter(([k])=>k!=='profile'||presets.length||r.do==='profile').map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>
    {r.do==='profile'&&<label className="field">Profile<select required value={r.target} onChange={e=>patch({target:e.target.value})}>{!r.target&&<option value="" disabled>Choose a profile</option>}{presets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
    {r.do==='focus'&&<label className="field">Minutes<input type="number" required min={1} max={240} value={r.target} onChange={e=>patch({target:e.target.value})}/></label>}
+   {(r.do==='volume'||r.do==='brightness')&&<label className="field">Level in percent<input type="number" required min={0} max={100} value={r.target} onChange={e=>patch({target:e.target.value})}/><span className="hint">{r.do==='volume'?'Changes your default sound output.':'Changes every display that allows it. To undo it later, use a profile instead.'}</span></label>}
    {r.do==='notify'&&<label className="field">Message<input required maxLength={160} value={r.target} onChange={e=>patch({target:e.target.value})}/></label>}
    {r.do==='quiet'&&!r.undo&&<p className="hint">Quiet mode also hides reminder banners until it is turned off. Add a second rule to turn it off again.</p>}
    {canUndo(r)&&<Toggle label={r.when==='app'?'Undo when the app closes':'Undo when it disconnects'} sub={r.do==='mic'||r.do==='profile'?'This can turn your microphone back on if the rule muted it.':undefined} value={r.undo} onChange={undo=>patch({undo})}/>}

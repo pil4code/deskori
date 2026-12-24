@@ -24,7 +24,7 @@ import {ClipboardPage} from './Clipboard'
 import {DisplaysPage,KeepModeDialog} from './Displays'
 import {TrayView} from './Panel'
 import {capture,loadApps,pickColor,ToolsPage} from './Tools'
-import {calculate,parseReminder} from './smart'
+import {calculate,convert,parseReminder} from './smart'
 import './styles.css'
 import './dashboard.css'
 import './views.css'
@@ -145,6 +145,8 @@ function Finder({add=false}:{add?:boolean}){
  ]:[]
  const smart:Command[]=[]
  const sum=add?null:calculate(query)
+ const converted=add?null:convert(query)
+ if(converted){const text=converted.value.toLocaleString('en-US',{maximumFractionDigits:8});smart.push({name:'= '+text+' '+converted.label,icon:Calculator,run:()=>{close();void copy(String(converted.value))},hint:'Copy result'})}
  if(sum!==null){const text=sum.toLocaleString('en-US',{maximumFractionDigits:10});smart.push({name:'= '+text,icon:Calculator,run:()=>{close();void copy(String(sum))},hint:'Copy result'})}
  const typed=add?null:parseReminder(query)
  const reminder:Command[]=typed?[{name:(typed.exact?'Remind me: ':'New reminder: ')+typed.title,icon:AlarmClock,hint:when(typed.due.getTime(),state.settings.use24Hour),run:()=>{

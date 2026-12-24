@@ -191,6 +191,9 @@ if (args.Contains("--reversible"))
         store.Commit(new Deskori.Core.Workspace { Presets = [new("dim", "Dim", "iris", Brightness: 50)] });
         var profiles = new Profiles(store);
         int[] Levels() { Thread.Sleep(700); return [.. dimmed.Select(d => Displays.Read().Single(x => x.Id == d.Id).Brightness ?? -1)]; }
+        var usual = dimmed.ToDictionary(d => d.Id, d => d.Brightness!.Value);
+        Undo("brightness rule", () => { profiles.SetBrightness(45); profiles.Idle.Wait(); }, () => Check(Levels().All(l => Math.Abs(l - 45) <= 1), "rule sets every display"),
+            () => { foreach (var (id, level) in usual) PutBack(id, level); }, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1), "brightness is back after the rule"));
         Undo("brightness profile", () => { profiles.Activate("dim"); profiles.Idle.Wait(); }, () => Check(Levels().All(l => Math.Abs(l - 50) <= 1), "profile sets every display"),
             () => { try { profiles.Restore(); profiles.Idle.Wait(); } catch { foreach (var d in dimmed) PutBack(d.Id, d.Brightness!.Value); throw; } }, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1) && store.Current is { Active: null, Dimmed: null }, "profile restores each display"));
     }

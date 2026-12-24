@@ -132,6 +132,8 @@ Reject(() => Change(ws, "rule.save", Timed("25:00", [1])), "reject impossible ru
 Reject(() => Change(ws, "rule.save", Timed("20:00", [])), "reject schedules without days");
 Reject(() => Change(ws, "rule.save", new { name = "x", enabled = true, when = "app", value = "a.exe", @do = "profile", target = "gone" }), "reject rules for missing profiles");
 Reject(() => Change(ws, "rule.save", new { name = "x", enabled = true, when = "app", value = "a.exe", @do = "launch", target = "cmd" }), "reject unknown rule actions");
+Reject(() => Change(ws, "rule.save", new { name = "x", enabled = true, when = "app", value = "a.exe", @do = "volume", target = "101" }), "reject impossible rule levels");
+Check(Change(ws, "rule.save", new { name = "x", enabled = true, when = "app", value = "a.exe", @do = "brightness", target = "0", undo = true }).Rules[0] is { Target: "0", Undo: false }, "accept rule levels from zero");
 ws = Change(ws, "rule.save", Timed("20:00", [5, 5, 9]));
 Check(ws.Rules.Single().Days!.SequenceEqual([5]), "tidy rule days");
 var friday = new DateTime(2026, 12, 18, 20, 0, 0);

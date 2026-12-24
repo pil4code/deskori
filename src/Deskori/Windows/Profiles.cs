@@ -10,7 +10,7 @@ internal sealed class Profiles(LocalStore store)
     public Task Idle { get; private set; } = Task.CompletedTask;
 
     // Displays can take seconds to answer, so they are changed in order in the background.
-    private async Task Dim(Task earlier, Dictionary<string, int> levels, bool restoring)
+    private async Task Dim(Task earlier, Dictionary<string, int>? levels, int everywhere = 0, bool restoring = false)
     {
         await earlier;
         List<string> failed = [];
@@ -18,9 +18,10 @@ internal sealed class Profiles(LocalStore store)
         {
             await Task.Run(() =>
             {
+                int level;
                 // A display that was unplugged since then keeps its own setting.
                 foreach (var screen in Displays.Read())
-                    if (levels.TryGetValue(Displays.Key(screen.Id), out int level))
+                    if (levels == null ? (level = everywhere) >= 0 && screen.Brightness != null : levels.TryGetValue(Displays.Key(screen.Id), out level))
                         try { Displays.SetBrightness(screen.Id, level); }
                         catch (Exception e) when (e is InvalidOperationException or System.Management.ManagementException) { failed.Add(screen.Name); }
             });
@@ -38,8 +39,11 @@ internal sealed class Profiles(LocalStore store)
     /// <summary>Finishes a brightness restore that was cut short by quitting.</summary>
     public void Resume()
     {
-        if (store.Current.Dimmed is { } levels) Idle = Dim(Idle, levels, true);
+        if (store.Current.Dimmed is { } levels) Idle = Dim(Idle, levels, restoring: true);
     }
+
+    /// <summary>Changes every display that allows it.</summary>
+    public void SetBrightness(int level) => Idle = Dim(Idle, null, level);
 
     public void Activate(string id)
     {
@@ -70,7 +74,7 @@ internal sealed class Profiles(LocalStore store)
             if (selected.KeepAwake) Power.KeepAwake(true);
             if (output != null) Audio.Set("device", output.Id, level: selected.Volume);
             if (input != null && !input.Muted) Audio.Set("device", input.Id, mute: true);
-            if (restore.Brightness is { } old) Idle = Dim(Idle, old.ToDictionary(d => d.Key, _ => selected.Brightness!.Value), false);
+            if (restore.Brightness is { } old) Idle = Dim(Idle, old.ToDictionary(d => d.Key, _ => selected.Brightness!.Value));
         }
         catch (Exception error)
         {

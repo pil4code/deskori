@@ -1,6 +1,6 @@
 import {test,expect,type Page} from '@playwright/test'
 import {mkdirSync} from 'node:fs'
-import {calculate,parseReminder} from '../src/smart'
+import {calculate,convert,parseReminder} from '../src/smart'
 
 // The presentation fixture is test-only. It never ships with the native release.
 // Native data, storage and timer handling are tested in the Windows and Core checks.
@@ -402,6 +402,24 @@ test('profile editor, notification consent and quick access',async({page})=>{
  await nav(page,'Quick add')
  await page.getByRole('dialog').getByText('New reminder').click()
  await expect(page.getByRole('dialog')).toContainText('Set reminder')
+ expect(errors).toEqual([])
+})
+
+test('search converts units and rules set levels',async({page})=>{
+ for(const [text,value,label] of [['10 km in miles',6.21371,'mi'],['72f to c',22.2222,'°C'],['-40 c in f',-40,'°F'],['1,500 g to kg',1.5,'kg'],['6 ft in cm',182.88,'cm'],['100 km/h to mph',62.1371,'mph'],['90 min in hours',1.5,'h'],['5 in in cm',12.7,'cm']] as [string,number,string][])expect(convert(text),text).toEqual({value,label})
+ for(const text of ['10 km in kg','10 km','call in 10 min','-5 km in m','5 constructor in m','movie in 2 hours'])expect(convert(text),text).toBeNull()
+ const errors=await start(page)
+ await page.keyboard.press('Control+k');await page.keyboard.type('10 km in miles')
+ await expect(page.getByRole('dialog').getByRole('option').first()).toContainText('= 6.21371 mi')
+ await page.keyboard.press('Escape')
+ await nav(page,'Automation');await nav(page,'Create a rule')
+ await page.getByPlaceholder('For example, Game time').fill('Evening')
+ await nav(page,'Time of day')
+ await page.getByLabel('Do this').selectOption('brightness')
+ await page.getByLabel('Level in percent').fill('30')
+ await nav(page,'Save rule')
+ await expect.poll(async()=>(await sent(page,'rule.save'))[0]).toMatchObject({when:'time',value:'20:00',do:'brightness',target:'30'})
+ await expect(page.getByText('set the brightness to 30%')).toBeVisible()
  expect(errors).toEqual([])
 })
 

@@ -101,3 +101,24 @@ export function parseReminder(text:string,now=new Date()):TypedReminder|null{
  if(!due||!title||title.length>160||due<=now||!day&&!exact||unclear.test(title))return null
  return {title:title[0].toUpperCase()+title.slice(1),due,exact}
 }
+
+const units:Record<string,[kind:string,size:number,label:string]>={}
+// Sizes are in metres, kilograms, litres, metres per second and seconds.
+for(const [kind,size,label,names] of [
+ ['length',.001,'mm','mm millimeter millimeters millimetre millimetres'],['length',.01,'cm','cm centimeter centimeters centimetre centimetres'],['length',1,'m','m meter meters metre metres'],['length',1000,'km','km kilometer kilometers kilometre kilometres'],
+ ['length',.0254,'in','in inch inches "'],['length',.3048,'ft','ft foot feet'],['length',.9144,'yd','yd yard yards'],['length',1609.344,'mi','mi mile miles'],
+ ['weight',.001,'g','g gram grams'],['weight',1,'kg','kg kilo kilos kilogram kilograms'],['weight',.028349523125,'oz','oz ounce ounces'],['weight',.45359237,'lb','lb lbs pound pounds'],
+ ['volume',.001,'ml','ml milliliter milliliters millilitre millilitres'],['volume',1,'l','l liter liters litre litres'],['volume',3.785411784,'US gal','gal gallon gallons'],['volume',.2365882365,'US cups','cup cups'],
+ ['speed',1/3.6,'km/h','km/h kmh kph'],['speed',.44704,'mph','mph'],['speed',1,'m/s','m/s'],
+ ['time',1,'s','s sec second seconds'],['time',60,'min','min mins minute minutes'],['time',3600,'h','h hr hrs hour hours'],['time',86400,'days','day days'],['time',604800,'weeks','week weeks'],
+ ['heat',0,'°C','c °c celsius'],['heat',1,'°F','f °f fahrenheit']
+] as [string,number,string,string][])for(const name of names.split(' '))units[name]=[kind,size,label]
+/** "10 km in miles". Returns null when the text is anything else. */
+export function convert(text:string):{value:number;label:string}|null{
+ const m=/^(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|-?\.\d+)\s*([a-z°/"]+)\s+(?:in|to|as)\s+([a-z°/"]+)$/i.exec(text.trim())
+ if(!m)return null
+ const from=Object.hasOwn(units,m[2].toLowerCase())?units[m[2].toLowerCase()]:null,to=Object.hasOwn(units,m[3].toLowerCase())?units[m[3].toLowerCase()]:null,n=+m[1].replace(/,/g,'')
+ if(!from||!to||from[0]!==to[0]||n<0&&from[0]!=='heat')return null
+ const value=from[0]==='heat'?from[1]===to[1]?n:to[1]?n*9/5+32:(n-32)*5/9:n*from[1]/to[1]
+ return Number.isFinite(value)?{value:+value.toPrecision(6),label:to[2]}:null
+}
