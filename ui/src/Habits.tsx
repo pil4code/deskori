@@ -118,7 +118,7 @@ export function HabitsPage(){
   </div>
  </>
 }
-/** One row on the overview with what is planned today. */
+/** One row on the overview with what is planned today. Long names give way first, so short ones stay whole. */
 export function HabitStrip(){
  const {state:{habits}}=useHub(),today=useToday()
  const active=habits.filter(h=>!h.archived),planned=active.filter(h=>plannedOn(h,today)),shown=planned.slice(0,5)
@@ -128,7 +128,7 @@ export function HabitStrip(){
   {planned.length?<span className="amount">{planned.filter(h=>doneOn(h,today)).length} of {planned.length}</span>:<p>Nothing planned today</p>}
   <div className="habitChips">{shown.map(h=>{
    const Icon=iconOf(h),done=doneOn(h,today),count=countOn(h,today),{target}=planOn(h,today),many=target>1||count>1
-   return <button type="button" key={h.id} className={'ink-'+h.accent+(done?' done':'')} title={h.name} {...(many?{'aria-label':'One more for '+h.name+', '+count+' of '+target}:{role:'checkbox','aria-checked':done,'aria-label':h.name})} onClick={()=>tick(h,today,many?{by:1}:{done:!done})}>
+   return <button type="button" key={h.id} className={'ink-'+h.accent+(done?' done':'')} style={{flexShrink:h.name.length**5}} title={h.name} {...(many?{'aria-label':'One more for '+h.name+', '+count+' of '+target}:{role:'checkbox','aria-checked':done,'aria-label':h.name})} onClick={()=>tick(h,today,many?{by:1}:{done:!done})}>
     {done?<Check size={15} strokeWidth={2.6}/>:<Icon size={15}/>}<span className="ellipsis">{h.name}</span>{many&&<small>{count}/{target}</small>}</button>})}
   </div>
   {planned.length>shown.length&&<Button small tone="quiet" onClick={()=>go('habits')}>{planned.length-shown.length} more</Button>}
