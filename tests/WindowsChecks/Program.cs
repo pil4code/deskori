@@ -1,3 +1,4 @@
+using Deskori.Core;
 using Deskori.Windows;
 using NAudio.Wave;
 using System.Diagnostics;
@@ -90,6 +91,52 @@ if (args.Contains("--silent-session") && audio.Output != null)
         Check(ReadMine().Volume == mine.Volume && ReadMine().Muted == mine.Muted, "restore test session");
         player.Stop();
     }
+}
+
+// Clipboard reading with made-up data. The real clipboard is never touched.
+{
+    var folder = Path.Combine(AppContext.BaseDirectory, "clipboard test", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(folder);
+    var clips = new Clipboards(folder);
+    DataObject Picture(Color color)
+    {
+        var bitmap = new Bitmap(800, 600);
+        using (var g = Graphics.FromImage(bitmap)) g.Clear(color);
+        var data = new DataObject();
+        data.SetData(DataFormats.Bitmap, false, bitmap);
+        return data;
+    }
+    bool Copy(DataObject data, bool images = true, bool wanted = true) => clips.Read(data, "test", images, () => wanted).GetAwaiter().GetResult();
+    int Files() => Directory.Exists(Path.Combine(folder, "clipboard images")) ? Directory.GetFiles(Path.Combine(folder, "clipboard images")).Length : 0;
+
+    Check(Copy(new DataObject(DataFormats.UnicodeText, "hello")) && clips.Items.Single().Text == "hello", "copied text is kept");
+    var hidden = new DataObject(DataFormats.UnicodeText, "secret");
+    hidden.SetData("ExcludeClipboardContentFromMonitorProcessing", false, new MemoryStream([1]));
+    var optedOut = new DataObject(DataFormats.UnicodeText, "secret");
+    optedOut.SetData("CanIncludeInClipboardHistory", false, new MemoryStream(new byte[4]));
+    Check(!Copy(hidden) && !Copy(optedOut) && clips.Items.Length == 1, "text marked private is skipped");
+    Check(!Copy(Picture(Color.Red), images: false) && Files() == 0, "images are skipped unless turned on");
+    Check(!Copy(Picture(Color.Red), wanted: false) && Files() == 0, "turning history off while reading leaves nothing behind");
+    Check(Copy(Picture(Color.Red)) && clips.Items[0].Image is { Width: 800, Height: 600 } && Files() == 1, "copied image is kept");
+    var file = Directory.GetFiles(Path.Combine(folder, "clipboard images")).Single();
+    var red = clips.Items[0];
+    Check(File.ReadAllBytes(file).AsSpan().IndexOf("IHDR"u8) < 0, "image file is encrypted");
+    using (var stream = new MemoryStream(clips.Picture(red.Id)))
+    using (var bitmap = new Bitmap(stream))
+    {
+        Check(bitmap.Width == 800 && bitmap.GetPixel(5, 5).ToArgb() == Color.Red.ToArgb(), "image reads back unchanged");
+        var again = new DataObject();
+        again.SetData(DataFormats.Bitmap, false, new Bitmap(bitmap));
+        Check(!Copy(again) && Files() == 1, "copying a saved image again adds nothing");
+    }
+    for (int i = 0; i < ClipHistory.ImageLimit + 3; i++) Copy(Picture(Color.FromArgb(i, 90, 90)));
+    Check(clips.Items.Count(c => c.Image != null) == ClipHistory.ImageLimit && Files() == ClipHistory.ImageLimit, "old images and their files expire");
+    clips.Save();
+    var reopened = new Clipboards(folder);
+    reopened.Load();
+    Check(reopened.Items.Length == clips.Items.Length && reopened.Picture(clips.Items[0].Id).Length > 0, "images survive a restart");
+    reopened.Set(ClipHistory.Clear(reopened.Items));
+    Check(Files() == 0, "clearing history removes the image files");
 }
 
 // Repairs brightness by hand after an interrupted run: --brightness=20,86

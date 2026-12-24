@@ -63,6 +63,11 @@ Reject(() => Change(ws, "timer", new { action = "start", mode = "focus", minutes
 ws = Change(ws, "note.save", new { title = "Task", body = "Line 1\nLine 2", pinned = true });
 ws = Change(ws, "note.save", new { id = ws.Notes[0].Id, title = "Task", body = "✓ updated", pinned = false });
 Check(ws.Notes.Length == 1 && ws.Notes.Single().Body == "✓ updated", "edit notes in place");
+var list = Change(ws, "note.save", new { id = ws.Notes[0].Id, title = "Task", body = "Buy\n- [ ] milk\n- [x] tea", pinned = false });
+list = Change(list, "note.check", new { id = list.Notes[0].Id, line = 1 });
+list = Change(list, "note.check", new { id = list.Notes[0].Id, line = 2 });
+Check(list.Notes[0].Body == "Buy\n- [x] milk\n- [ ] tea", "tick and untick list items");
+Reject(() => Change(list, "note.check", new { id = list.Notes[0].Id, line = 0 }), "refuse to tick a line that is not a list item");
 Reject(() => Change(ws, "preset.save", new { name = "Loud", color = "aqua", volume = 101 }), "validate profile levels");
 Reject(() => Change(ws, "preset.save", new { name = "Mic", color = "iris", micMute = false }), "prevent profile microphone unmute");
 ws = ws with { Shortcuts = [new("game", "Game", "test.exe", "play")] };

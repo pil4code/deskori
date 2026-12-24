@@ -1,11 +1,14 @@
 namespace Deskori.Core;
 
-public record Clip(string Id, string Text, DateTimeOffset At, bool Pinned = false, string? App = null);
+public record Clip(string Id, string Text, DateTimeOffset At, bool Pinned = false, string? App = null, ClipImage? Image = null);
+
+/// <summary>Only a small preview lives in the list. The full picture has its own encrypted file.</summary>
+public record ClipImage(string Hash, int Width, int Height, string Preview);
 
 /// <summary>Bounded clipboard history. Pinned items never expire.</summary>
 public static class ClipHistory
 {
-    public const int Limit = 100, LongestText = 100_000, TotalText = 2_000_000;
+    public const int Limit = 100, LongestText = 100_000, TotalText = 2_000_000, ImageLimit = 20;
 
     public static Clip[] Add(Clip[] list, string text, string? app, DateTimeOffset now)
     {
@@ -16,13 +19,22 @@ public static class ClipHistory
         return Trim([item, .. list.Where(c => c.Id != item.Id)]);
     }
 
+    public static Clip[] AddImage(Clip[] list, string id, ClipImage image, string? app, DateTimeOffset now)
+    {
+        if (list.Length > 0 && list[0].Image?.Hash == image.Hash) return list;
+        var old = list.FirstOrDefault(c => c.Image?.Hash == image.Hash);
+        var item = old == null ? new Clip(id, "", now, false, app, image) : old with { At = now, App = app ?? old.App };
+        return Trim([item, .. list.Where(c => c.Id != item.Id)]);
+    }
+
     private static Clip[] Trim(Clip[] list)
     {
-        int count = 0, size = 0;
+        int count = 0, size = 0, images = 0;
         return list.Where(c =>
         {
             if (c.Pinned) return true;
             count++;
+            if (c.Image != null && ++images > ImageLimit) return false;
             size += c.Text.Length;
             return count <= Limit && size <= TotalText;
         }).ToArray();

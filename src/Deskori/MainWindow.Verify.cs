@@ -140,6 +140,18 @@ internal sealed partial class MainWindow
         reopened.Load();
         Check(reopened.Items.Single().Text == "Encrypted sample" && !File.ReadAllText(Path.Combine(directory, "clipboard.dat")).Contains("Encrypted"), "clipboard history is saved encrypted");
         Commit(new Workspace());
+        // A real process starts and ends; only Deskori's own quiet mode changes.
+        Commit(new Workspace { Rules = [new("ping", "Ping", true, "app", "PING", "quiet", Undo: true)] });
+        await Task.Delay(3500); // the first scan is only a baseline
+        using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 6 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!)
+        {
+            for (int i = 0; i < 45 && !store.Current.Settings.Quiet; i++) await Task.Delay(100);
+            Check(store.Current.Settings.Quiet, "app rule runs when the app opens");
+            await process.WaitForExitAsync();
+        }
+        for (int i = 0; i < 80 && store.Current.Settings.Quiet; i++) await Task.Delay(100);
+        Check(!store.Current.Settings.Quiet && store.Current.Holds.Length == 0, "app rule is undone when the app closes");
+        Commit(new Workspace());
         TogglePanel();
         for (int i = 0; i < 100 && (panel == null || panel.View.CoreWebView2 == null || !pages.Contains(panel.View.CoreWebView2)); i++) await Task.Delay(100);
         await Task.Delay(1500); // real brightness and audio arrive after the page

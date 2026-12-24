@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -6,10 +8,11 @@ using Deskori.Core;
 
 namespace Deskori.Windows;
 
-/// <summary>Text history, encrypted for this Windows account. Password managers can opt out.</summary>
+/// <summary>Text and optional image history, encrypted for this Windows account. Password managers can opt out.</summary>
 internal sealed class Clipboards(string folder)
 {
     private readonly string path = Path.Combine(folder, "clipboard.dat");
+    private readonly string pictures = Path.Combine(folder, "clipboard images");
     private readonly object gate = new();
     private sealed record Snapshot(Clip[] Items, int Revision);
     private volatile Snapshot now = new([], 0);
@@ -30,6 +33,10 @@ internal sealed class Clipboards(string folder)
             var plain = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
             var items = JsonSerializer.Deserialize<Clip[]>(plain, Workspace.Json)?.Where(c => c is { Id: not null, Text: not null }).ToArray() ?? [];
             now = new(items, 0);
+            // Remove pictures whose entry is gone, for example after an interrupted save.
+            if (Directory.Exists(pictures))
+                foreach (var file in Directory.GetFiles(pictures, "*.dat"))
+                    if (!items.Any(c => c.Image != null && c.Id == Path.GetFileNameWithoutExtension(file))) Erase(Path.GetFileNameWithoutExtension(file));
         }
         catch (Exception e) when (e is CryptographicException or JsonException)
         {
@@ -45,8 +52,26 @@ internal sealed class Clipboards(string folder)
     public bool Set(Clip[] items)
     {
         if (ReferenceEquals(items, Items)) return false;
+        var gone = Items.Where(c => c.Image != null && !items.Any(i => i.Id == c.Id)).ToArray();
         now = new(items, now.Revision + 1);
+        foreach (var clip in gone) Erase(clip.Id);
         return true;
+    }
+
+    private string PictureFile(string id) => Path.Combine(pictures, id + ".dat");
+    private void Erase(string id)
+    {
+        try { File.Delete(PictureFile(id)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.WriteLine(e.Message); } // the next start tries again
+    }
+
+    /// <summary>The full picture as PNG.</summary>
+    public byte[] Picture(string id)
+    {
+        if (!Items.Any(c => c.Id == id && c.Image != null)) throw new InvalidOperationException("That item is no longer in your history.");
+        try { return ProtectedData.Unprotect(File.ReadAllBytes(PictureFile(id)), null, DataProtectionScope.CurrentUser); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
+        { throw new InvalidOperationException("That picture could not be read.", e); }
     }
 
     public bool Dirty => !blocked && saved != now.Revision;
@@ -74,14 +99,71 @@ internal sealed class Clipboards(string folder)
         return data.GetData("CanIncludeInClipboardHistory") is not MemoryStream { Length: >= 4 } flag || BitConverter.ToInt32(flag.ToArray(), 0) == 0;
     }
 
-    /// <summary>Returns false when another app still holds the clipboard and a retry makes sense.</summary>
-    public bool Capture(out bool changed)
+    private const int LargestPicture = 40_000_000; // pixels, enough for two 4K displays
+
+    /// <summary>Copies the picture without transparency, so copying it again gives the same content.</summary>
+    private static Bitmap? Flat(IDataObject data)
     {
-        changed = false;
+        if (!data.GetDataPresent(DataFormats.Bitmap) || data.GetData(DataFormats.Bitmap) is not Image source) return null;
+        using (source)
+        {
+            if ((long)source.Width * source.Height > LargestPicture) return null;
+            var flat = new Bitmap(source.Width, source.Height, PixelFormat.Format24bppRgb);
+            using var g = Graphics.FromImage(flat);
+            g.Clear(Color.White);
+            g.DrawImage(source, 0, 0, source.Width, source.Height);
+            return flat;
+        }
+    }
+
+    /// <summary>Encodes and encrypts off the interface thread. Call <see cref="Keep"/> with the result.</summary>
+    private (string Id, ClipImage Image) Store(Bitmap picture)
+    {
+        using (picture)
+        using (var full = new MemoryStream())
+        using (var small = new MemoryStream())
+        {
+            picture.Save(full, ImageFormat.Png);
+            var bytes = full.ToArray();
+            double scale = Math.Min(1, Math.Min(360d / picture.Width, 200d / picture.Height));
+            using (var preview = new Bitmap(Math.Max(1, (int)(picture.Width * scale)), Math.Max(1, (int)(picture.Height * scale)), PixelFormat.Format24bppRgb))
+            {
+                using (var g = Graphics.FromImage(preview))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(picture, 0, 0, preview.Width, preview.Height);
+                }
+                preview.Save(small, ImageFormat.Jpeg);
+            }
+            string hash = Convert.ToHexString(SHA256.HashData(bytes)), id = Workspace.Id();
+            if (!Items.Any(c => c.Image?.Hash == hash))
+            {
+                Directory.CreateDirectory(pictures);
+                File.WriteAllBytes(PictureFile(id), ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser));
+            }
+            return (id, new(hash, picture.Width, picture.Height, "data:image/jpeg;base64," + Convert.ToBase64String(small.ToArray())));
+        }
+    }
+
+    /// <summary>Adds what was copied. The task finishes on the calling thread with true when the list changed.</summary>
+    public async Task<bool> Read(IDataObject data, string? app, bool images, Func<bool> wanted)
+    {
+        if (Private(data)) return false;
+        if (data.GetData(DataFormats.UnicodeText) is string text) return Set(ClipHistory.Add(Items, text, app, DateTimeOffset.Now));
+        if (!images || blocked || Flat(data) is not { } picture) return false;
+        var (id, image) = await Task.Run(() => Store(picture));
+        bool changed = wanted() && Set(ClipHistory.AddImage(Items, id, image, app, DateTimeOffset.Now));
+        if (!Items.Any(c => c.Id == id)) Erase(id); // turned off meanwhile, or already in the list
+        return changed;
+    }
+
+    /// <summary>Returns null when another app still holds the clipboard and a retry makes sense.</summary>
+    public Task<bool>? Capture(bool images, Func<bool> wanted)
+    {
         try
         {
-            if (Clipboard.GetDataObject() is not { } data || Private(data)) return true;
-            if (data.GetData(DataFormats.UnicodeText) is not string text) return true;
+            if (Clipboard.GetDataObject() is not { } data) return Task.FromResult(false);
             string? app = null;
             try
             {
@@ -89,9 +171,9 @@ internal sealed class Clipboards(string folder)
                 if (id != 0) { using var process = Process.GetProcessById((int)id); app = process.ProcessName; }
             }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
-            changed = Set(ClipHistory.Add(Items, text, app, DateTimeOffset.Now));
-            return true;
+            var reading = Read(data, app, images, wanted);
+            return reading.Exception?.InnerException is ExternalException ? null : reading;
         }
-        catch (ExternalException) { return false; }
+        catch (ExternalException) { return null; }
     }
 }

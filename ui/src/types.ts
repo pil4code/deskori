@@ -3,11 +3,11 @@ export type Accent = 'iris'|'aqua'|'blue'|'peach'|'pink'
 export type Preferences = {
   closeToTray:boolean; banners:boolean; deviceAlerts:boolean; quiet:boolean; hotkey:boolean
   use24Hour:boolean; reducedMotion:boolean; accent:Accent; theme:'dark'|'light'|'system'
-  focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; hotkeys:HotkeyName[]|null
+  focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; clipboardImages:boolean; hotkeys:HotkeyName[]|null
 }
 export type HotkeyName='clipboard'|'capture'|'color'|'mic'
 export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device';value:string;do:'profile'|'quiet'|'loud'|'awake'|'mic'|'focus'|'notify';target:string;undo:boolean;days:number[]|null}
-export type Clip={id:string;text:string;length:number;at:string;pinned:boolean;app:string|null}
+export type Clip={id:string;text:string;length:number;at:string;pinned:boolean;app:string|null;image?:{width:number;height:number;preview:string}|null}
 export type NowPlaying={app:string;title:string;artist:string;playing:boolean;canNext:boolean;canPrevious:boolean;position:number;duration:number;art:string|null}
 export type DisplayMode={width:number;height:number;hz:number}
 export type Display={id:string;name:string;primary:boolean;current:DisplayMode;modes:DisplayMode[];brightness:number|null}

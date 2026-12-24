@@ -9,12 +9,12 @@ A personal control center for Windows. Sound, displays, clipboard, screenshots, 
 - **Sound and media**: device and per-app volume, default device switching, microphone mute, now playing controls
 - **Displays**: brightness for monitors and laptops, resolution and refresh rate with automatic undo
 - **Tools**: area screenshots, color picker, app launcher, optional global shortcuts
-- **Clipboard history**: text only, encrypted for your Windows account. Items marked private by password managers are skipped
+- **Clipboard history**: encrypted for your Windows account. Items marked private by password managers are skipped. Images are optional and off by default
 - **PC care**: startup apps, temporary file cleanup, large file finder, drive health
 - **Profiles**: change power plan, volume, brightness and microphone together, then restore them
 - **Smart search**: Ctrl + K finds apps and settings, does sums and understands "call Sam tomorrow at 5pm"
 - **Automation**: apply a profile when an app is open or during set hours, then put things back
-- **Notes, reminders and focus timer**, game launcher, hardware and performance readings
+- **Notes with checklists, reminders and focus timer**, game launcher, hardware and performance readings
 
 <img src="docs/images/panel.png" width="320" alt="Tray panel with quick switches, volume, brightness and media">
 

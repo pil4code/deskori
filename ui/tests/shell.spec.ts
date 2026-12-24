@@ -17,7 +17,7 @@ async function start(page: Page, hash='') {
    const machine={computer:'Studio PC',os:'Windows 11',cpu:'Intel Core i7-14700K',threads:28,gpus:['NVIDIA GeForce RTX 4070'],
      disks:[{root:'C:\\',name:'System',total:1000e9,free:400e9,type:'Fixed',format:'NTFS'}],plans:[{id:'one',name:'Balanced',current:true},{id:'two',name:'High performance'}]}
    const workspace:any={
-     settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,hotkeys:[]},
+     settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,clipboardImages:false,hotkeys:[]},
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
      rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
      presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
@@ -300,6 +300,33 @@ test('keyboard search opens matching devices, pinning and category filters work'
  expect(errors).toEqual([])
 })
 
+test('checklists in notes and images in clipboard history',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Notes');await nav(page,'Create a note')
+ const text=page.getByLabel('Note text')
+ await text.fill('milk')
+ await nav(page,'Checklist')
+ await expect(text).toHaveValue('- [ ] milk');await expect(text).toBeFocused()
+ await page.keyboard.press('Enter');await page.keyboard.type('tea')
+ await expect(text).toHaveValue('- [ ] milk\n- [ ] tea')
+ await page.keyboard.press('Enter');await page.keyboard.press('Enter')
+ await expect(text).toHaveValue('- [ ] milk\n- [ ] tea\n')
+ await nav(page,'Save note')
+ await page.getByRole('checkbox',{name:'tea'}).click()
+ await expect.poll(()=>sent(page,'note.check')).toEqual([{id:'note',line:1}])
+ await expect(page.getByText('0 of 2 done')).toBeVisible()
+ await page.screenshot({path:'../artifacts/previews/notes.png',animations:'disabled'})
+ await page.evaluate(()=>(window as any).send('clips',[{id:'p1',text:'',length:0,at:new Date().toISOString(),pinned:false,app:'Snip',image:{width:800,height:600,preview:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22120%22%3E%3Crect width=%22160%22 height=%22120%22 fill=%22teal%22/%3E%3C/svg%3E'}}]))
+ await nav(page,'Clipboard')
+ await expect(page.getByAltText('Copied image, 800 by 600')).toBeVisible()
+ await page.getByRole('switch',{name:'Keep images too'}).click()
+ await expect.poll(async()=>(await sent(page,'settings')).at(-1)?.clipboardImages).toBe(true)
+ await nav(page,'Copy image')
+ await expect.poll(()=>sent(page,'clip.copy')).toEqual([{id:'p1'}])
+ await page.screenshot({path:'../artifacts/previews/clipboard.png',animations:'disabled'})
+ expect(errors).toEqual([])
+})
+
 test('notes to reminders and repeat interval payload',async({page})=>{
  const errors=await start(page)
  await page.keyboard.press('Control+n')
@@ -430,7 +457,7 @@ test('display changes ask to be kept, brightness and clipboard send the right it
  await expect(page.getByText('does not share its brightness')).toBeVisible()
  await nav(page,'Clipboard')
  await expect(page.locator('.clipRow').first()).toContainText('#34C759')
- await page.getByLabel('Find copied text').fill('example')
+ await page.getByLabel('Find copied items').fill('example')
  await expect(page.locator('.clipRow')).toHaveCount(1)
  await page.locator('.clipText').click()
  expect(await sent(page,'clip.copy')).toEqual([{id:'c1'}])

@@ -15,6 +15,7 @@ public record Preferences(
     int FocusMinutes = 25,
     int BreakMinutes = 5,
     bool ClipboardHistory = true,
+    bool ClipboardImages = false,
     string[]? Hotkeys = null);
 
 public record Reminder(string Id, string Title, DateTimeOffset Due, string Repeat,

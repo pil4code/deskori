@@ -81,6 +81,17 @@ public static class Changes
                 Note note = new(id == "" ? Workspace.Id() : id, title, body, p.GetProperty("pinned").GetBoolean(), now);
                 return s with { Notes = [note, .. s.Notes.Where(n => n.Id != id)] };
             }
+            case "note.check":
+            {
+                var note = s.Notes.SingleOrDefault(n => n.Id == id) ?? throw new KeyNotFoundException("That note no longer exists.");
+                var lines = note.Body.Split('\n');
+                int line = p.GetProperty("line").GetInt32();
+                if (line < 0 || line >= lines.Length || !System.Text.RegularExpressions.Regex.IsMatch(lines[line], @"^- \[[ xX]\] "))
+                    throw new ArgumentException("That note has changed. Try again.");
+                lines[line] = (lines[line][3] == ' ' ? "- [x] " : "- [ ] ") + lines[line][6..];
+                // Ticking a box keeps the note where it is in the list.
+                return s with { Notes = s.Notes.Select(n => n.Id == id ? n with { Body = string.Join('\n', lines) } : n).ToArray() };
+            }
             case "note.pin": return s with { Notes = s.Notes.Select(n => n.Id == id ? n with { Pinned = !n.Pinned } : n).ToArray() };
             case "note.delete": return s with { Notes = s.Notes.Where(n => n.Id != id).ToArray() };
             case "device.pin":

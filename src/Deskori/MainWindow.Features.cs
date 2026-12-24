@@ -18,7 +18,8 @@ internal sealed partial class MainWindow
     private const int LongestPreview = 1200;
     private object ClipView() => clips.Items.Select(c => new
     {
-        c.Id, c.At, c.Pinned, c.App, Text = c.Text.Length > LongestPreview ? c.Text[..LongestPreview] : c.Text, Length = c.Text.Length
+        c.Id, c.At, c.Pinned, c.App, Text = c.Text.Length > LongestPreview ? c.Text[..LongestPreview] : c.Text, Length = c.Text.Length,
+        c.Image
     });
     private void SetClips(Clip[] items) { if (clips.Set(items)) Push("clips", ClipView()); }
 
@@ -28,7 +29,10 @@ internal sealed partial class MainWindow
         switch (command)
         {
             case "clip.copy":
-                Clipboard.SetText((clips.Items.SingleOrDefault(c => c.Id == id) ?? throw new InvalidOperationException("That item is no longer in your history.")).Text);
+                var clip = clips.Items.SingleOrDefault(c => c.Id == id) ?? throw new InvalidOperationException("That item is no longer in your history.");
+                if (clip.Image == null) { Clipboard.SetText(clip.Text); return null; }
+                using (var stream = new MemoryStream(clips.Picture(id)))
+                using (var picture = new Bitmap(stream)) Clipboard.SetImage(picture);
                 return null;
             case "clip.search":
                 var words = p.Text("text", 200);
@@ -266,14 +270,16 @@ internal sealed partial class MainWindow
         nextClipTry = 0;
     }
 
-    private void ReadClipboard()
+    private async void ReadClipboard()
     {
         nextClipTry = 0;
         if (!store.Current.Settings.ClipboardHistory) return;
-        if (clips.Capture(out bool changed)) clipTries = 0;
+        var reading = clips.Capture(store.Current.Settings.ClipboardImages, () => store.Current.Settings is { ClipboardHistory: true, ClipboardImages: true });
+        if (reading != null) clipTries = 0;
         else if (clipTries++ < 4) nextClipTry = Environment.TickCount64 + 150;
         else clipTries = 0;
-        if (changed) Push("clips", ClipView());
+        try { if (reading != null && await reading && !quitting && !IsDisposed) Push("clips", ClipView()); }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); } // an odd format or a full disk must not stop the app
     }
 
     // Three modifiers keep these clear of AltGr letters on European keyboards.
