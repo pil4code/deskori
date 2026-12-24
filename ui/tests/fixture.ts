@@ -17,7 +17,7 @@ export async function start(page: Page, hash='') {
    const workspace:any={
      settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,clipboardImages:false,hotkeys:[]},
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
-     rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
+     layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
      presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
        {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},
        {id:'night',name:'Late night',color:'peach',scheme:null,volume:15,micMute:true,quiet:null,keepAwake:false}]
@@ -72,6 +72,11 @@ export async function start(page: Page, hash='') {
          case 'care.large':result=[{path:'C:\\Users\\Me\\Videos\\clip.mp4',size:4e9,modified:now.toISOString()}];break
          case 'care.recycle':result=[];break
          case 'care.installed':result=[{name:'Editor',version:'1.0',publisher:'Example',size:3e8,installed:''},{name:'Big game',version:'2.0',publisher:'Studio',size:9e10,installed:''}];break
+         case 'wins.list':result={undo:true,screens:[{id:'s1',name:'Screen 1',primary:true,bounds:{x:0,y:0,width:2560,height:1440},work:{x:0,y:0,width:2560,height:1392}},{id:'s2',name:'Screen 2',primary:false,bounds:{x:2560,y:180,width:1920,height:1080},work:{x:2560,y:180,width:1920,height:1032}}],
+          windows:[{id:'11',app:'editor',name:'Text editor',title:'Trip plan - Text editor',icon:'',screen:'s1',state:'normal',top:false,admin:false,bounds:{x:80,y:90,width:1200,height:1000}},
+           {id:'12',app:'browser',name:'Browser',title:'A very long page title about gardening in small spaces with many useful tips - Browser',icon:'',screen:'s1',state:'normal',top:true,admin:false,bounds:{x:1100,y:240,width:1300,height:1000}},
+           {id:'13',app:'music',name:'Music player',title:'音楽 - Music player',icon:'',screen:'s2',state:'max',top:false,admin:false,bounds:{x:2560,y:180,width:1920,height:1032}},
+           {id:'14',app:'monitor',name:'System monitor',title:'System monitor',icon:'',screen:'s1',state:'min',top:false,admin:true,bounds:{x:300,y:300,width:900,height:700}}]};break
          case 'capture.text':result='Room 204';break
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break

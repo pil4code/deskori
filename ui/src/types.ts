@@ -6,7 +6,8 @@ export type Preferences = {
   focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; clipboardImages:boolean; hotkeys:HotkeyName[]|null
   widgets?:string[]|null; tiles?:string[]|null; healthAlerts?:boolean
 }
-export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'
+export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'|'winLeft'|'winRight'|'winFull'|'winCenter'
+export type WindowLayout={id:string;name:string;saved:string;windows:{app:string;name:string;title:string}[]}
 export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device';value:string;do:'profile'|'quiet'|'loud'|'awake'|'mic'|'volume'|'brightness'|'focus'|'notify';target:string;undo:boolean;days:number[]|null}
 export type Clip={id:string;text:string;length:number;at:string;pinned:boolean;app:string|null;image?:{width:number;height:number;preview:string}|null}
 export type NowPlaying={app:string;title:string;artist:string;playing:boolean;canNext:boolean;canPrevious:boolean;position:number;duration:number;art:string|null}
@@ -28,7 +29,7 @@ export type RestorePoint = {profileId:string;scheme:string|null;volume:number|nu
 export type Workspace = {
   settings:Preferences; reminders:Reminder[]; notes:Note[]; alerts:AppAlert[]; clock:Clock|null
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
-  rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null
+  rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null; layouts?:WindowLayout[]
 }
 export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;sleepTimer?:{action:'sleep'|'shutdown';at:string}|null;version:string}
 export type Disk = {root:string;name:string;total:number;free:number;format:string;type:string}
@@ -44,6 +45,7 @@ export type Inbox = {status:'allowed'|'portable'|'ask'|'denied'|'unavailable';it
 export type Dialog =
   | {kind:'search'|'add'|'customize'|'restore'|'steam'|'licenses'}
   | {kind:'rule'; item?:Rule}
+  | {kind:'layout'; item?:WindowLayout}
   | {kind:'keepMode'; seconds:number}
   | {kind:'welcome'}
   | {kind:'reminder'; item?:Reminder; title?:string; due?:Date}

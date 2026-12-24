@@ -29,9 +29,11 @@ internal static class AppIcons
     private const int Side = 48;
     private static readonly ConcurrentDictionary<string, string?> Cache = new();
 
-    private static string? Load(string id)
+    private static string? Load(string id) => Draw(@"shell:AppsFolder\" + id);
+    /// <param name="source">A program file, or an entry in the Start menu folder.</param>
+    internal static string? Draw(string source)
     {
-        if (SHCreateItemFromParsingName(@"shell:AppsFolder\" + id, 0, typeof(IImageFactory).GUID, out var item) != 0 || item == null) return null;
+        if (SHCreateItemFromParsingName(source, 0, typeof(IImageFactory).GUID, out var item) != 0 || item == null) return null;
         nint handle = 0, dc = 0;
         try
         {

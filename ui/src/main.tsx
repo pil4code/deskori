@@ -26,7 +26,7 @@ import {ClipboardPage} from './Clipboard'
 import {DisplaysPage,KeepModeDialog} from './Displays'
 import {TrayView} from './Panel'
 import {capture,loadApps,pickColor,ToolsPage,copyText} from './Tools'
-import {WindowsPage} from './Windows'
+import {LayoutDialog,placeLast,restoreLayout,WindowsPage} from './Windows'
 import {FilesPage} from './Files'
 import {TextPage} from './TextTools'
 import {CapturesPage} from './Captures'
@@ -164,12 +164,14 @@ function Finder({add=false}:{add?:boolean}){
    {name:'Screenshot an area',icon:Crop,run:()=>{close();capture(true).catch(report)},hint:'Tool'},
    {name:'Copy text from the screen',icon:ScanText,keywords:'ocr read recognize words image',run:()=>{close();copyText().catch(report)},hint:'Tool'},
    {name:'Pick a color',icon:Pipette,run:()=>{close();pickColor().catch(report)},hint:'Tool'},
+   ...[['Left half','left'],['Right half','right'],['Full size','full']].map(([name,zone])=>({name:'Last window: '+name.toLowerCase(),icon:Columns2,keywords:'snap move arrange maximize',run:()=>{close();void placeLast(zone)},hint:'Tool'})),
    ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
  ]
  const destinations:Command[]=routes.map(r=>({name:r.label,icon:r.icon,run:()=>go(r.key),hint:'Open',keywords:r.keywords}))
  const personal:Command[]=q?[
    ...(apps??[]).map(a=>({name:a.name,icon:AppWindow,run:()=>{close();void act('apps.launch',{id:a.id})},hint:'App'})),
    ...state.presets.map(p=>({name:p.name+' profile',icon:Gamepad2,run:()=>pop({kind:'preset',item:p}),hint:'Profile'})),
+   ...(state.layouts??[]).map(l=>({name:l.name+' window layout',icon:Columns2,run:()=>{close();restoreLayout(l).catch(report)},hint:'Restore'})),
    ...state.rules.map(r=>({name:r.name,icon:Workflow,run:()=>pop({kind:'rule',item:r}),hint:'Rule',keywords:'automation '+r.value})),
    ...state.shortcuts.map(s=>({name:s.name,icon:Gamepad2,run:()=>{close();void act('shortcut.launch',{id:s.id})},hint:'Launch'})),
    ...state.notes.map(n=>({name:n.title||n.body.slice(0,80),icon:NotebookPen,run:()=>pop({kind:'note',item:n}),hint:'Note',keywords:n.body})),
@@ -209,6 +211,7 @@ function Overlay(){
   case 'search':return <Finder/>
   case 'add':return <Finder add/>
   case 'rule':return <RuleDialog item={dialog.item}/>
+  case 'layout':return <LayoutDialog item={dialog.item}/>
   case 'keepMode':return <KeepModeDialog seconds={dialog.seconds}/>
   case 'confirm':return <ConfirmDialog/>
   case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title} due={dialog.due}/>
