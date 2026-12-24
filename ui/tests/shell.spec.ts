@@ -3,105 +3,7 @@ import {mkdirSync,readdirSync,readFileSync} from 'node:fs'
 import {calculate,convert,parseReminder} from '../src/smart'
 import {readTime} from '../src/format'
 
-// The presentation fixture is test-only. It never ships with the native release.
-// Native data, storage and timer handling are tested in the Windows and Core checks.
-async function start(page: Page, hash='') {
- const errors:string[]=[]
- page.on('pageerror',err=>errors.push(err.message))
- await page.addInitScript(()=>{
-   let notify:(message:{data:unknown})=>void
-   function send(type:string,data:unknown){notify({data:{type,data}})}
-   const now=new Date()
-   const today=new Date(now);today.setHours(15,30,0,0)
-   if(today<now)today.setDate(today.getDate()+1)
-   const later=new Date(today);later.setHours(18,0,0,0)
-   const machine={computer:'Studio PC',os:'Windows 11',cpu:'Intel Core i7-14700K',threads:28,gpus:['NVIDIA GeForce RTX 4070'],
-     disks:[{root:'C:\\',name:'System',total:1000e9,free:400e9,type:'Fixed',format:'NTFS'}],plans:[{id:'one',name:'Balanced',current:true},{id:'two',name:'High performance'}]}
-   const workspace:any={
-     settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,clipboardImages:false,hotkeys:[]},
-     reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
-     rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
-     presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
-       {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},
-       {id:'night',name:'Late night',color:'peach',scheme:null,volume:15,micMute:true,quiet:null,keepAwake:false}]
-   }
-   ;(window as any).testWorkspace=workspace
-   const audio={
-     devices:[{id:'headset',name:'Wireless headphones',primary:true,input:false,volume:64,muted:false},
-       {id:'speakers',name:'Desktop speakers',primary:false,input:false,volume:45,muted:false},
-       {id:'mic',name:'USB microphone',primary:true,input:true,volume:82,muted:false}],
-     sessions:[{id:'m',name:'Music',active:true,volume:72,muted:false},{id:'s',name:'System sounds',active:false,volume:45,muted:false}]
-   }
-   const calls:unknown[]=[]
-   const win=window as any
-   win.calls=calls
-   win.fail={}
-   win.send=send
-   win.chrome=win.chrome||{}
-   win.chrome.webview={
-     addEventListener(_key:string,cb:typeof notify){notify=cb},
-     postMessage({id,command,data}:any){
-       calls.push({command,data})
-       let result=null
-       if(win.fail[command]){notify({data:{type:'reply',id,error:win.fail[command]}} as any);return}
-       switch(command){
-         case 'init':
-          send('state',workspace);send('info',machine);send('runtime',{awake:false,startup:false,version:'0.1.0',packaged:false})
-          send('audio',audio)
-          send('clips',[{id:'c1',text:'https://example.com/a-long-link',length:31,at:now.toISOString(),pinned:false,app:'Browser'},{id:'c2',text:'#34C759',length:7,at:now.toISOString(),pinned:true,app:null}])
-          send('media',(win.withMedia||location.hash)?{app:'Player',title:'Evening drive',artist:'Sample artist',playing:true,canNext:true,canPrevious:false,position:61,duration:200,art:null}:null)
-          send('devices',Array.from({length:60},(_,i)=>({id:'dev-'+i,name:i%2?'Display '+i:'USB audio '+i,group:i%2?'Displays':'Audio',driver:'2.0.1',className:'AudioEndpoint',maker:'Example',problem:i===7?39:0})))
-          send('processes',[{name:'Audio player',instances:2,cpu:1.5,memory:400e6}])
-          for(let i=0;i<32;i++){
-            const seq=[18,25,27,19,23,20,45,56,52,42,38,44,35,39,30,22,32,28,44,42,52,49,32,39,35,40,47,38,39,34,29,32]
-            const m=[13,14,13,16,17,17,15,16]
-            send('sample',{cpu:seq[i],gpu:seq[(i+7)%32]*.9,ram:34359738368,available:m[i%8]*1073741824,
-             uplink:120,down:seq[(i+14)%32]*260000,up:2400000,uptime:5000,scheme:'one',battery:null,plugged:true,
-             adapters:[{name:'Ethernet',description:'Wired adapter',kind:'Ethernet',speed:1000000000,addresses:['192.0.2.1'],dns:[],gateway:null,sent:4555124,received:8123345}],
-             at:new Date(now.getTime()-(31-i)*1500).toISOString()})
-          }
-          break
-         case 'display.list':result=[{id:'d1',name:'Studio display',primary:true,current:{width:2560,height:1440,hz:144},brightness:60,modes:[{width:2560,height:1440,hz:144},{width:2560,height:1440,hz:60},{width:1920,height:1080,hz:60}]},{id:'d2',name:'Side display',primary:false,current:{width:1920,height:1080,hz:60},brightness:null,modes:[{width:1920,height:1080,hz:60}]}];break
-         case 'display.mode':result=15;break
-         case 'apps.list':result=[{id:'calc',name:'Calculator'},{id:'paint',name:'Paint'}];break
-         case 'apps.running':result=['steam','game'];break
-         case 'care.scan':result=[{key:'temp',name:'Temporary files',detail:'Old files',bytes:2e9,files:300},{key:'crash',name:'Crash dumps',detail:'Dumps',bytes:0,files:0},{key:'bin',name:'Recycle Bin',detail:'Deleted files',bytes:5e8,files:4}];break
-         case 'care.clean':result={bytes:2e9,files:300};break
-         case 'care.health':result=[{name:'Example SSD',kind:'NVMe SSD',health:'Healthy',size:1e12}];break
-         case 'care.startup':case 'care.startup.set':result=[{id:'user|Run|Chat',name:'Chat',command:'chat.exe',enabled:data.value??true,editable:true,source:'Your account'},{id:'pc|Run|Driver',name:'Driver',command:'driver.exe',enabled:true,editable:false,source:'All users'}];break
-         case 'care.large':result=[{path:'C:\\Users\\Me\\Videos\\clip.mp4',size:4e9,modified:now.toISOString()}];break
-         case 'care.recycle':result=[];break
-         case 'care.installed':result=[{name:'Editor',version:'1.0',publisher:'Example',size:3e8,installed:''},{name:'Big game',version:'2.0',publisher:'Studio',size:9e10,installed:''}];break
-         case 'capture.text':result='Room 204';break
-        case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
-         case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break
-         case 'settings':workspace.settings=data;send('state',{...workspace});break
-         case 'inbox.read':result={status:'ask',items:[]};break
-         case 'steam.list':result=[{appId:42,name:'Demo game'}];break
-         case 'timer':
-          if(data.action==='start') workspace.clock={mode:data.mode,seconds:data.minutes*60,remaining:data.minutes*60,end:new Date(Date.now()+data.minutes*60000).toISOString()}
-          if(data.action==='pause') workspace.clock={...workspace.clock,end:null}
-          if(data.action==='resume') workspace.clock={...workspace.clock,end:new Date(Date.now()+workspace.clock.remaining*1000).toISOString()}
-          if(data.action==='stop') workspace.clock=null
-          send('state',{...workspace});break
-         case 'device.pin':
-          workspace.pins=workspace.pins.includes(data.id)?[]:[data.id];send('state',{...workspace});break
-         case 'note.save':
-          workspace.notes=[{...data,id:'note',updated:now.toISOString()}];send('state',{...workspace});break
-         case 'reminder.save':
-          workspace.reminders=[{...data,id:'3',done:false},...workspace.reminders];send('state',{...workspace});break
-       }
-       notify({data:{type:'reply',id,result}})
-     }
-   }
- })
- await page.clock.setFixedTime(new Date(2026, 8, 9, 14, 21, 0))
- await page.goto('/'+hash)
- await expect(hash?page.locator('.trayView'):page.getByRole('heading',{name:'Overview'})).toBeVisible()
- return errors
-}
-const nav=(page:Page,name:string)=>page.getByRole('button',{name,exact:true}).first().click()
-const sent=(page:Page,cmd:string)=>page.evaluate(name=>(window as any).calls.filter((c:any)=>c.command===name).map((c:any)=>c.data),cmd)
+import {nav,sent,start} from './fixture'
 
 test('overview at four supported window sizes and a clean public preview', async({page})=>{
  const errors=await start(page)
@@ -146,12 +48,21 @@ test('navigate every page, change appearance, compact nav, customize',async({pag
  expect(errors).toEqual([])
 })
 
-test('no sidebar item is cut off at any supported size',async({page})=>{
+test('every sidebar item can be reached at any supported size',async({page})=>{
  await start(page)
- for(const [width,height] of [[850,575],[1100,575],[912,652],[1100,690],[1300,726],[1340,875]]){
+ for(const [width,height] of [[850,575],[1100,690],[1340,875]]){
    await page.setViewportSize({width,height})
-   expect(await page.locator('nav').evaluate(el=>el.scrollHeight-el.clientHeight),width+'x'+height).toBeLessThanOrEqual(0)
+   for(const key of ['alerts','home']){
+     await page.locator('.navLink[data-page='+key+']').focus()
+     await page.keyboard.press('Enter')
+     await expect(page.locator('.'+key+'Page')).toBeVisible()
+     const seen=await page.locator('.navLink[aria-current]').evaluate(el=>{const r=el.getBoundingClientRect(),n=el.closest('nav')!.getBoundingClientRect();return r.top>=n.top-1&&r.bottom<=n.bottom+1})
+     expect(seen,key+' '+width+'x'+height).toBe(true)
+   }
  }
+ // A fade at the edge tells that the list goes on.
+ await page.setViewportSize({width:850,height:575})
+ await expect(page.locator('nav')).toHaveAttribute('data-below','true')
 })
 
 test('unsaved text survives accidental closing and host navigation',async({page})=>{

@@ -224,6 +224,15 @@ internal sealed partial class MainWindow
         Check(!quitting && !unsaved, "discarding later only closes the form");
         ClosePanel();
 
+        var checker = new Checker(Js, WaitFor, Check, Api, Capture);
+        await VerifyWindows(checker);
+        await VerifyFiles(checker);
+        await VerifyTextTools(checker);
+        await VerifyCaptures(checker);
+        await VerifyHabits(checker);
+        await VerifyClock(checker);
+        Commit(new Workspace());
+
         // End our own browser process. The page must come back by itself.
         using (var process = System.Diagnostics.Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId)) process.Kill();
         for (int i = 0; i < 50 && ready; i++) await Task.Delay(100);

@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
-$Tools = Join-Path $Root '.tools'
+$Tools = if ($env:DESKORI_TOOLS) { $env:DESKORI_TOOLS } else { Join-Path $Root '.tools' }
 $env:DOTNET_CLI_HOME = Join-Path $Tools 'home'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'

@@ -96,7 +96,10 @@ main:focus{outline:none}
 .trayClips .clipRow{padding:8px 0}
 .trayClips .clipBody{-webkit-line-clamp:1;font-size:12.5px;white-space:normal}
 
-/* Fifteen pages need a slightly tighter sidebar. */
+/* The page list scrolls when it does not fit. Its fading edges show that there is more. */
+nav{--above:0px;--below:0px;mask-image:linear-gradient(transparent,#000 var(--above),#000 calc(100% - var(--below)),transparent);scroll-padding:28px}
+nav[data-above=true]{--above:26px}
+nav[data-below=true]{--below:26px}
 :root{--navHeight:36px}
 .navGroup{gap:2px;margin:10px 0 16px}
 .navGroup small{margin-bottom:5px}

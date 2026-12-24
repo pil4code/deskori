@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
+import {Activity,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
 import {act,close,copy,go,init,isPanel,openTool,report,pop,rpc,settings,snapshot,toast,toggleSidebar,useHub} from './bridge'
@@ -24,6 +24,12 @@ import {ClipboardPage} from './Clipboard'
 import {DisplaysPage,KeepModeDialog} from './Displays'
 import {TrayView} from './Panel'
 import {capture,loadApps,pickColor,ToolsPage,copyText} from './Tools'
+import {WindowsPage} from './Windows'
+import {FilesPage} from './Files'
+import {TextPage} from './TextTools'
+import {CapturesPage} from './Captures'
+import {HabitsPage} from './Habits'
+import {ClockPage} from './Clock'
 import {calculate,convert,parseReminder} from './smart'
 import './styles.css'
 import './dashboard.css'
@@ -31,43 +37,65 @@ import './views.css'
 import './features.css'
 
 type Route={key:Page;label:string;icon:LucideIcon;view:ComponentType;keywords?:string}
-const routes:Route[]=[
- {key:'home',label:'Overview',icon:LayoutDashboard,view:Home,keywords:'dashboard main'},
- {key:'sound',label:'Sound',icon:AudioLines,view:SoundPage,keywords:'volume mixer mute microphone audio headphones'},
- {key:'displays',label:'Displays',icon:MonitorCog,view:DisplaysPage,keywords:'monitor brightness resolution refresh rate hz screen'},
- {key:'devices',label:'Devices',icon:Usb,view:DevicesPage,keywords:'drivers hardware keyboard mouse printer'},
- {key:'performance',label:'Performance',icon:Activity,view:PerformancePage,keywords:'cpu ram memory gpu processor power processes task'},
- {key:'network',label:'Network & storage',icon:HardDrive,view:NetworkPage,keywords:'internet wi-fi speed drives disk capacity ip'},
- {key:'care',label:'PC care',icon:Sparkles,view:CarePage,keywords:'clean up temp files startup apps large files installed uninstall recycle bin drive health'},
- {key:'gaming',label:'Game hub',icon:Gamepad2,view:GamingPage,keywords:'gaming profile apps shortcuts power plan'},
- {key:'automation',label:'Automation',icon:Workflow,view:AutomationPage,keywords:'rules schedule automatic when app opens'},
- {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks'},
- {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
- {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
- {key:'clipboard',label:'Clipboard',icon:ClipboardList,view:ClipboardPage,keywords:'copy paste history text'},
- {key:'tools',label:'Tools',icon:Wrench,view:ToolsPage,keywords:'screenshot capture color picker app launcher shortcuts sleep timer shut down turn off'},
- {key:'alerts',label:'Notifications',icon:Bell,view:NotificationsPage,keywords:'alerts inbox windows'},
- {key:'settings',label:'Settings',icon:Settings,view:SettingsPage,keywords:'appearance dark mode theme startup preferences hotkey backup restore export import accent color 24-hour time clock tray quit banners licenses'},
+const groups:{name:string;routes:Route[]}[]=[
+ {name:'System',routes:[
+  {key:'home',label:'Overview',icon:LayoutDashboard,view:Home,keywords:'dashboard main'},
+  {key:'sound',label:'Sound',icon:AudioLines,view:SoundPage,keywords:'volume mixer mute microphone audio headphones'},
+  {key:'displays',label:'Displays',icon:MonitorCog,view:DisplaysPage,keywords:'monitor brightness resolution refresh rate hz screen'},
+  {key:'devices',label:'Devices',icon:Usb,view:DevicesPage,keywords:'drivers hardware keyboard mouse printer'},
+  {key:'performance',label:'Performance',icon:Activity,view:PerformancePage,keywords:'cpu ram memory gpu processor power processes task'},
+  {key:'network',label:'Network & storage',icon:HardDrive,view:NetworkPage,keywords:'internet wi-fi speed drives disk capacity ip'},
+  {key:'care',label:'PC care',icon:Sparkles,view:CarePage,keywords:'clean up temp files startup apps large files installed uninstall recycle bin drive health'},
+ ]},
+ {name:'Toolbox',routes:[
+  {key:'tools',label:'Tools',icon:Wrench,view:ToolsPage,keywords:'screenshot capture color picker app launcher shortcuts sleep timer shut down turn off'},
+  {key:'windows',label:'Window layout',icon:Columns2,view:WindowsPage,keywords:'snap layout arrange always on top side by side tile move open windows'},
+  {key:'files',label:'File tools',icon:Files,view:FilesPage,keywords:'rename batch duplicates convert resize image checksum hash'},
+  {key:'text',label:'Text tools',icon:Type,view:TextPage,keywords:'snippets password generator qr code case json base64 uuid count'},
+  {key:'captures',label:'Captures',icon:Images,view:CapturesPage,keywords:'screenshots gallery annotate arrow blur crop edit pin'},
+  {key:'clipboard',label:'Clipboard',icon:ClipboardList,view:ClipboardPage,keywords:'copy paste history text'},
+ ]},
+ {name:'Workspace',routes:[
+  {key:'gaming',label:'Game hub',icon:Gamepad2,view:GamingPage,keywords:'gaming profile apps shortcuts power plan'},
+  {key:'automation',label:'Automation',icon:Workflow,view:AutomationPage,keywords:'rules schedule automatic when app opens'},
+  {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks'},
+  {key:'habits',label:'Habits',icon:Flame,view:HabitsPage,keywords:'streak daily routine goals track'},
+  {key:'clock',label:'Clock',icon:Clock3,view:ClockPage,keywords:'stopwatch countdown timer world clock time zone'},
+  {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
+  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
+  {key:'alerts',label:'Notifications',icon:Bell,view:NotificationsPage,keywords:'alerts inbox windows'},
+ ]},
 ]
+const settingsRoute:Route={key:'settings',label:'Settings',icon:Settings,view:SettingsPage,keywords:'appearance dark mode theme startup preferences hotkey backup restore export import accent color 24-hour time clock tray quit banners licenses'}
+const routes:Route[]=[...groups.flatMap(g=>g.routes),settingsRoute]
 
 function NavLink({route}:{route:Route}){
  const {state,page}=useHub()
  const {key,label,icon:Icon}=route
  const badge=key==='alerts'?state.alerts.filter(x=>!x.read).length:key==='reminders'?state.reminders.filter(x=>!x.done).length:0
- return <button aria-current={page===key?'page':undefined} className="navLink" title={label} aria-label={label} onClick={()=>go(key)}>
+ return <button aria-current={page===key?'page':undefined} className="navLink" data-page={key} title={label} aria-label={label} onClick={()=>go(key)}>
    <Icon size={18}/><span className="navLabel">{label}</span>{!!badge&&<span className="navCount">{badge>99?'99+':badge}</span>}
  </button>
 }
 function Sidebar(){
- const {info}=useHub()
+ const {info,page,collapsed}=useHub()
+ const list=useRef<HTMLElement>(null)
+ // The list scrolls on small windows. The fades show that there is more, and the open page is always in view.
+ useEffect(()=>{
+   const nav=list.current!
+   const edges=()=>{nav.dataset.above=String(nav.scrollTop>4);nav.dataset.below=String(nav.scrollHeight-nav.clientHeight-nav.scrollTop>4)}
+   nav.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});edges()
+   const size=new ResizeObserver(edges)
+   size.observe(nav);nav.addEventListener('scroll',edges,{passive:true})
+   return ()=>{size.disconnect();nav.removeEventListener('scroll',edges)}
+ },[page,collapsed])
  return <aside>
    <div className="brand drag"><img src={logo} alt="" draggable={false}/><strong>Deskori</strong></div>
-   <nav aria-label="Main navigation">
-     <div className="navGroup"><small>System</small>{routes.slice(0,7).map(r=><NavLink key={r.key} route={r}/>)}</div>
-     <div className="navGroup"><small>Workspace</small>{routes.slice(7,15).map(r=><NavLink key={r.key} route={r}/>)}</div>
+   <nav ref={list} aria-label="Main navigation">
+     {groups.map(g=><div key={g.name} className="navGroup"><small>{g.name}</small>{g.routes.map(r=><NavLink key={r.key} route={r}/>)}</div>)}
    </nav>
    <div className="sidebarEnd">
-     <NavLink route={routes[15]}/>
+     <NavLink route={settingsRoute}/>
      <button className="host" onClick={()=>go('performance')} title={info?.computer||'This PC'}>
        <span className="pcIcon"><Monitor size={18}/><i/></span>
        <span className="grow"><strong className="ellipsis">{info?.computer||'This PC'}</strong><small>{info?.os??'Windows'}</small></span>

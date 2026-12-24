@@ -17,7 +17,8 @@ internal static class Program
         verify = args.Contains("--verify-ui");
         if (verify) directory = Path.Combine(AppContext.BaseDirectory, "test-workspace");
 #endif
-        string key = appId + (verify ? ".Checks" : "");
+        // Test runs from different folders may run side by side.
+        string key = appId + (verify ? ".Checks." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(directory.ToLowerInvariant())))[..12] : "");
         using var single = new Mutex(true, @"Local\" + key, out bool first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + key + ".Show");
         if (!first)

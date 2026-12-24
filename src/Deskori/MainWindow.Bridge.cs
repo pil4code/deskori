@@ -292,6 +292,11 @@ internal sealed partial class MainWindow
                 finally { if (activated) SyncProfile(); }
                 break;
             }
+            case var _ when command.StartsWith("wins."): return await WindowsFeature(command, p);
+            case var _ when command.StartsWith("files."): return await FilesFeature(command, p);
+            case var _ when command.StartsWith("text."): return await TextToolsFeature(command, p);
+            case var _ when command.StartsWith("shots."): return await CapturesFeature(command, p);
+            case var _ when command.StartsWith("clock."): return await ClockFeature(command, p);
             case var _ when command.Split('.')[0] is "sleep" or "clip" or "media" or "display" or "apps" or "capture" or "care" or "backup" or "panel" || command == "color.pick":
                 return await Feature(command, p);
             default:
