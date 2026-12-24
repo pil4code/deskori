@@ -292,6 +292,17 @@ internal sealed partial class MainWindow
                 finally { if (activated) SyncProfile(); }
                 break;
             }
+            case "net.check":
+                using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+                {
+                    try
+                    {
+                        var reading = await Task.Run(() => NetworkProbe.Run(limit.Token));
+                        return new { reading, verdict = NetworkCheck.Judge(reading) };
+                    }
+                    catch (OperationCanceledException) { throw new InvalidOperationException("The check took too long. Try again."); }
+                    catch (System.Net.NetworkInformation.NetworkInformationException) { throw new InvalidOperationException("Windows could not read your network adapters. Try again."); }
+                }
             case var _ when command.StartsWith("trends."): return TrendsFeature(command, p);
             case var _ when command.StartsWith("wins."): return await WindowsFeature(command, p);
             case var _ when command.StartsWith("files."): return await FilesFeature(command, p);

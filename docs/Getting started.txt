@@ -19,7 +19,7 @@ Everyday shortcuts
   mutes the microphone. With an arrow key it places the window in use. Turn on the ones you want in Tools.
 
 Tray panel
-  Click the tray icon for volume, brightness, media and quick switches. Double-click opens the app.
+  Click the tray icon for volume, brightness, media, quick switches, timers, habits and your next reminder. Double-click opens the app.
 
 Displays
   A new resolution or refresh rate goes back by itself after 15 seconds unless you keep it.
@@ -54,9 +54,19 @@ PC care
   Large files you remove go to the Recycle Bin.
   Turning off a startup app does not uninstall it.
 
+Sidebar and calendar
+  Click a heading such as System to fold its pages away.
+  Reminders has a Calendar view. Pick a day and press + to add one there.
+
+Connection check
+  Network & storage can tell whether your router, finding websites or the internet is the problem.
+  It contacts your router and the Microsoft test page that Windows uses, only when you press the button.
+
 Automation
-  A rule applies a profile while an app is open or a device is connected, then restores your
-  settings. A rule for a set time makes its change once and leaves it.
+  A rule starts when an app opens, a device connects, you step away, the battery gets low,
+  Deskori starts or at a set time. It can apply a profile, restore a window layout, open an app
+  and more. It can undo most changes when the app closes, the device disconnects, you are back
+  or the PC is plugged in.
 
 Tools
   Copy text works for the languages installed in Windows.

@@ -11,6 +11,10 @@ internal sealed class ScreenPicker : Form
     private Point cursor;
     private Point? from;
 
+    /// <summary>For checks on a PC someone is using: works as always, but off every screen and without taking the focus.</summary>
+    public static bool Unseen;
+    protected override bool ShowWithoutActivation => Unseen;
+
     private ScreenPicker(Bitmap picture, Rectangle screen, bool pickColor)
     {
         shot = picture;
@@ -19,11 +23,11 @@ internal sealed class ScreenPicker : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = !Unseen;
         DoubleBuffered = true;
         KeyPreview = true;
         Cursor = Cursors.Cross;
-        Bounds = screen;
+        Bounds = Unseen ? new(new(-16000, -16000), screen.Size) : screen;
         cursor = new(MousePosition.X - screen.X, MousePosition.Y - screen.Y);
     }
 
@@ -57,7 +61,7 @@ internal sealed class ScreenPicker : Form
     private async Task<Rectangle?> Run()
     {
         Show();
-        Activate();
+        if (!Unseen) Activate();
         var result = await done.Task;
         Hide();
         return result;

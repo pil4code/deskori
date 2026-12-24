@@ -66,7 +66,14 @@ internal sealed partial class MainWindow
 
         nint front = Integration.Foreground();
         var screens = OpenWindows.Screens();
-        var main = screens.Single(s => s.Primary);
+        // Someone may be working on this PC. So never on their main screen, and only while nobody is typing.
+        var main = screens.FirstOrDefault(s => !s.Primary);
+        if (main == null || Integration.SecondsAway() < 60)
+        {
+            OpenWindows.Only = null;
+            t.Say("INFO SKIPPED moving windows: " + (main == null ? "needs a second monitor" : "the PC is in use"));
+            return;
+        }
         var at = new Rectangle(main.Work.X + 90, main.Work.Y + 80, 620, 440);
         var one = new TestWindow("Alpha notes", at);
         var two = new TestWindow("Beta 計画 notes", at);
@@ -140,11 +147,14 @@ internal sealed partial class MainWindow
             t.Check(Near(one.Seen(), first) && Near(two.Seen(), second) && result.GetProperty("placed").GetInt32() == 2, "a layout comes back, also after a title changed");
             t.Check(result.GetProperty("missing")[0].GetProperty("title").GetString() == "Needs room", "a closed window is reported");
 
-            await t.Api("wins.place", new { id = one.Id, zone = "right" });
+            await t.Api("wins.place", new { id = one.Id, zone = "topLeft" });
+            t.Check(!Near(one.Seen(), first), "the window moved away first");
             await t.Api("rule.save", new { name = "Desk", enabled = true, when = "device", value = "Dock", @do = "layout", target = layout.Id, undo = false });
             await RunRule(store.Current.Rules.Single(r => r.Name == "Desk"));
             t.Check(Near(one.Seen(), first) && store.Current.Alerts[0].Body.StartsWith("Check layout restored"), "a rule restores a layout");
 
+            // Placing a window where it already is must not disturb the order either.
+            await t.Api("wins.place", new { id = one.Id, zone = "right" });
             // A maximized window comes back behind the one that was above it.
             async Task<bool> Above() { var ids = (await Task.Run(OpenWindows.Read)).Select(w => w.Id).ToList(); return ids.IndexOf(one.Id) < ids.IndexOf(two.Id); }
             await t.Api("wins.place", new { id = two.Id, zone = "full" });
@@ -153,7 +163,10 @@ internal sealed partial class MainWindow
             await t.Api("wins.save", new { name = "Order" });
             await t.Api("wins.place", new { id = two.Id, zone = "right" });
             await t.Api("wins.restore", new { id = store.Current.Layouts.Single(l => l.Name == "Order").Id });
-            t.Check(ordered && await Above() && two.Ask(f => f.WindowState) == FormWindowState.Maximized, "a maximized window does not cover the ones above it in the layout");
+            bool above = await Above();
+            var state = two.Ask(f => f.WindowState);
+            t.Check(state == FormWindowState.Maximized, "a maximized window comes back maximized");
+            t.Check(ordered && above, $"a maximized window does not cover the ones above it in the layout (before {ordered}, after {above})");
             await t.Api("wins.place", new { id = two.Id, zone = "left" });
 
             // An app that hangs must not take Deskori with it.

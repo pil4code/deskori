@@ -137,6 +137,9 @@ internal sealed partial class MainWindow
         Check(store.Current.Settings.Quiet, "quiet mode stays while another rule needs it");
         UndoRule(store.Current.Holds[0]);
         Check(!store.Current.Settings.Quiet, "automation rule undone");
+        var network = JsonSerializer.SerializeToElement(await Dispatch("net.check", JsonSerializer.SerializeToElement(new { })), Workspace.Json);
+        Check(network.GetProperty("verdict").GetProperty("state").GetString() is "good" or "warn" or "bad", "the connection check finishes: " + network.GetProperty("verdict").GetProperty("title").GetString());
+
         // Being away and the battery are simulated, everything after that is real.
         Commit(new Workspace { Rules = [new("away", "Away", true, "away", "1", "quiet", Undo: true), new("rest", "Rest", true, "away", "1", "sleep"), new("low", "Low", true, "battery", "20", "quiet", Undo: true)] });
         double gone = 58;
@@ -248,7 +251,7 @@ internal sealed partial class MainWindow
         Check(!quitting && !unsaved, "discarding later only closes the form");
         ClosePanel();
 
-        var checker = new Checker(Js, WaitFor, Check, Api, Capture);
+        var checker = new Checker(Js, WaitFor, Check, Api, Capture, stats.Add);
         await VerifyWindows(checker);
         await VerifyFiles(checker);
         await VerifyTextTools(checker);

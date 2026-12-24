@@ -70,7 +70,7 @@ aside{
 .brand img{width:33px;height:33px;filter:drop-shadow(0 3px 6px #5241d52b)}
 nav{flex:1;min-height:0;overflow:auto;scrollbar-width:none}
 .navGroup{display:grid;gap:4px;margin:17px 0 28px}
-.navGroup small{margin:0 12px 7px;font-size:10px;font-weight:640;letter-spacing:.115em;text-transform:uppercase}
+.navHeading{margin:0 12px 7px;font-size:10px;font-weight:640;letter-spacing:.115em;text-transform:uppercase}
 .navLink,.host{display:flex;align-items:center;width:100%;gap:12px;border-radius:10px;color:var(--secondary);padding:0 12px;height:var(--navHeight);font-size:13.5px;font-weight:475}
 .navLink svg{color:var(--muted)}
 .navLink:hover,.host:hover{background:var(--wash);color:var(--text)}
@@ -231,7 +231,7 @@ textarea{resize:vertical;min-height:100px;max-height:46vh;line-height:1.6}
  .content{padding-top:16px}
  .navGroup{margin:9px 0 15px;gap:2px}
  .brand{height:54px}
- .navGroup small{margin-bottom:5px}
+ .navHeading{margin-bottom:5px}
  .host{margin-top:8px;padding-top:9px}
  .pageTitle{margin-bottom:15px}
  h1{font-size:25px}
@@ -240,13 +240,13 @@ textarea{resize:vertical;min-height:100px;max-height:46vh;line-height:1.6}
 .shell.collapsed{--nav:68px}
 .collapsed aside{padding-inline:10px}
 .collapsed .brand,.collapsed .navLink,.collapsed .host{padding-inline:0;justify-content:center}
-.collapsed :is(.brand strong,.navGroup small,.navLabel,.navCount,.host .grow){display:none}
+.collapsed :is(.brand strong,.navHeading,.navLabel,.navCount,.host .grow){display:none}
 .collapsed .navGroup+.navGroup{border-top:1px solid var(--line);padding-top:17px}
 @media (max-width:1080px){
  .shell{--nav:68px}
  aside{padding-inline:10px}
  .brand,.navLink,.host{padding-inline:0;justify-content:center}
- .brand strong,.navGroup small,.navLabel,.navCount,.host .grow,.titlebar .sideToggle{display:none}
+ .brand strong,.navHeading,.navLabel,.navCount,.host .grow,.titlebar .sideToggle{display:none}
  .navGroup+.navGroup{border-top:1px solid var(--line);padding-top:17px}
  .titlebar .searchButton{width:228px}
  .pageTitle{gap:12px}

@@ -1,0 +1,9 @@
+.netVerdict{display:flex;gap:13px;align-items:flex-start}
+.netVerdict svg{flex-shrink:0;margin-top:1px}
+.netVerdict.good svg{color:var(--aqua)}.netVerdict.warn svg{color:var(--peach)}.netVerdict.bad svg{color:var(--pink)}
+.netVerdict p{color:var(--secondary);margin-top:3px}
+.netSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.netSteps div{padding:12px 14px;border-radius:14px;background:var(--wash)}
+.netSteps dt{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--secondary)}
+.netSteps dd{margin:5px 0 0;font-weight:560;font-variant-numeric:tabular-nums}
+.netResult.old{opacity:.55}

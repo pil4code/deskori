@@ -226,6 +226,7 @@ Directory.Delete(Path.Combine(junk, "link"));
 Directory.Delete(directory, true);
 WindowsChecks.Run(Check, Reject);
 RuleChecks.Run(Check, Reject);
+NetworkCheckChecks.Run(Check);
 HabitsChecks.Run(Check, Reject);
 ClockChecks.Run(Check, Reject);
 TextToolsChecks.Run(Check, Reject);

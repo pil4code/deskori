@@ -38,6 +38,12 @@ function TimerCard({timer:t}:{timer:Countdown}){
   </div>
  </section>
 }
+/** One line per timer that runs or just finished, for the tray panel. */
+export function TimerRow({timer:t}:{timer:Countdown}){
+ const now=useTicking(250,!!t.end),name=titleOf(t),running=!!t.end
+ return <div className="glanceRow"><Timer size={15}/><span className="ellipsis grow">{name}</span><strong role="timer" aria-label={name+', time left'}>{t.finished?'Done':digits(left(t,now))}</strong>
+  <IconButton icon={running?Pause:t.finished?RotateCcw:Play} size={15} label={(running?'Pause ':t.finished?'Start again: ':'Resume ')+name} onClick={()=>act(running?'clock.pause':'clock.resume',{id:t.id})}/></div>
+}
 const presets=[1,3,5,10,15,20,30,45,60]
 function Timers(){
  const {timers}=useHub().state.clocks

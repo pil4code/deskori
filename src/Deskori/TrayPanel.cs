@@ -10,13 +10,18 @@ internal sealed class TrayPanel : Form
     public readonly WebView2 View = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
     public long HiddenAt { get; private set; }
 
-    public TrayPanel(Color surface)
+    private readonly bool unseen;
+    protected override bool ShowWithoutActivation => unseen;
+
+    /// <param name="unseen">For checks on a PC someone is using: stays off every screen and never takes the focus.</param>
+    public TrayPanel(Color surface, bool unseen)
     {
+        this.unseen = unseen;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = !unseen;
         BackColor = surface;
         View.DefaultBackgroundColor = surface;
         Controls.Add(View);
@@ -51,13 +56,14 @@ internal sealed class TrayPanel : Form
         float scale = DeviceDpi / 96f;
         int gap = (int)(12 * scale);
         Size = new(Math.Min((int)(384 * scale), area.Width), Math.Min((int)(wanted * scale), area.Height - 2 * gap));
-        Location = new(area.Right - Width - gap, area.Bottom - Height - gap);
+        Location = unseen ? new(-20000, -20000) : new(area.Right - Width - gap, area.Bottom - Height - gap);
     }
 
     public void Popup()
     {
         Place();
         Show();
+        if (unseen) return;
         Activate();
         View.Focus();
     }

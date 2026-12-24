@@ -65,6 +65,31 @@ test('every sidebar item can be reached at any supported size',async({page})=>{
  await expect(page.locator('nav')).toHaveAttribute('data-below','true')
 })
 
+test('sidebar groups fold, stay folded and never hide the open page',async({page})=>{
+ await start(page)
+ const heading=page.getByRole('button',{name:'System',exact:true})
+ await nav(page,'Sound')
+ await heading.click()
+ await expect(heading).toHaveAttribute('aria-expanded','false')
+ await expect(page.locator('.navLink[data-page=sound]')).toBeVisible()
+ await expect(page.locator('.navLink[data-page=devices]')).toHaveCount(0)
+ await page.reload()
+ await expect(heading).toHaveAttribute('aria-expanded','false')
+ await nav(page,'Collapse sidebar')
+ await expect(page.locator('.navLink[data-page=devices]')).toBeVisible()
+ await nav(page,'Expand sidebar')
+ await heading.click()
+ await expect(page.locator('.navLink[data-page=devices]')).toBeVisible()
+})
+
+test('save stays in view in a long dialog',async({page})=>{
+ await start(page)
+ await page.setViewportSize({width:850,height:575})
+ await nav(page,'Automation');await nav(page,'Create a rule')
+ await expect(page.getByRole('button',{name:'Save rule'})).toBeInViewport({ratio:1})
+ await page.screenshot({path:'../artifacts/previews/rule-small.png',animations:'disabled'})
+})
+
 test('unsaved text survives accidental closing and host navigation',async({page})=>{
  const errors=await start(page)
  await nav(page,'Notes')
@@ -580,11 +605,19 @@ test('tray panel fits, controls media and opens pages in the main window',async(
  expect(await page.locator('.trayView').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0)
  // The app sizes its window to this report, so the picture uses it too.
  await expect.poll(async()=>(await sent(page,'panel.size')).at(-1)?.height??0).toBeGreaterThan(604)
- await page.setViewportSize({width:384,height:(await sent(page,'panel.size')).at(-1).height})
- expect(await page.locator('.trayView').evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0)
+ // Every later report counts too, as in the app.
+ await expect.poll(async()=>{
+   await page.setViewportSize({width:384,height:(await sent(page,'panel.size')).at(-1).height})
+   return page.locator('.trayView').evaluate(el=>el.scrollHeight-el.clientHeight)
+ }).toBe(0)
  await page.screenshot({path:'../artifacts/previews/panel.png',animations:'disabled'})
  await page.evaluate(()=>{const html=document.documentElement;html.dataset.theme='light'})
  await page.screenshot({path:'../artifacts/previews/panel-light.png',animations:'disabled'})
+ await expect(page.getByRole('region',{name:'Coming up'}).getByRole('timer').first()).toBeVisible()
+ await page.getByRole('region',{name:'Coming up'}).getByRole('button',{name:/^Pause /}).first().click()
+ expect(await sent(page,'clock.pause')).toHaveLength(1)
+ await page.locator('.habitChips button').first().click()
+ expect(await page.locator('.habitChips button').count()).toBeLessThanOrEqual(2)
  await nav(page,'Pause media')
  await expect(page.getByRole('button',{name:'Previous track'})).toBeDisabled()
  expect(await sent(page,'media.control')).toEqual([{action:'toggle'}])

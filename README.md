@@ -19,12 +19,13 @@ A personal control center for Windows. Sound, displays, windows, clipboard, scre
 - **Copy text from the screen**: read the words in any picture or window, offline, with the text recognition built into Windows, for the languages you have installed there
 - **Sleep timer**: put the PC to sleep or shut it down later, with a one-minute warning you can cancel
 - **Smart search**: Ctrl + K finds apps and settings, does sums, converts units ("10 km in miles") and understands "call Sam tomorrow at 5pm"
-- **Automation**: apply a profile while an app is open or a device is connected, then put things back, or change things at a set time
+- **Automation**: when an app opens, a device connects, you step away, the battery gets low or the clock says so, apply a profile, restore a window layout, open an app and more. Most changes are put back afterwards
 - **Habits**: tick off small daily goals, see your streaks and get one nudge a day if you want it
 - **Clock**: several timers at once, a stopwatch with laps, and a world clock for planning calls
 - **Focus timer** with calm background sounds that work offline
 - **Performance**: live readings, the last 24 hours or 7 days, and data used per day
-- **Notes with checklists, reminders** and a game launcher
+- **Connection check**: shows whether a problem is your router, finding websites or the internet itself
+- **Notes with checklists, reminders** with a month calendar, and a game launcher
 
 <img src="docs/images/panel.png" width="320" alt="Tray panel with quick switches, volume, brightness and media">
 
@@ -54,6 +55,6 @@ The app lands in `artifacts\release\Deskori.exe`. Add `-Check` to run the tests 
 
 ## Privacy
 
-There is no account, analytics or cloud sync. Your data is stored in `%LOCALAPPDATA%\Deskori`, and screenshots go to `Pictures\Deskori`. Clipboard history can be turned off or cleared at any time. Settings can save a backup file with your notes, reminders, habits, snippets, rules, profiles, window layouts and settings. Clipboard history is not included.
+There is no account, analytics or cloud sync. The connection check contacts your router and the Microsoft test page that Windows uses, only when you start it. Your data is stored in `%LOCALAPPDATA%\Deskori`, and screenshots go to `Pictures\Deskori`. Clipboard history can be turned off or cleared at any time. Settings can save a backup file with your notes, reminders, habits, snippets, rules, profiles, window layouts and settings. Clipboard history is not included.
 
 Set the `DESKORI_DATA` environment variable to a full folder path to keep the data somewhere else.

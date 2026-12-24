@@ -132,10 +132,11 @@ internal sealed partial class MainWindow
         bool shown = Visible && WindowState != FormWindowState.Minimized;
         try
         {
-            if (shown) WindowState = FormWindowState.Minimized;
+            if (shown) Fold(true);
             panel?.Hide();
             using (var notice = new CountdownNotice(delay, Icon, source.Cancel))
             {
+                if (verify) notice.Location = new(-16000, -16000);
                 notice.Show();
                 long end = Environment.TickCount64 + delay * 1000;
                 for (long left; (left = end - Environment.TickCount64) > 0;)

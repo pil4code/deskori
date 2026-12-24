@@ -328,13 +328,19 @@ internal static class OpenWindows
         return new(window, process, state, state == "normal" ? Raw(window) : From(Normal(window)));
     }
 
-    /// <summary>Activating is part of maximizing in Windows, so the app in front gets the focus back.</summary>
-    private static void Maximize(nint window)
+    /// <summary>Maximizing raises a window, sometimes without giving it the focus. So the app in front gets the focus back and stays above it.</summary>
+    /// <param name="behind">Put it right behind this one instead of the app in front.</param>
+    private static void Maximize(nint window, nint behind = 0)
     {
-        nint front = Integration.Foreground();
+        nint front = Integration.Foreground(), above = behind != 0 ? behind : front;
         ShowWindowAsync(window, 3);
         Wait(() => IsZoomed(window), 700);
-        if (front != window) { Wait(() => Integration.Foreground() == window, 80); Integration.Foreground(front); }
+        if (front == window) return;
+        if (front != 0) { Wait(() => Integration.Foreground() == window, 80); Integration.Foreground(front); }
+        if (above == window || above == 0) return;
+        // Windows kept on top are above it anyway, and going right behind one would keep this one on top too.
+        if (((Long(window, ExStyle) | Long(above, ExStyle)) & Topmost) == 0 && SetWindowPos(window, above, 0, 0, 0, 0, NoMove | NoSize | Quietly))
+            Wait(() => GetWindow(window, 3) == above, 100);
     }
 
     /// <param name="screen">Empty: the screen the window is on.</param>
@@ -353,7 +359,7 @@ internal static class OpenWindows
         if (zone == "full" && grows)
         {
             if (ScreenOf(window, Monitors()).Id != target.Id) Put(window, goal, target.Work, behind);
-            Maximize(window);
+            Maximize(window, behind);
             fits = IsZoomed(window);
         }
         else fits = Put(window, goal, target.Work, behind) || zone == "center";
@@ -473,11 +479,14 @@ internal static class OpenWindows
         {
             var moved = result.Before.Select(b => b.Window).ToHashSet();
             KeepFront(front, moved);
-            foreach (var pair in pairs.Where(p => p.At >= 0 && p.Saved.State != "min").Reverse())
+            // Each goes behind the one before it. Then the order is right even when one of them is slow to follow.
+            nint above = behind;
+            foreach (var pair in pairs.Where(p => p.At >= 0 && p.Saved.State != "min"))
             {
                 nint window = (nint)long.Parse(open[pair.At].Id, CultureInfo.InvariantCulture);
                 if (!moved.Contains(window) || (Long(window, ExStyle) & Topmost) != 0) continue;
-                if (SetWindowPos(window, behind, 0, 0, 0, 0, NoMove | NoSize | Quietly)) Wait(() => GetWindow(window, 3) == behind, 100);
+                if (SetWindowPos(window, above, 0, 0, 0, 0, NoMove | NoSize | Quietly)) Wait(() => GetWindow(window, 3) == above, 100);
+                above = window;
             }
         }
         return (result, [.. pairs.Where(p => p.At < 0).Select(p => p.Saved)]);

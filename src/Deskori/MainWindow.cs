@@ -33,7 +33,7 @@ internal sealed partial class MainWindow : Form
             Announce(store.Current.Alerts[0]);
         };
         startHidden = hidden;
-        verify = verifyMode;
+        verify = ScreenPicker.Unseen = verifyMode;
         Text = "Deskori";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
@@ -110,13 +110,22 @@ internal sealed partial class MainWindow : Form
         }
     }
 
+    protected override bool ShowWithoutActivation => verify;
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int how);
+    private void Fold(bool away)
+    {
+        // Checks run while someone may be typing, so there the focus stays where it is.
+        if (verify) ShowWindow(Handle, away ? 7 : 4);
+        else WindowState = away ? FormWindowState.Minimized : lastVisibleState;
+    }
+
     public void Reveal()
     {
         if (IsDisposed) return;
         
         Opacity = 1;
         Show();
-        if (WindowState == FormWindowState.Minimized) WindowState = lastVisibleState;
+        if (WindowState == FormWindowState.Minimized) Fold(false);
         // The display it was on may have been unplugged while it was hidden.
         if (!verify && WindowState == FormWindowState.Normal && !Screen.AllScreens.Any(s => Rectangle.Intersect(s.WorkingArea, Bounds) is { Width: >= 160, Height: >= 80 }))
         {
@@ -124,9 +133,9 @@ internal sealed partial class MainWindow : Form
             var size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
             Bounds = new(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height);
         }
-        Activate();
+        if (!verify) Activate();
         if (pageMissing) { pageMissing = false; ReplacePage(); }
-        else view.Focus();
+        else if (!verify) view.Focus();
         nextAudio = nextSample = 0;
     }
 
@@ -237,7 +246,7 @@ internal sealed partial class MainWindow : Form
         {
             if (panel == null)
             {
-                panel = new TrayPanel(BackColor);
+                panel = new TrayPanel(BackColor, verify);
                 panel.Popup();
                 try { await panel.Start(environment, Receive, ClosePanel); }
                 catch { ClosePanel(); throw; }
@@ -264,6 +273,7 @@ internal sealed partial class MainWindow : Form
     private void Balloon(int time, string title, string body, string page, ToolTipIcon icon = ToolTipIcon.Info)
     {
         balloonPage = page;
+        if (verify) return; // no banners while checking
         tray.ShowBalloonTip(time, title, body, icon);
     }
 

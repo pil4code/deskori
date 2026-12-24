@@ -47,7 +47,7 @@ const groups:{name:string;routes:Route[]}[]=[
   {key:'displays',label:'Displays',icon:MonitorCog,view:DisplaysPage,keywords:'monitor brightness resolution refresh rate hz screen'},
   {key:'devices',label:'Devices',icon:Usb,view:DevicesPage,keywords:'drivers hardware keyboard mouse printer'},
   {key:'performance',label:'Performance',icon:Activity,view:PerformancePage,keywords:'cpu ram memory gpu processor power processes task'},
-  {key:'network',label:'Network & storage',icon:HardDrive,view:NetworkPage,keywords:'internet wi-fi speed drives disk capacity ip'},
+  {key:'network',label:'Network & storage',icon:HardDrive,view:NetworkPage,keywords:'internet wi-fi speed drives disk capacity ip connection check router ping dns slow'},
   {key:'care',label:'PC care',icon:Sparkles,view:CarePage,keywords:'clean up temp-files startup apps large-files installed uninstall recycle bin drive health'},
  ]},
  {name:'Toolbox',routes:[
@@ -83,6 +83,8 @@ function NavLink({route}:{route:Route}){
 function Sidebar(){
  const {info,page,collapsed}=useHub()
  const list=useRef<HTMLElement>(null)
+ const [folded,setFolded]=useState<string[]>(()=>{try{const f=JSON.parse(localStorage.getItem('folded')||'[]');return Array.isArray(f)?f:[]}catch{return []}})
+ const fold=(name:string)=>{const next=folded.includes(name)?folded.filter(n=>n!==name):[...folded,name];localStorage.setItem('folded',JSON.stringify(next));setFolded(next)}
  // The list scrolls on small windows. The fades show that there is more, and the open page is always in view.
  useEffect(()=>{
    const nav=list.current!
@@ -91,11 +93,15 @@ function Sidebar(){
    const size=new ResizeObserver(edges)
    size.observe(nav);nav.addEventListener('scroll',edges,{passive:true})
    return ()=>{size.disconnect();nav.removeEventListener('scroll',edges)}
- },[page,collapsed])
+ },[page,collapsed,folded])
  return <aside>
    <div className="brand drag"><img src={logo} alt="" draggable={false}/><strong>Deskori</strong></div>
    <nav ref={list} aria-label="Main navigation">
-     {groups.map(g=><div key={g.name} className="navGroup"><small>{g.name}</small>{g.routes.map(r=><NavLink key={r.key} route={r}/>)}</div>)}
+     {groups.map(g=>{
+       // The narrow sidebar has no headings to unfold with, so it always shows everything.
+       const closed=folded.includes(g.name)&&!collapsed
+       return <div key={g.name} role="group" aria-label={g.name} className="navGroup"><button type="button" className="navHeading" aria-expanded={!closed} onClick={()=>fold(g.name)}>{g.name}<ChevronRight size={13}/></button>
+         {g.routes.filter(r=>!closed||r.key===page).map(r=><NavLink key={r.key} route={r}/>)}</div>})}
    </nav>
    <div className="sidebarEnd">
      <NavLink route={settingsRoute}/>

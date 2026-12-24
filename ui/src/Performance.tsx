@@ -1,3 +1,4 @@
+import {NetworkCheckPanel} from './NetworkCheck'
 import {useState} from 'react'
 import {Activity,ArrowDown,ArrowUp,ArrowUpRight,ChartNoAxesCombined,Copy,Cpu,EthernetPort,FolderOpen,Gpu,HardDrive,MemoryStick,Monitor,Network,Router,Wifi} from 'lucide-react'
 import {act,copy,go,useHub} from './bridge'
@@ -91,6 +92,7 @@ export function NetworkPage(){
   </PageTitle>
   <div className="stack">
     <div className="twoColumns">{(['down','up'] as const).map(m=><div className="panel metric largeMetric" key={m}><MetricDisplay type={m} large/></div>)}</div>
+    <NetworkCheckPanel/>
     <section className="panel">
       <PanelTitle title="Storage" icon={HardDrive}><Tool tool="storage">Storage settings</Tool></PanelTitle>
       {!info?<Loading label="Reading drives"/>:info.disks.map(d=>{

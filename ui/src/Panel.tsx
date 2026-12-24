@@ -1,7 +1,9 @@
 import {useEffect,useRef} from 'react'
-import {BellOff,ClipboardList,Coffee,Crop,Maximize2,MicOff,Pipette,Settings} from 'lucide-react'
+import {AlarmClock,BellOff,ClipboardList,Coffee,Crop,Maximize2,MicOff,Pipette,Settings} from 'lucide-react'
+import {TimerRow} from './Clock'
+import {HabitStrip} from './Habits'
 import {act,go,report,settings,useHub} from './bridge'
-import {pct,time} from './format'
+import {due,pct,sorted,time,when} from './format'
 import {Brightness,useDisplays} from './Displays'
 import {ClipRow} from './Clipboard'
 import {MediaCard} from './Media'
@@ -14,6 +16,19 @@ function PanelDisplays(){
  const shown=list?.filter(d=>d.brightness!==null)??[]
  if(!shown.length)return null
  return <section className="panel panelDisplays">{shown.map(d=><div key={d.id}><small className="ellipsis">{d.name}</small><Brightness display={d}/></div>)}</section>
+}
+/** What is running or comes next. Takes no room when there is nothing. */
+function Glance(){
+ const {state}=useHub()
+ const timers=state.clocks.timers.filter(t=>t.end||t.finished||t.remaining<t.seconds).slice(0,3)
+ const next=sorted(state.reminders.filter(r=>!r.done))[0]
+ // A new minute redraws the panel, so a reminder turns late on time.
+ if(!timers.length&&!next)return null
+ const late=next&&Date.parse(due(next))<=Date.now()
+ return <section className="panel glance" aria-label="Coming up">
+  {timers.map(t=><TimerRow key={t.id} timer={t}/>)}
+  {next&&<div className="glanceRow"><AlarmClock size={15}/><button className="ellipsis grow" title={next.title} onClick={()=>go('reminders')}>{next.title}</button><small className={late?'late':''}>{when(due(next),state.settings.use24Hour)}</small></div>}
+ </section>
 }
 /** The compact control center shown from the tray icon. */
 export function TrayView(){
@@ -44,6 +59,8 @@ export function TrayView(){
    {audio?<SoundPanel home/>:<section className="panel"><Loading/></section>}
    <PanelDisplays/>
    <MediaCard compact/>
+   <Glance/>
+   <HabitStrip max={2}/>
    {clips.length>0&&<section className="panel trayClips"><div className="row"><ClipboardList size={15}/><small className="grow">Recent copies</small><Button small tone="quiet" onClick={()=>go('clipboard')}>See all</Button></div>{clips.slice(0,3).map(c=><ClipRow compact clip={c} key={c.id}/>)}</section>}
  </div></div>
 }

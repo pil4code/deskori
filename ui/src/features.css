@@ -102,7 +102,7 @@ nav[data-above=true]{--above:26px}
 nav[data-below=true]{--below:26px}
 :root{--navHeight:36px}
 .navGroup{gap:2px;margin:10px 0 16px}
-.navGroup small{margin-bottom:5px}
+.navHeading{margin-bottom:5px}
 @media (min-width:1500px) and (min-height:900px){:root{--navHeight:39px}}
 @media (max-height:800px){:root{--navHeight:31px}.navGroup{margin:6px 0 10px;gap:1px}.host{margin-top:8px}}
 @media (max-height:725px){:root{--navHeight:28px}.navGroup{margin:4px 0 7px}.sidebarEnd{padding-top:4px}}
@@ -156,3 +156,25 @@ nav[data-below=true]{--below:26px}
 .noteCard .noteList>small{margin-top:8px}
 .clipImage{display:block;max-width:100%;max-height:120px;border-radius:10px;border:1px solid var(--line);object-fit:contain}
 .trayClips .clipImage{max-height:44px;border-radius:7px}
+
+/* Sidebar headings fold their group. */
+.navHeading{display:flex;align-items:center;justify-content:space-between;color:var(--muted);padding:2px 0;border-radius:6px;text-align:left}
+.navHeading svg{opacity:0;transition:transform .18s,opacity .18s;transform:rotate(90deg)}
+.navHeading:hover{color:var(--text)}
+.navHeading:hover svg,.navHeading:focus-visible svg,.navHeading[aria-expanded=false] svg{opacity:1}
+.navHeading[aria-expanded=false] svg{transform:none}
+[data-motion=reduce] .navHeading svg{transition:none}
+/* Save and Cancel stay in view while a long dialog scrolls. */
+.modal{scroll-padding-bottom:86px}
+.modal>form>.formFoot{position:sticky;bottom:0;z-index:2;background:color-mix(in srgb,var(--panel) 97%,transparent)}
+
+/* Timers, the next reminder and habits in the tray panel. */
+.trayView .glance{padding-block:7px;display:grid;gap:1px}
+.glanceRow{display:flex;align-items:center;gap:10px;min-height:32px;font-size:12.5px}
+.glanceRow>svg{color:var(--accent);flex-shrink:0}
+.glanceRow>button.grow{text-align:left}
+.glanceRow strong,.glanceRow small{font-variant-numeric:tabular-nums;flex-shrink:0}
+.glanceRow .iconButton{margin-right:-8px}
+.trayView .panel.habitStrip{flex-wrap:wrap;gap:8px 10px;padding-block:11px;min-height:0}
+.trayView .habitStrip h2{font-size:13px}
+.trayView .habitChips{flex:1 0 100%;justify-content:flex-start}

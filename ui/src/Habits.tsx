@@ -119,9 +119,9 @@ export function HabitsPage(){
  </>
 }
 /** One row on the overview with what is planned today. Long names give way first, so short ones stay whole. */
-export function HabitStrip(){
+export function HabitStrip({max=5}:{max?:number}){
  const {state:{habits}}=useHub(),today=useToday()
- const active=habits.filter(h=>!h.archived),planned=active.filter(h=>plannedOn(h,today)),shown=planned.slice(0,5)
+ const active=habits.filter(h=>!h.archived),planned=active.filter(h=>plannedOn(h,today)),shown=planned.slice(0,max)
  if(!active.length)return null
  return <section className="panel habitStrip" aria-label="Habits">
   <button className="heading" onClick={()=>go('habits')}><h2>Habits</h2><ChevronRight className="muted" size={16}/></button>
