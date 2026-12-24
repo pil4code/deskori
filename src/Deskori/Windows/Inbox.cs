@@ -24,13 +24,11 @@ internal static class Inbox
         return new("ask", []);
     }
 
-    public static bool Packaged
+    public static bool Packaged { get; } = IsPackaged();
+    private static bool IsPackaged()
     {
-        get
-        {
-            try { return !string.IsNullOrEmpty(Package.Current.Id.Name); }
-            catch { return false; }
-        }
+        try { return !string.IsNullOrEmpty(Package.Current.Id.Name); }
+        catch { return false; }
     }
 
     public static async Task<InboxResult> Read(bool request = false, uint? dismiss = null)

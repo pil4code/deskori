@@ -1,11 +1,11 @@
 import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Bell,BellOff,Bluetooth,ChevronRight,CircleCheck,CircleAlert,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
+import {Activity,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
-import {act,close,go,init,isPanel,openTool,report,pop,settings,snapshot,toggleSidebar,update,useHub} from './bridge'
+import {act,close,go,init,isPanel,openTool,report,pop,settings,snapshot,toggleSidebar,useHub} from './bridge'
 import {countdown,remaining,time} from './format'
-import {Button,ConfirmDialog,IconButton,Loading,Modal,useNow} from './shared'
+import {Button,ConfirmDialog,IconButton,Loading,Message,Modal,useNow} from './shared'
 import type {Page} from './types'
 import {Customize,Home} from './Home'
 import {SoundPage} from './Sound'
@@ -103,12 +103,14 @@ const createItems:Command[]=[
  {name:'New profile',icon:Gamepad2,run:()=>pop({kind:'preset'}),hint:'Game hub'},
  {name:'New rule',icon:Workflow,run:()=>pop({kind:'rule'}),hint:'Automation'},
 ]
+/** "Wi-Fi" and "wifi" should find the same things. */
+const plain=(text:string)=>text.toLowerCase().replace(/[-_’']/g,'')
 function Finder({add=false}:{add?:boolean}){
  const {devices,state,runtime,apps}=useHub()
  const [query,set]=useState(''),[active,select]=useState(0)
- useEffect(()=>{if(!add&&!apps)void loadApps()},[])
+ useEffect(()=>{if(!add&&!apps)loadApps().catch(report)},[])
  const results=useRef<HTMLDivElement>(null)
- const q=query.toLowerCase().trim()
+ const q=plain(query).trim(),words=q.split(/\s+/)
  const tools:[string,string,LucideIcon][]=[
    ['Bluetooth & pairing','bluetooth',Bluetooth],['Display settings','display',Monitor],['Night light','night',Moon],
    ['Windows sound mixer','mixer',Volume2],['Task Manager','tasks',Activity],['Device Manager','manager',Usb],
@@ -125,19 +127,22 @@ function Finder({add=false}:{add?:boolean}){
  const destinations:Command[]=routes.map(r=>({name:r.label,icon:r.icon,run:()=>go(r.key),hint:'Open',keywords:r.keywords}))
  const personal:Command[]=q?[
    ...(apps??[]).map(a=>({name:a.name,icon:AppWindow,run:()=>{close();void act('apps.launch',{id:a.id})},hint:'App'})),
+   ...state.presets.map(p=>({name:p.name+' profile',icon:Gamepad2,run:()=>pop({kind:'preset',item:p}),hint:'Profile'})),
+   ...state.rules.map(r=>({name:r.name,icon:Workflow,run:()=>pop({kind:'rule',item:r}),hint:'Rule',keywords:'automation '+r.value})),
+   ...state.shortcuts.map(s=>({name:s.name,icon:Gamepad2,run:()=>{close();void act('shortcut.launch',{id:s.id})},hint:'Launch'})),
    ...state.notes.map(n=>({name:n.title||n.body.slice(0,80),icon:NotebookPen,run:()=>pop({kind:'note',item:n}),hint:'Note',keywords:n.body})),
    ...state.reminders.map(r=>({name:r.title,icon:AlarmClock,run:()=>pop({kind:'reminder',item:r}),hint:'Reminder'})),
    ...(devices??[]).map(d=>({name:d.name,icon:deviceIcon(d),run:()=>pop({kind:'device',item:d}),hint:d.group,keywords:d.className})),
  ]:[]
- const entries=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>(i.name+' '+(i.keywords??'')).toLowerCase().includes(q)).slice(0,40)
+ const entries=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>{const text=plain(i.name+' '+(i.keywords??''));return words.every(w=>text.includes(w))}).slice(0,40)
  useEffect(()=>{results.current?.children[active]?.scrollIntoView({block:'nearest'})},[active])
  return <Modal title={add?'Quick add':'Search Deskori'} wide={!add}>
-   {!add&&<div className="commandInput"><Search size={18}/><input aria-label="Search commands" placeholder="Find an app, control, device or note" data-focus value={query} onChange={e=>{set(e.target.value);select(0)}} onKeyDown={e=>{
+   {!add&&<div className="commandInput"><Search size={18}/><input role="combobox" aria-expanded="true" aria-controls="finderList" aria-activedescendant={entries.length?'found'+active:undefined} aria-label="Search commands" placeholder="Find an app, control, device or note" data-focus value={query} onChange={e=>{set(e.target.value);select(0)}} onKeyDown={e=>{
      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();select(i=>(i+(e.key==='ArrowDown'?1:-1)+entries.length)%Math.max(1,entries.length))}
      if(e.key==='Enter'){e.preventDefault();entries[active]?.run()}
    }}/></div>}
-   <div className="commandList" ref={results}>
-     {entries.map(({name,icon:Icon,run,hint},i)=><button type="button" key={name+i} onClick={run} onMouseMove={()=>select(i)} className={i===active&&!add?'highlighted':''}>
+   <div className="commandList" ref={results} {...(add?{}:{id:'finderList',role:'listbox','aria-label':'Results'})}>
+     {entries.map(({name,icon:Icon,run,hint},i)=><button type="button" key={name+i} {...(add?{}:{id:'found'+i,role:'option',tabIndex:-1,'aria-selected':i===active})} onClick={run} onMouseMove={()=>select(i)} className={i===active&&!add?'highlighted':''}>
         <Icon size={18}/><span className="grow ellipsis">{name}</span><small>{hint}</small>{hint==='Windows'?<ArrowUpRight size={14}/>:<ChevronRight size={14}/>}
      </button>)}
      {!entries.length&&<p>No results for “{query}”</p>}
@@ -165,20 +170,8 @@ function Overlay(){
   default:return null
  }
 }
-function Message(){
- const {toast}=useHub()
- if(!toast)return null
- return <div className={'toast'+(toast.error?' error':'')} role="status">
-   {toast.error?<CircleAlert size={19}/>:<CircleCheck size={19}/>}
-   <button className="grow" onClick={()=>{if(toast.target)go(toast.target);update({toast:null})}}>
-     <strong>{toast.message}</strong>{toast.detail&&<small>{toast.detail}</small>}
-   </button>
-   <IconButton icon={X} label="Dismiss message" size={14} onClick={()=>update({toast:null})}/>
- </div>
-}
-
 function App(){
- const {page,collapsed,state,loaded,problem}=useHub()
+ const {page,collapsed,state,loaded,problem,dialog}=useHub()
  const prefs=state.settings
  useLayoutEffect(()=>{
    if(!prefs)return
@@ -211,7 +204,7 @@ function App(){
  const View=routes.find(r=>r.key===page)?.view??Home
  return <div className={'shell'+(collapsed?' collapsed':'')}>
     <Sidebar/><div className="workspace"><TitleBar/><main><div key={page} className={'content '+page+'Page'}><View/></div></main></div>
-    <Overlay/><Message/>
+    <Overlay/>{!dialog&&<Message/>}
  </div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

@@ -1,4 +1,4 @@
-import {useEffect} from 'react'
+import {useEffect,useRef} from 'react'
 import {BellOff,ClipboardList,Coffee,Crop,Maximize2,MicOff,Pipette,Settings} from 'lucide-react'
 import {act,go,report,settings,useHub} from './bridge'
 import {pct,time} from './format'
@@ -23,6 +23,13 @@ export function TrayView(){
    const key=(e:KeyboardEvent)=>{if(e.key==='Escape')void act('panel.hide')}
    window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
  },[])
+ const content=useRef<HTMLDivElement>(null)
+ useEffect(()=>{
+   const box=content.current
+   if(!box)return
+   const watch=new ResizeObserver(()=>void act('panel.size',{height:Math.ceil(box.offsetHeight)}))
+   watch.observe(box);return ()=>watch.disconnect()
+ },[])
  const tiles=[
    {label:'Quiet',icon:BellOff,on:state.settings.quiet,run:()=>settings({quiet:!state.settings.quiet})},
    {label:'Awake',icon:Coffee,on:runtime.awake,run:()=>act('awake',{value:!runtime.awake})},
@@ -30,7 +37,7 @@ export function TrayView(){
    {label:'Capture',icon:Crop,run:()=>capture(true).catch(report)},
    {label:'Color',icon:Pipette,run:()=>pickColor().catch(report)},
  ]
- return <div className="trayView">
+ return <div className="trayView"><div className="trayContent" ref={content}>
    <header><strong>{time(now,state.settings.use24Hour)}</strong><small>{sample?`CPU ${Math.round(sample.cpu??0)}% · Memory ${Math.round(pct(sample))}%`:''}</small><span className="grow"/>
      <IconButton icon={Settings} label="Settings" onClick={()=>go('settings')}/><IconButton icon={Maximize2} label="Open Deskori" onClick={()=>go('home')}/></header>
    <div className="trayTiles">{tiles.map(({label,icon:Icon,on,off,run})=><button key={label} disabled={off} aria-pressed={on} className={on?'on':''} onClick={()=>void run()}><span><Icon size={19}/></span>{label}</button>)}</div>
@@ -38,5 +45,5 @@ export function TrayView(){
    <PanelDisplays/>
    <MediaCard compact/>
    {clips.length>0&&<section className="panel trayClips"><div className="row"><ClipboardList size={15}/><small className="grow">Recent copies</small><Button small tone="quiet" onClick={()=>go('clipboard')}>See all</Button></div>{clips.slice(0,3).map(c=><ClipRow compact clip={c} key={c.id}/>)}</section>}
- </div>
+ </div></div>
 }

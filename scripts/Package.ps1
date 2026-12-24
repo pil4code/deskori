@@ -9,7 +9,8 @@ Assert-BuildStep 'Restore MakeAppx'
 $makeAppx = Get-ChildItem -LiteralPath (Join-Path $env:NUGET_PACKAGES 'microsoft.windows.sdk.buildtools') -Filter 'makeappx.exe' -Recurse |
     Where-Object { $_.Directory.Name -eq 'x64' } | Sort-Object FullName -Descending | Select-Object -First 1
 if (!$makeAppx) { throw 'MakeAppx is unavailable.' }
-$stage = Join-Path $Root 'artifacts\msix'
+$stage = Join-Path $Root 'artifacts\package'
+if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 [IO.Directory]::CreateDirectory((Join-Path $stage 'Assets')) | Out-Null
 [xml]$manifest=Get-Content -LiteralPath (Join-Path $Root 'packaging\AppxManifest.xml') -Raw
 $manifest.Package.Identity.Publisher = $Publisher

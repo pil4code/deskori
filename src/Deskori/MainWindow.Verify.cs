@@ -125,7 +125,12 @@ internal sealed partial class MainWindow
         var rule = store.Current.Rules.Single();
         RunRule(rule);
         Check(store.Current.Settings.Quiet && store.Current.Alerts[0].Kind == "automation", "automation rule applied");
-        UndoRule(rule.Id);
+        await Api("rule.save", new { name = "Second", enabled = true, when = "app", value = "other", @do = "quiet", target = "", undo = true });
+        RunRule(store.Current.Rules[1]);
+        Check(new LocalStore(directory).Current.Holds.Length == 2, "active rules survive a restart");
+        UndoRule(store.Current.Holds[0]);
+        Check(store.Current.Settings.Quiet, "quiet mode stays while another rule needs it");
+        UndoRule(store.Current.Holds[0]);
         Check(!store.Current.Settings.Quiet, "automation rule undone");
         SetClips(ClipHistory.Add(clips.Items, "Encrypted sample", "check", DateTimeOffset.Now));
         clips.Save();

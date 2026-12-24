@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Deskori.Core;
@@ -19,7 +20,11 @@ internal sealed partial class MainWindow
     {
         if (quitting || IsDisposed || pages.Count == 0) return;
         string json = JsonSerializer.Serialize(message, Workspace.Json);
-        foreach (var target in pages) Post(target, json);
+        pages.RemoveWhere(target =>
+        {
+            try { Post(target, json); return false; }
+            catch (Exception e) when (e is InvalidOperationException or COMException) { return true; } // its browser process is gone
+        });
     }
     // Every page that has said hello: the main window, and the tray panel once opened.
     private readonly HashSet<CoreWebView2> pages = [];
@@ -29,7 +34,9 @@ internal sealed partial class MainWindow
     }
     private void Reply(CoreWebView2 target, object message)
     {
-        if (!quitting && !IsDisposed) Post(target, JsonSerializer.Serialize(message, Workspace.Json));
+        if (quitting || IsDisposed) return;
+        try { Post(target, JsonSerializer.Serialize(message, Workspace.Json)); }
+        catch (Exception e) when (e is InvalidOperationException or COMException) { pages.Remove(target); }
     }
     private void Push(string type, object? data) => Send(new { type, data });
     private void Commit(Workspace state)
@@ -123,7 +130,7 @@ internal sealed partial class MainWindow
                 return reader.ReadToEnd();
             }
             case "copy":
-                Clipboard.SetText(p.Text("text", 30000));
+                Clipboard.SetText(p.Text("text", 31000));
                 break;
             case "refresh":
                 nextAudio = nextSample = 0;
@@ -132,6 +139,7 @@ internal sealed partial class MainWindow
             case "properties":
                 var hardware = devices?.SingleOrDefault(d => d.Id == id) ??
                     throw new InvalidOperationException("Refresh the device list and try again.");
+                await Task.Yield(); // never open a dialog from inside a browser event
                 Devices.Properties(Handle, hardware);
                 _ = GetDevices();
                 break;
@@ -168,17 +176,17 @@ internal sealed partial class MainWindow
             case "settings":
             {
                 var prefs = Changes.Validate(p.Read<Preferences>());
-                bool changeKey = prefs.Hotkey != hotkey;
+                bool changeKey = prefs.Hotkey != state.Settings.Hotkey && prefs.Hotkey != hotkey;
                 if (changeKey) Integration.SetHotkey(Handle, prefs.Hotkey);
                 var oldKeys = registered.ToArray();
-                try { SyncHotkeys(prefs.Hotkeys ?? []); Commit(state with { Settings = prefs }); }
+                try { SyncHotkeys(prefs.Hotkeys ?? [], state.Settings.Hotkeys ?? []); Commit(state with { Settings = prefs }); }
                 catch
                 {
                     if (changeKey) Integration.SetHotkey(Handle, hotkey);
-                    SyncHotkeys(oldKeys);
+                    SyncHotkeys(oldKeys, oldKeys);
                     throw;
                 }
-                hotkey = prefs.Hotkey;
+                if (changeKey) hotkey = prefs.Hotkey;
                 if (prefs.ClipboardHistory != state.Settings.ClipboardHistory) WatchClipboard(prefs.ClipboardHistory);
                 break;
             }
@@ -239,6 +247,7 @@ internal sealed partial class MainWindow
             }
             case "shortcut.add":
             {
+                await Task.Yield();
                 var item = Integration.Browse(this);
                 if (item == null) return false;
                 var current = store.Current;

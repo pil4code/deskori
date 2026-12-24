@@ -22,21 +22,41 @@ internal sealed class TrayPanel : Form
         Controls.Add(View);
     }
 
-    public async Task Start(CoreWebView2Environment environment, EventHandler<CoreWebView2WebMessageReceivedEventArgs> receive)
+    public async Task Start(CoreWebView2Environment environment, EventHandler<CoreWebView2WebMessageReceivedEventArgs> receive, Action failed)
     {
         await View.EnsureCoreWebView2Async(environment);
         LocalContent.Install(View.CoreWebView2);
         View.CoreWebView2.WebMessageReceived += receive;
+        View.CoreWebView2.ProcessFailed += (_, e) =>
+        {
+            if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(failed);
+        };
         View.CoreWebView2.Navigate(LocalContent.Panel);
     }
 
-    public void Popup()
+    private int wanted = 604;
+
+    /// <summary>The page reports how tall its content is, so nothing is cut off while there is room.</summary>
+    public void Fit(int height)
+    {
+        height = Math.Clamp(height, 240, 1000);
+        if (height == wanted) return;
+        wanted = height;
+        Place();
+    }
+
+    private void Place()
     {
         var area = Screen.PrimaryScreen!.WorkingArea;
         float scale = DeviceDpi / 96f;
         int gap = (int)(12 * scale);
-        Size = new(Math.Min((int)(384 * scale), area.Width), Math.Min((int)(604 * scale), area.Height - 2 * gap));
+        Size = new(Math.Min((int)(384 * scale), area.Width), Math.Min((int)(wanted * scale), area.Height - 2 * gap));
         Location = new(area.Right - Width - gap, area.Bottom - Height - gap);
+    }
+
+    public void Popup()
+    {
+        Place();
         Show();
         Activate();
         View.Focus();

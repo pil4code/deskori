@@ -8,14 +8,14 @@ namespace Deskori;
 
 internal sealed partial class MainWindow : Form
 {
-    private readonly WebView2 view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
+    private WebView2 view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
     private readonly NotifyIcon tray = new();
     private readonly System.Windows.Forms.Timer tick = new() { Interval = 500 };
     private readonly LocalStore store;
     private readonly Profiles profiles;
     private readonly string directory;
     private readonly bool verify, startHidden;
-    private bool ready, quitting, hotkey, notifiedTray;
+    private bool wasMaximized, ready, quitting, hotkey, notifiedTray;
     private string page = "home";
     private FormWindowState lastVisibleState = FormWindowState.Normal;
     private Color Surface => Color.FromArgb(17, 18, 24);
@@ -52,7 +52,9 @@ internal sealed partial class MainWindow : Form
             if (WindowState != FormWindowState.Minimized)
                 lastVisibleState = WindowState;
             Padding = new(WindowState == FormWindowState.Maximized ? 0 : 5);
-            if (ready) Push("runtime", Runtime());
+            bool large = WindowState == FormWindowState.Maximized;
+            if (ready && large != wasMaximized) Push("runtime", Runtime());
+            wasMaximized = large;
         };
     }
 
@@ -67,7 +69,7 @@ internal sealed partial class MainWindow : Form
                 catch (Exception ex)
                 {
                     var current = store.Current;
-                    store.Commit((current with { Settings = current.Settings with { Hotkey = false } })
+                    store.Commit(current
                         .Notify("system", "Shortcut unavailable", ex.Message, DateTimeOffset.Now));
                 }
             }
@@ -76,26 +78,16 @@ internal sealed partial class MainWindow : Form
             {
                 clips.Load();
                 WatchClipboard(store.Current.Settings.ClipboardHistory);
-                try { SyncHotkeys(store.Current.Settings.Hotkeys ?? []); }
-                catch (InvalidOperationException ex)
-                {
-                    store.Commit((store.Current with { Settings = store.Current.Settings with { Hotkeys = [.. registered] } })
-                        .Notify("system", "Shortcut unavailable", ex.Message, DateTimeOffset.Now));
-                }
+                var keys = store.Current.Settings.Hotkeys ?? [];
+                var taken = SyncHotkeys(keys, keys);
+                if (taken.Length > 0) store.Commit(store.Current.Notify("system", "Shortcut unavailable",
+                    string.Join(", ", taken) + " is in use by another app. Deskori tries again next time it starts.", DateTimeOffset.Now));
+                ResumeAutomation();
+                refreshDevicesAt = 1; // device rules work even before the page has loaded
             }
 
-            var env = environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(directory, "WebView"));
-            await view.EnsureCoreWebView2Async(env);
-            var browser = view.CoreWebView2;
-            LocalContent.Install(browser);
-            browser.WebMessageReceived += Receive;
-            browser.ProcessFailed += (_, e) =>
-            {
-                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
-                { ready = false; browser.Reload(); }
-            };
-            browser.Navigate(LocalContent.Start);
             tick.Start();
+            await OpenPage();
 #if DEBUG
             if (verify) await VerifyAsync();
 #endif
@@ -148,6 +140,48 @@ internal sealed partial class MainWindow : Form
         tray.Visible = true;
     }
 
+    private async Task OpenPage()
+    {
+        environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(directory, "WebView"));
+        await view.EnsureCoreWebView2Async(environment);
+        var browser = view.CoreWebView2;
+        LocalContent.Install(browser);
+        browser.WebMessageReceived += Receive;
+        browser.ProcessFailed += (_, e) =>
+        {
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
+            { ready = false; browser.Reload(); }
+            else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(ReplacePage);
+        };
+        browser.Navigate(LocalContent.Start);
+    }
+
+    /// <summary>The whole browser died. Reminders and rules keep running while a new page is opened.</summary>
+    private async void ReplacePage()
+    {
+        if (quitting || IsDisposed) return;
+        ready = false;
+        pages.Clear();
+        ClosePanel();
+        var old = view;
+        view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false, DefaultBackgroundColor = BackColor };
+        Controls.Remove(old);
+        Controls.Add(view);
+        old.Dispose();
+        try { await Task.Delay(500); if (!quitting) await OpenPage(); }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+    }
+
+    private void ClosePanel()
+    {
+        var old = panel;
+        panel = null;
+        if (old == null) return;
+        try { if (old.View.CoreWebView2 is { } dead) pages.Remove(dead); }
+        catch (InvalidOperationException) { }
+        old.Dispose();
+    }
+
     private CoreWebView2Environment? environment;
     private TrayPanel? panel;
     private bool PanelOpen => panel is { Visible: true };
@@ -161,12 +195,14 @@ internal sealed partial class MainWindow : Form
             {
                 panel = new TrayPanel(BackColor);
                 panel.Popup();
-                await panel.Start(environment, Receive);
+                try { await panel.Start(environment, Receive, ClosePanel); }
+                catch { ClosePanel(); throw; }
                 return;
             }
             // Clicking the icon takes focus first, which has just closed an open panel.
             if (panel.Visible || Environment.TickCount64 - panel.HiddenAt < 250) { panel.Hide(); return; }
             panel.Popup();
+            Push("displays", "refresh");
             nextAudio = nextSample = nextMedia = 0;
         }
         catch (Exception e) { Report(e); }
@@ -205,6 +241,13 @@ internal sealed partial class MainWindow : Form
             }
             return;
         }
+        // Windows can still cancel a shutdown after asking, so only save here and keep running.
+        if (clips.Dirty && !verify) try { clips.Save(); } catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+        base.OnFormClosing(e);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
         if (modeTrial != null) try { RevertMode(); } catch (InvalidOperationException) { }
         UndoBeforeQuit();
         quitting = true;
@@ -212,12 +255,11 @@ internal sealed partial class MainWindow : Form
         tick.Stop();
         if (Power.Awake) Power.KeepAwake(false);
         if (hotkey) Integration.SetHotkey(Handle, false);
-        SyncHotkeys([]);
+        SyncHotkeys([], []);
         WatchClipboard(false);
-        if (clips.Dirty && !verify) try { clips.Save(); } catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
         panel?.Dispose();
         tray.Visible = false;
-        base.OnFormClosing(e);
+        base.OnFormClosed(e);
     }
 
     protected override void Dispose(bool disposing)
@@ -256,7 +298,7 @@ internal sealed partial class MainWindow : Form
 
     protected override void WndProc(ref Message message)
     {
-        const int WmNcCalcSize = 0x83, WmNcHitTest = 0x84, WmDeviceChange = 0x219, WmHotkey = 0x312, WmClipboard = 0x31D;
+        const int WmNcCalcSize = 0x83, WmNcHitTest = 0x84, WmDeviceChange = 0x219, WmHotkey = 0x312, WmDisplayChange = 0x7E, WmClipboard = 0x31D;
         switch (message.Msg)
         {
             case WmNcCalcSize when message.WParam != 0:
@@ -292,6 +334,9 @@ internal sealed partial class MainWindow : Form
                 // Apps often write several formats in a row. Read once they settle.
                 nextClipTry = Environment.TickCount64 + 120;
                 return;
+            case WmDisplayChange:
+                if (ready) Push("displays", "refresh");
+                break;
             case WmDeviceChange:
                 refreshDevicesAt = Environment.TickCount64 + 1200;
                 break;

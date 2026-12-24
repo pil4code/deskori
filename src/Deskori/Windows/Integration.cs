@@ -60,22 +60,52 @@ internal static class Integration
     public static void Recycle(string path)
     {
         if (!File.Exists(path)) throw new InvalidOperationException("That file has moved or was deleted.");
-        Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-            Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+        if (new DriveInfo(Path.GetPathRoot(path)!).DriveType != DriveType.Fixed)
+            throw new InvalidOperationException("This drive has no Recycle Bin. Open the folder to delete the file yourself.");
+        var job = new FileJob { Operation = 3, From = path + "\0\0", Flags = 0x40 | 0x10 | 0x4000 }; // undo, no prompt, but still warn before a permanent delete
+        if (SHFileOperationW(ref job) != 0 || job.Aborted != 0 || File.Exists(path))
+            throw new InvalidOperationException("Windows did not move that file to the Recycle Bin.");
     }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private struct FileJob
+    {
+        public nint Window;
+        public uint Operation;
+        public string From;
+        public string? To;
+        public ushort Flags;
+        public int Aborted;
+        public nint Mappings;
+        public string? Title;
+    }
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SHFileOperationW(ref FileJob job);
 
     public static void TestSound() => System.Media.SystemSounds.Asterisk.Play();
 
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
+    public static nint Foreground() => GetForegroundWindow();
+    public static void Foreground(nint window) { if (window != 0) SetForegroundWindow(window); }
+
+    private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public static bool LaunchAtLogin()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return (key?.GetValue("Deskori") as string) == $"\"{Environment.ProcessPath}\" --tray";
+        if ((key?.GetValue("Deskori") as string) != $"\"{Environment.ProcessPath}\" --tray") return false;
+        using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey); // Task Manager's own switch
+        return approved?.GetValue("Deskori") is not byte[] { Length: > 0 } flags || (flags[0] & 1) == 0;
     }
     public static void LaunchAtLogin(bool enable)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (enable) key.SetValue("Deskori", $"\"{Environment.ProcessPath}\" --tray");
+        if (enable)
+        {
+            key.SetValue("Deskori", $"\"{Environment.ProcessPath}\" --tray");
+            using var approved = Registry.CurrentUser.CreateSubKey(ApprovedKey);
+            approved.DeleteValue("Deskori", false);
+        }
         else if (LaunchAtLogin()) key.DeleteValue("Deskori", false);
     }
 

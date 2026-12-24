@@ -32,12 +32,15 @@ async function start(page: Page, hash='') {
    const calls:unknown[]=[]
    const win=window as any
    win.calls=calls
+   win.fail={}
+   win.send=send
    win.chrome=win.chrome||{}
    win.chrome.webview={
      addEventListener(_key:string,cb:typeof notify){notify=cb},
      postMessage({id,command,data}:any){
        calls.push({command,data})
        let result=null
+       if(win.fail[command]){notify({data:{type:'reply',id,error:win.fail[command]}} as any);return}
        switch(command){
          case 'init':
           send('state',workspace);send('info',machine);send('runtime',{awake:false,startup:false,version:'0.1.0',packaged:false})
@@ -137,6 +140,70 @@ test('navigate every page, change appearance, compact nav, customize',async({pag
  await expect(page.getByRole('button',{name:'Mute mic',exact:true})).toBeVisible()
  await expect(page.locator('.soundPanel')).toHaveCount(0)
  expect(errors).toEqual([])
+})
+
+test('no sidebar item is cut off at any supported size',async({page})=>{
+ await start(page)
+ for(const [width,height] of [[850,575],[1100,575],[912,652],[1100,690],[1300,726],[1340,875]]){
+   await page.setViewportSize({width,height})
+   expect(await page.locator('nav').evaluate(el=>el.scrollHeight-el.clientHeight),width+'x'+height).toBeLessThanOrEqual(0)
+ }
+})
+
+test('unsaved text survives accidental closing and host navigation',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Notes')
+ await nav(page,'Create a note')
+ await page.keyboard.press('Escape')
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ await expect(page.getByRole('button',{name:'Create a note'})).toBeFocused()
+ await nav(page,'Create a note')
+ await page.getByLabel('Note text').fill('Keep me')
+ // Selecting text and letting go outside the dialog is not a request to close it.
+ const box=(await page.getByLabel('Note text').boundingBox())!
+ await page.mouse.move(box.x+40,box.y+20);await page.mouse.down();await page.mouse.move(5,300);await page.mouse.up()
+ await expect(page.getByText('Discard your changes?')).toHaveCount(0)
+ await page.evaluate(()=>(window as any).send('navigate','clipboard'))
+ await expect(page.getByText('Discard your changes?')).toBeVisible()
+ await nav(page,'Keep editing')
+ await expect(page.getByLabel('Note text')).toHaveValue('Keep me')
+ await page.keyboard.press('Escape')
+ await nav(page,'Discard')
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ expect(await sent(page,'note.save')).toHaveLength(0)
+ expect(errors).toEqual([])
+})
+
+test('failed requests explain themselves and can be retried',async({page})=>{
+ const errors=await start(page)
+ await page.evaluate(()=>{(window as any).fail={'apps.list':'Start menu is busy','care.health':'No answer','note.save':'Disk is full'}})
+ await nav(page,'Tools')
+ await expect(page.getByText('Start menu is busy')).toBeVisible()
+ await page.evaluate(()=>{delete (window as any).fail['apps.list']})
+ await nav(page,'Try again')
+ await expect(page.locator('.appGrid button')).toHaveCount(2)
+ await nav(page,'PC care')
+ await expect(page.getByText('No answer')).toBeVisible()
+ await page.keyboard.press('Control+n')
+ await page.getByLabel('Note text').fill('Text')
+ await nav(page,'Save note')
+ await expect(page.locator('.formError')).toHaveText('Disk is full')
+ await expect(page.getByLabel('Note text')).toHaveValue('Text')
+ // Messages stay clickable above an open dialog.
+ await page.evaluate(()=>(window as any).send('error','Windows said no'))
+ await page.locator('dialog').getByRole('button',{name:'Dismiss message'}).click()
+ await expect(page.locator('.toast')).toBeHidden()
+ expect(errors).toEqual([])
+})
+
+test('search ignores word order and hyphens and finds profiles',async({page})=>{
+ await start(page)
+ await page.keyboard.press('Control+k')
+ const input=page.getByLabel('Search commands')
+ for(const [query,result] of [['wifi','Network & storage'],['dark theme','Settings'],['work deep','Deep work profile']]){
+   await input.fill(query)
+   await expect(page.getByRole('dialog').getByRole('option').first()).toContainText(result)
+ }
 })
 
 test('keyboard search opens matching devices, pinning and category filters work',async({page})=>{

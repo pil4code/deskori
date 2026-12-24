@@ -15,7 +15,7 @@ export function rpc<T = unknown>(command:string, data:object={}):Promise<T> {
     const timeout = window.setTimeout(()=>{
       callbacks.delete(id)
       reject(new Error('Windows is taking longer than expected. Try refreshing.'))
-    }, ['shortcut.add','properties','inbox.request','care.large','care.clean','care.scan','capture.area','color.pick'].includes(command) ? 600000 : 20000)
+    }, ['shortcut.add','properties','inbox.request','care.large','care.clean','care.scan','capture.area','color.pick','shortcut.launch','apps.launch','care.recycle'].includes(command) ? 600000 : 20000)
     callbacks.set(id, {resolve:v=>{clearTimeout(timeout);resolve(v as T)}, reject:e=>{clearTimeout(timeout);reject(e)}})
     bridge.postMessage({id,command,data})
   })
@@ -25,7 +25,7 @@ type Toast = {id:number;message:string;detail?:string;error?:boolean;target?:Pag
 type Store = {
   state:Workspace;runtime:Runtime;page:Page;dialog:Dialog|null; toast:Toast|null
   info:Host|null;audio:Audio|null;devices:Hardware[]|null;sample:Sample|null;history:Sample[]
-  clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number
+  clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number;asking:boolean
   processes:Task[]|null;collapsed:boolean;widgets:Widget[];loaded:boolean;problem:string
 }
 export const allWidgets:Widget[] = ['metrics','media','sound','focus','controls','reminders','pins']
@@ -38,7 +38,7 @@ function visibleWidgets(){
 }
 let current:Store = {
   state:{} as Workspace, runtime:{awake:false,startup:false,maximized:false,packaged:false,version:'0.1.0'},
-  page:'home',dialog:null,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,
+  page:'home',dialog:null,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,asking:false,
   collapsed:localStorage.getItem('compact')==='yes',widgets:visibleWidgets(),loaded:false,problem:''
 }
 
@@ -49,13 +49,19 @@ export function snapshot(){return current}
 export function update(values:Partial<Store>){current={...current,...values}; listeners.forEach(fn=>fn())}
 export function toggleSidebar(){localStorage.setItem('compact',current.collapsed?'no':'yes');update({collapsed:!current.collapsed})}
 export function showWidgets(widgets:Widget[]){localStorage.setItem('widgets',JSON.stringify(widgets));update({widgets})}
-export const pop = (dialog:Dialog|null)=>update({dialog})
+/** Set while an open form has edits that were not saved yet. */
+let unsaved=false
+export const markUnsaved=(value:boolean)=>{unsaved=value}
+export const pop = (dialog:Dialog|null)=>{unsaved=false;update({dialog,asking:false})}
 export const close = ()=>pop(null)
+/** Closes the open dialog, or asks first when that would lose typed text. */
+export function dismiss(){if(unsaved)update({asking:true});else close()}
 /** The tray panel runs the same bundle in its own small window. */
 export const isPanel=location.hash==='#panel'
 export function go(page:Page){
   if(isPanel){void act('panel.open',{page});return}
-  update({page,dialog:null})
+  unsaved=false
+  update({page,dialog:null,asking:false})
   void act('visit',{page})
   document.querySelector('main')?.scrollTo(0,0)
 }
@@ -91,11 +97,13 @@ export function init(){
         break
       }
       case 'info':case 'devices':case 'audio':case 'runtime':case 'processes':case 'clips':case 'media':update({[type]:data});break
-      case 'displays':update({displayRevision:current.displayRevision+1,dialog:current.dialog?.kind==='keepMode'?null:current.dialog});break
+      case 'mediaTime':if(current.media)update({media:{...current.media,position:data}});break
+      case 'displays':if(data==='refresh')update({displayRevision:current.displayRevision+1});else update({displayRevision:current.displayRevision+1,dialog:current.dialog?.kind==='keepMode'?null:current.dialog});break
       case 'banner':{ if(isPanel)break; const a=data as AppAlert;toast(a.title,a.body,false,'alerts');break }
       case 'error':toast(data,undefined,true);break
       case 'navigate':
-        if(isPanel)break
+        if(isPanel||current.dialog?.kind==='keepMode')break
+        if(unsaved){update({asking:true});break}
         if(data==='search') pop({kind:'search'})
         else if(data==='newReminder') pop({kind:'reminder'})
         else go(data)

@@ -78,6 +78,11 @@ Check(new LocalStore(directory).Current.Notes.Length == 0, "reopen committed wor
 File.WriteAllText(Path.Combine(directory, "workspace.json"), "{");
 var backup = new LocalStore(directory).Current;
 Check(backup.Notes.Single().Body == "✓ updated" && backup.Alerts[0].Title == "Workspace recovered", "recover last valid workspace after damage");
+foreach (var file in new[] { "workspace.json", "workspace.json.bak" }) File.WriteAllText(Path.Combine(directory, file), "{");
+Check(new LocalStore(directory).Current.Alerts.Single().Title == "Workspace could not be read" && Directory.GetFiles(directory, "*.invalid").Length == 3, "start fresh and keep both files when both are damaged");
+File.WriteAllText(Path.Combine(directory, "workspace.json"), """{"version":2,"notes":"new format"}""");
+try { _ = new LocalStore(directory); throw new Exception("Opened a newer workspace"); }
+catch (InvalidDataException) { Check(File.Exists(Path.Combine(directory, "workspace.json")), "leave a newer workspace untouched"); }
 var steam = Path.Combine(directory, "Steam");
 var steamApps = Path.Combine(steam, "steamapps");
 var library = Path.Combine(directory, "More Games");
@@ -124,6 +129,21 @@ Check(!ws.Rules[1].Enabled, "deleting a profile pauses its rules");
 Reject(() => Change(ws, "rule.toggle", new { id = ws.Rules[1].Id }), "a rule with a deleted profile cannot be turned on");
 Check(Change(ws, "rule.delete", new { id = ws.Rules[1].Id }).Rules.Length == 1, "delete a rule");
 
+// Rules, profiles and people can all want the same setting. Whoever is last decides.
+Hold Quiet(string id) => new(id, id, "app", id, "quiet");
+ws = new Workspace { Settings = new(Quiet: true) };
+ws = Holds.Add(Holds.Add(ws, Quiet("a")), Quiet("b"));
+var (one, early) = Holds.Remove(ws, Quiet("a"));
+Check(!early && one.Settings.Quiet, "keep a shared change while another rule needs it");
+var (none, last) = Holds.Remove(one, Quiet("b"));
+Check(last && !none.Settings.Quiet && none.Holds.Length == 0, "the last rule takes the change back");
+var point = new RestorePoint("play", null, null, null, null, null, true, true, start);
+var (during, stop) = Holds.Remove(ws with { Holds = [Quiet("a")], Active = point }, Quiet("a"));
+Check(!stop && during.Settings.Quiet && !during.Active!.Quiet, "a profile started later keeps quiet on, then restores it to off");
+Check(!Holds.Remove(ws with { Holds = [Quiet("a") with { Do = "awake" }], Active = point }, Quiet("a") with { Do = "awake" }).Next.Active!.WasAwake, "restoring a profile does not bring back a finished keep awake rule");
+Check(!Holds.Remove(ws with { Active = point }, new("p", "p", "app", "p", "profile", "another time")).Release, "leave a profile that the person started alone");
+Check(!Holds.Shared(new Workspace { Settings = new(Quiet: true) }, "quiet"), "never take over quiet mode the person turned on");
+
 var junk = Path.Combine(directory, "junk");
 var outside = Path.Combine(directory, "outside");
 Directory.CreateDirectory(Path.Combine(junk, "old", "deep"));
@@ -131,6 +151,8 @@ Directory.CreateDirectory(outside);
 string oldFile = Path.Combine(junk, "old", "deep", "a.tmp"), newFile = Path.Combine(junk, "new.tmp"), locked = Path.Combine(junk, "locked.tmp"), safe = Path.Combine(outside, "keep.txt");
 foreach (var file in new[] { oldFile, newFile, locked, safe }) File.WriteAllText(file, "12345");
 foreach (var file in new[] { oldFile, locked, safe }) { File.SetCreationTimeUtc(file, DateTime.UtcNow.AddDays(-9)); File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-9)); }
+Check(FileCare.Measure(junk, DateTime.UtcNow.AddDays(-2)) == new Usage(0, 0), "an old file that arrived today is not junk");
+foreach (var file in new[] { oldFile, locked, safe }) FileAge.Set(file, DateTime.UtcNow.AddDays(-9));
 using (var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{Path.Combine(junk, "link")}\" \"{outside}\"") { CreateNoWindow = true })!) link.WaitForExit();
 Check(Directory.Exists(Path.Combine(junk, "link")), "link fixture exists");
 var cutoff = DateTime.UtcNow.AddDays(-2);
@@ -147,3 +169,18 @@ catch (OperationCanceledException) { Check(true, "stop a file scan"); }
 Directory.Delete(Path.Combine(junk, "link"));
 Directory.Delete(directory, true);
 Console.WriteLine($"{passes} checks passed.");
+
+/// <summary>Also sets the hidden "changed" time, which normal file calls cannot.</summary>
+static class FileAge
+{
+    private struct Times { public long Created, Accessed, Written, Changed; public uint Attributes; }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool SetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, int kind, ref Times times, int size);
+    public static void Set(string path, DateTime when)
+    {
+        long time = when.ToFileTimeUtc();
+        var times = new Times { Created = time, Accessed = time, Written = time, Changed = time };
+        using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite);
+        if (!SetFileInformationByHandle(handle, 0, ref times, System.Runtime.InteropServices.Marshal.SizeOf<Times>())) throw new IOException("Could not age the test file.");
+    }
+}

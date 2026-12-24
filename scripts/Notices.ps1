@@ -25,6 +25,7 @@ foreach ($module in @('react','react-dom','scheduler','lucide-react','@fontsourc
 $runtimePath = Find-NuGetFolder 'microsoft.netcore.app.runtime.win-x64'
 $runtimeLicense = Read-LicenseFile (Join-Path $runtimePath 'LICENSE.TXT')
 $audioLicense = $runtimeLicense.Replace('Copyright (c) .NET Foundation and Contributors', 'Copyright (c) Mark Heath 2023')
+if ($audioLicense -eq $runtimeLicense) { throw 'The .NET license text changed. Update the NAudio notice.' }
 Write-LicenseBlock 'NAudio.Core and NAudio.Wasapi 2.2.1' $audioLicense
 $webViewPath = Find-NuGetFolder 'microsoft.web.webview2'
 Write-LicenseBlock 'Microsoft Edge WebView2 SDK' (Read-LicenseFile (Join-Path $webViewPath 'LICENSE.txt'))

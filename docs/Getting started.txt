@@ -14,9 +14,29 @@ Everyday shortcuts
   Ctrl + N      Write a note
   Ctrl + R      Schedule a reminder
   Ctrl + Alt + Space opens search globally only when enabled in Settings.
+  Ctrl + Alt + Shift + S, V, C or M take a screenshot, open the clipboard, pick a color or
+  mute the microphone. Turn on the ones you want in Tools.
+
+Tray panel
+  Click the tray icon for volume, brightness, media and quick switches. Double-click opens the app.
+
+Displays
+  A new resolution or refresh rate goes back by itself after 15 seconds unless you keep it.
+  Monitor brightness needs DDC/CI turned on in the monitor's own menu.
+
+Clipboard history
+  Copied text is saved and encrypted for your Windows account. Pictures and files are not saved.
+  Items that password managers mark as private are skipped. Turn it off in Settings.
+
+PC care
+  Cleanup removes only old temporary files. Large files go to the Recycle Bin, never straight away.
+  Turning off a startup app does not uninstall it.
+
+Automation
+  A rule applies a profile while an app is open or during set hours, then restores your settings.
 
 Timers and alerts
-  Closing the window keeps the app in the system tray by default. Click its tray icon to reopen.
+  Closing the window keeps the app in the system tray by default. Double-click its tray icon to reopen.
   Keep the app running for on-time reminders. Missed alerts appear on the next launch.
   Right-click the tray icon and choose Quit Deskori to stop. Start with Windows is optional.
   Quiet mode affects Deskori banners only. Windows can also suppress background banners.

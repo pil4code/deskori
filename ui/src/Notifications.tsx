@@ -3,13 +3,13 @@ import {AlarmClock,Bell,BellOff,Check,CheckCheck,Clock3,Inbox as InboxIcon,Monit
 import {act,confirmAction,report,rpc,settings,useHub} from './bridge'
 import {when} from './format'
 import type {Inbox} from './types'
-import {BadgeIcon,Button,Empty,IconButton,Loading,PageTitle,PanelTitle,Segments,Tool} from './shared'
+import {BadgeIcon,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,Segments,Tool} from './shared'
 
 function SystemInbox(){
  const {state}=useHub()
- const [inbox,set]=useState<Inbox|null>(null)
+ const [inbox,set]=useState<Inbox|null>(null),[error,setError]=useState('')
  const load=useCallback(async(command='inbox.read',data={})=>{
-   try{set(await rpc<Inbox>(command,data))}catch(e){report(e)}
+   try{setError('');set(await rpc<Inbox>(command,data))}catch(e){setError(e instanceof Error?e.message:'Try again.');report(e)}
  },[])
  useEffect(()=>{
    if(!inbox)void load()
@@ -22,6 +22,7 @@ function SystemInbox(){
    const handle=window.setInterval(()=>{if(!document.hidden)void load()},10000)
    return ()=>clearInterval(handle)
  },[inbox?.status,load])
+ if(!inbox&&error)return <section className="panel"><Failed error={error} retry={()=>load()}/></section>
  if(!inbox)return <Loading label="Checking Windows access"/>
  if(inbox.status!=='allowed'){
    const portable=inbox.status==='portable',ask=inbox.status==='ask'

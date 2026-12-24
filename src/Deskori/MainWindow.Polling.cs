@@ -24,18 +24,20 @@ internal sealed partial class MainWindow
             if (!ReferenceEquals(prior, state))
             {
                 Commit(state);
-                if (state.Alerts.Length > 0) Announce(state.Alerts[0]);
+                var fresh = state.Alerts.TakeWhile(a => prior.Alerts.Length == 0 || a.Id != prior.Alerts[0].Id).ToArray();
+                if (fresh.Length == 1) Announce(fresh[0]);
+                else if (fresh.Length > 1) // Windows shows one banner at a time, so name them all in it
+                    Announce(fresh[0] with { Title = fresh.Length + " new alerts", Body = string.Join(", ", fresh.Reverse().Select(a => a.Title)) });
             }
             long time = Environment.TickCount64;
             FeatureStep(time);
-            if (!ready) return;
             AutomationStep(time);
             if (refreshDevicesAt != 0 && time >= refreshDevicesAt && !readingDevices)
             {
                 refreshDevicesAt = 0;
                 _ = GetDevices();
             }
-            if (!VisibleDashboard) return;
+            if (!ready || !VisibleDashboard) return;
             if (time >= nextSample && !sampling)
             {
                 nextSample = time + (PanelOpen || page is "home" or "performance" or "network" or "gaming" ? 1400 : 4500);
@@ -93,6 +95,12 @@ internal sealed partial class MainWindow
         {
             var latest = await Media.Read();
             if (latest == playing) return;
+            if (latest != null && playing != null && latest with { Position = playing.Position } == playing)
+            {
+                playing = latest;
+                Push("mediaTime", latest.Position); // the cover image is large, so do not repeat it
+                return;
+            }
             playing = latest;
             Push("media", latest);
         }
@@ -126,6 +134,7 @@ internal sealed partial class MainWindow
         try
         {
             var latest = await Task.Run(Devices.Read);
+            if (devices == null && latest.Length != 0 && !quitting) ReleaseDeviceHolds(latest);
             if (devices != null && latest.Length != 0 && !quitting)
             {
                 var added = latest.ExceptBy(devices.Select(d => d.Id), d => d.Id).ToArray();

@@ -11,8 +11,11 @@ internal sealed class Clipboards(string folder)
 {
     private readonly string path = Path.Combine(folder, "clipboard.dat");
     private readonly object gate = new();
-    private int saved, revision;
-    public Clip[] Items { get; private set; } = [];
+    private sealed record Snapshot(Clip[] Items, int Revision);
+    private volatile Snapshot now = new([], 0);
+    private volatile int saved;
+    private bool blocked;
+    public Clip[] Items => now.Items;
 
     [DllImport("user32.dll")] public static extern bool AddClipboardFormatListener(nint window);
     [DllImport("user32.dll")] public static extern bool RemoveClipboardFormatListener(nint window);
@@ -25,29 +28,40 @@ internal sealed class Clipboards(string folder)
         try
         {
             var plain = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
-            Items = JsonSerializer.Deserialize<Clip[]>(plain, Workspace.Json)?.Where(c => c is { Id: not null, Text: not null }).ToArray() ?? [];
+            var items = JsonSerializer.Deserialize<Clip[]>(plain, Workspace.Json)?.Where(c => c is { Id: not null, Text: not null }).ToArray() ?? [];
+            now = new(items, 0);
         }
-        catch (Exception e) when (e is CryptographicException or JsonException or IOException or UnauthorizedAccessException)
-        { Debug.WriteLine(e.Message); }
+        catch (Exception e) when (e is CryptographicException or JsonException)
+        {
+            // Keep the unreadable file. A new history starts beside it.
+            Debug.WriteLine(e.Message);
+            try { File.Move(path, path + "." + Workspace.Id() + ".invalid"); }
+            catch (Exception move) when (move is IOException or UnauthorizedAccessException) { blocked = true; }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { Debug.WriteLine(e.Message); blocked = true; } // in use: leave the saved history alone this time
     }
 
     public bool Set(Clip[] items)
     {
         if (ReferenceEquals(items, Items)) return false;
-        Items = items;
-        revision++;
+        now = new(items, now.Revision + 1);
         return true;
     }
 
-    public bool Dirty => saved != revision;
+    public bool Dirty => !blocked && saved != now.Revision;
 
     public void Save()
     {
         lock (gate)
         {
-            var (items, version) = (Items, revision);
+            var (items, version) = now;
             var secret = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(items, Workspace.Json), null, DataProtectionScope.CurrentUser);
-            File.WriteAllBytes(path + ".tmp", secret);
+            using (var stream = new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(secret);
+                stream.Flush(true);
+            }
             File.Move(path + ".tmp", path, true);
             saved = version;
         }

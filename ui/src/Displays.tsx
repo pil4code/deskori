@@ -14,15 +14,15 @@ export function useDisplays(){
 }
 export function Brightness({display:d}:{display:Display}){
  const [level,setLevel]=useState(d.brightness??0)
- const queued=useRef<number|null>(null),busy=useRef(false)
- useEffect(()=>{if(!busy.current)setLevel(d.brightness??0)},[d.brightness])
+ const queued=useRef<number|null>(null),busy=useRef(false),last=useRef(d.brightness??0)
+ useEffect(()=>{last.current=d.brightness??0;if(!busy.current)setLevel(last.current)},[d.brightness])
  // Monitors answer slowly over DDC/CI, so send only the newest value once the last one lands.
  async function change(value:number){
    setLevel(value);queued.current=value
    if(busy.current)return
    busy.current=true
-   try{while(queued.current!==null){const next=queued.current;queued.current=null;await rpc('display.brightness',{id:d.id,level:next})}}
-   catch(e){queued.current=null;setLevel(d.brightness??0);report(e)}
+   try{while(queued.current!==null){const next=queued.current;queued.current=null;await rpc('display.brightness',{id:d.id,level:next});last.current=next}}
+   catch(e){queued.current=null;setLevel(last.current);report(e)}
    finally{busy.current=false}
  }
  return <div className="sliderRow brightness"><Sun size={19} className="muted"/><Range value={level} set={v=>void change(v)} label={d.name+' brightness'}/><span className="levelValue">{level}%</span></div>
@@ -45,7 +45,7 @@ function DisplayPanel({display:d,load}:{display:Display;load:()=>Promise<unknown
  const sizes=d.modes.filter((m,i)=>d.modes.findIndex(x=>same(x,m))===i)
  const rates=d.modes.filter(m=>same(m,d.current))
  async function choose(mode:DisplayMode){
-   try{const seconds=await rpc<number|null>('display.mode',{id:d.id,mode});await load();if(seconds)pop({kind:'keepMode',seconds})}
+   try{const seconds=await rpc<number|null>('display.mode',{id:d.id,mode});if(seconds)pop({kind:'keepMode',seconds});void load()}
    catch(e){report(e)}
  }
  return <section className="panel">

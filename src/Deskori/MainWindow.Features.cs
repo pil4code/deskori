@@ -10,7 +10,7 @@ internal sealed partial class MainWindow
     private Clipboards clips = null!;
     private BigFile[] bigFiles = [];
     private CancellationTokenSource? fileScan;
-    private (string Id, DisplayMode Previous, long Deadline)? modeTrial;
+    private (string Id, DisplayMode Previous, DisplayMode Wanted, long Deadline, int Tries)? modeTrial;
     private bool picking, savingClips;
     private long nextClipTry;
     private int clipTries;
@@ -30,6 +30,9 @@ internal sealed partial class MainWindow
             case "clip.copy":
                 Clipboard.SetText((clips.Items.SingleOrDefault(c => c.Id == id) ?? throw new InvalidOperationException("That item is no longer in your history.")).Text);
                 return null;
+            case "clip.search":
+                var words = p.Text("text", 200);
+                return clips.Items.Where(c => c.Text.Contains(words, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToArray();
             case "clip.pin": SetClips(ClipHistory.Pin(clips.Items, id)); return null;
             case "clip.delete": SetClips(ClipHistory.Remove(clips.Items, id)); return null;
             case "clip.clear": SetClips(ClipHistory.Clear(clips.Items)); return null;
@@ -54,20 +57,22 @@ internal sealed partial class MainWindow
                 if (!screen.Modes.Contains(wanted)) throw new ArgumentException("Choose a listed display mode.");
                 if (screen.Current == wanted) return null;
                 Displays.SetMode(id, wanted, false);
-                modeTrial = (id, screen.Current, Environment.TickCount64 + 15000);
+                modeTrial = (id, screen.Current, wanted, Environment.TickCount64 + 15500, 0);
                 return 15;
             }
             case "display.keep":
             {
                 if (modeTrial is not { } trial) throw new InvalidOperationException("Windows already went back to the previous mode.");
-                var now = (await Task.Run(Displays.Read)).Single(d => d.Id == trial.Id).Current;
-                modeTrial = null;
-                Displays.SetMode(trial.Id, now, true);
+                modeTrial = null; // claimed first, so the countdown cannot undo it halfway
+                try { Displays.SetMode(trial.Id, trial.Wanted, true); }
+                catch { modeTrial = trial; throw; }
                 return null;
             }
             case "display.revert": RevertMode(); return null;
 
             case "apps.list": return await StartMenu.Read();
+            case "apps.icons":
+                return await AppIcons.Read([.. p.GetProperty("ids").EnumerateArray().Take(80).Select(x => x.GetString() ?? "").Where(StartMenu.Known)]);
             case "apps.running": return await Task.Run(() => ProcessNames().Order(StringComparer.OrdinalIgnoreCase).ToArray());
             case "apps.launch": StartMenu.Launch(id); return null;
 
@@ -99,7 +104,10 @@ internal sealed partial class MainWindow
             case "care.recycle":
             {
                 var file = KnownFile(id);
-                await Task.Run(() => Integration.Recycle(file.Path));
+                var info = new FileInfo(file.Path);
+                if (info.Exists && (info.Length != file.Size || info.LastWriteTime != file.Modified))
+                    throw new InvalidOperationException("That file changed since the scan. Scan again first.");
+                await StartMenu.OnShellThread(() => { Integration.Recycle(file.Path); return true; });
                 bigFiles = [.. bigFiles.Where(f => f != file)];
                 return bigFiles;
             }
@@ -107,6 +115,7 @@ internal sealed partial class MainWindow
                 panel?.Hide();
                 Go(p.Text("page", 24));
                 return null;
+            case "panel.size": panel?.Fit(p.GetProperty("height").GetInt32()); return null;
             case "panel.hide": panel?.Hide(); return null;
         }
         throw new ArgumentException("Unknown command.");
@@ -115,7 +124,7 @@ internal sealed partial class MainWindow
     private BigFile KnownFile(string path) => bigFiles.SingleOrDefault(f => f.Path == path) ??
         throw new InvalidOperationException("Scan again and choose a listed file.");
 
-    private async Task<BigFile[]> FindLargeFiles(string scope)
+    private async Task<BigFile[]?> FindLargeFiles(string scope)
     {
         string folder = scope == "user" ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) :
             Telemetry.Drives().Any(d => d.Root == scope) ? scope : throw new ArgumentException("Choose a drive.");
@@ -123,11 +132,13 @@ internal sealed partial class MainWindow
         var source = fileScan = new CancellationTokenSource();
         try
         {
-            string[] skip = [Environment.GetFolderPath(Environment.SpecialFolder.Windows), Path.Combine(folder, "$Recycle.Bin"), Path.Combine(folder, "System Volume Information")];
+            string[] skip = [Environment.GetFolderPath(Environment.SpecialFolder.Windows), Path.Combine(folder, "$Recycle.Bin"), Path.Combine(folder, "System Volume Information"),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)];
             var found = await Task.Run(() => FileCare.Largest(folder, 60, 50_000_000, source.Token, skip));
             return bigFiles = found;
         }
-        catch (OperationCanceledException) { throw new InvalidOperationException("Scan stopped."); }
+        catch (OperationCanceledException) { return null; }
         finally
         {
             if (fileScan == source) fileScan = null;
@@ -141,7 +152,8 @@ internal sealed partial class MainWindow
     {
         if (picking) throw new InvalidOperationException("Finish the current screen selection first.");
         picking = true;
-        bool shown = Visible && WindowState != FormWindowState.Minimized;
+        bool shown = Visible && WindowState != FormWindowState.Minimized, front = ActiveForm == this;
+        nint before = Integration.Foreground();
         panel?.Hide();
         try
         {
@@ -152,8 +164,17 @@ internal sealed partial class MainWindow
         finally
         {
             picking = false;
-            if (shown) { Opacity = 1; Activate(); }
+            if (shown) Opacity = 1;
+            if (front) Activate();
+            else Integration.Foreground(before); // a hotkey should not pull Deskori over the app in use
         }
+    }
+
+    /// <summary>Hotkeys and the tray panel finish with no window open, so confirm with a Windows banner.</summary>
+    private void TellIfHidden(string title, string body)
+    {
+        if (verify || store.Current.Settings.Quiet || PanelOpen || Visible && WindowState != FormWindowState.Minimized) return;
+        tray.ShowBalloonTip(3000, title, body, ToolTipIcon.Info);
     }
 
     private async Task<object?> CaptureScreen(bool whole)
@@ -164,7 +185,12 @@ internal sealed partial class MainWindow
         string file = Path.Combine(CaptureFolder, $"Capture {DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.png");
         picture.Save(file, ImageFormat.Png);
         try { Clipboard.SetImage(picture); }
-        catch (System.Runtime.InteropServices.ExternalException) { return new { name = Path.GetFileName(file), copied = false }; }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            TellIfHidden("Screenshot saved", Path.GetFileName(file));
+            return new { name = Path.GetFileName(file), copied = false };
+        }
+        TellIfHidden("Screenshot copied and saved", Path.GetFileName(file));
         return new { name = Path.GetFileName(file), copied = true };
     }
 
@@ -173,15 +199,18 @@ internal sealed partial class MainWindow
         if (await WhileHidden(ScreenPicker.PickColor) is not { } color) return null;
         string hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
         Commit(store.Current with { Colors = [hex, .. store.Current.Colors.Where(c => c != hex).Take(17)] });
-        try { Clipboard.SetText(hex); } catch (System.Runtime.InteropServices.ExternalException) { }
+        try { Clipboard.SetText(hex); } catch (System.Runtime.InteropServices.ExternalException) { TellIfHidden("Color saved", hex + " is in your Tools page."); return hex; }
+        TellIfHidden("Color copied", hex);
         return hex;
     }
 
     private void RevertMode()
     {
         if (modeTrial is not { } trial) return;
-        modeTrial = null;
+        // Try again shortly if Windows refuses, but give up on a display that is gone.
+        modeTrial = trial.Tries < 5 ? trial with { Deadline = Environment.TickCount64 + 2000, Tries = trial.Tries + 1 } : null;
         Displays.SetMode(trial.Id, trial.Previous, false);
+        modeTrial = null;
         Push("displays", null);
     }
 
@@ -225,9 +254,11 @@ internal sealed partial class MainWindow
     };
     private readonly HashSet<string> registered = [];
 
-    private void SyncHotkeys(string[] wanted)
+    /// <param name="saved">Keys that were already on. A conflict with those is not a reason to refuse other settings.</param>
+    private string[] SyncHotkeys(string[] wanted, string[] saved)
     {
-        if (verify) return;
+        if (verify) return [];
+        List<string> taken = [];
         foreach (var key in registered.Except(wanted).ToArray())
         {
             Integration.Unregister(Handle, Shortcuts[key].Id);
@@ -236,9 +267,14 @@ internal sealed partial class MainWindow
         foreach (var key in wanted.Except(registered).ToArray())
         {
             if (!Integration.Register(Handle, Shortcuts[key].Id, 0x4007, (uint)Shortcuts[key].Key))
-                throw new InvalidOperationException($"Ctrl + Alt + Shift + {Shortcuts[key].Key} is already in use.");
+            {
+                if (!saved.Contains(key)) throw new InvalidOperationException($"Ctrl + Alt + Shift + {Shortcuts[key].Key} is already in use.");
+                taken.Add($"Ctrl + Alt + Shift + {Shortcuts[key].Key}");
+                continue;
+            }
             registered.Add(key);
         }
+        return [.. taken];
     }
 
     private async void OnHotkey(int id)
@@ -259,6 +295,10 @@ internal sealed partial class MainWindow
                     break;
             }
         }
-        catch (Exception e) { Report(e); }
+        catch (Exception e)
+        {
+            Report(e);
+            TellIfHidden("Deskori shortcut", e.Message);
+        }
     }
 }

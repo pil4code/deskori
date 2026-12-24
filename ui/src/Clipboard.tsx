@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {ClipboardList,Copy,Eraser,Pin,PinOff,Trash2} from 'lucide-react'
 import {act,confirmAction,rpc,settings,useHub} from './bridge'
 import {when} from './format'
@@ -22,7 +22,16 @@ export function ClipboardPage(){
  const {clips,state:{settings:p}}=useHub()
  const [query,setQuery]=useState('')
  const q=query.trim().toLowerCase()
- const list=clips.filter(c=>(c.text+' '+(c.app??'')).toLowerCase().includes(q)).sort((a,b)=>Number(b.pinned)-Number(a.pinned))
+ const [deep,setDeep]=useState<string[]>([])
+ // Long items arrive shortened, so Windows also checks the parts not shown here.
+ useEffect(()=>{
+   setDeep([])
+   if(!q||!clips.some(c=>c.length>c.text.length))return
+   let live=true
+   const wait=setTimeout(()=>{rpc<string[]>('clip.search',{text:q}).then(ids=>{if(live)setDeep(ids??[])}).catch(()=>{/* the visible part was searched */})},150)
+   return ()=>{live=false;clearTimeout(wait)}
+ },[q,clips])
+ const list=clips.filter(c=>(c.text+' '+(c.app??'')).toLowerCase().includes(q)||deep.includes(c.id)).sort((a,b)=>Number(b.pinned)-Number(a.pinned))
  return <>
   <PageTitle title="Clipboard" sub="The last 100 texts you copied. Select one to copy it again.">
    <Button icon={Eraser} disabled={!clips.some(c=>!c.pinned)} onClick={()=>confirmAction('Clear clipboard history?','Pinned items stay. This cannot be undone.','Clear history',()=>rpc('clip.clear'),true)}>Clear</Button>

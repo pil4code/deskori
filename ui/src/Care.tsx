@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {AppWindow,Eraser,FileSearch,FolderOpen,HeartPulse,PackageOpen,Rocket,ShieldCheck,Trash2} from 'lucide-react'
 import {confirmAction,report,rpc,toast,useHub} from './bridge'
 import {capacity} from './format'
-import {BadgeIcon,Button,CheckCircle,Empty,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Segments,Switch,Tool} from './shared'
+import {BadgeIcon,Button,CheckCircle,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Segments,Switch,Tool} from './shared'
 import type {BigFile,CleanupItem,DriveHealth,InstalledApp,StartupApp} from './types'
 
 function useLoad<T>(command:string){
@@ -11,11 +11,10 @@ function useLoad<T>(command:string){
  useEffect(()=>{void load()},[command])
  return {data,set,load,error}
 }
-function Failed({error,retry}:{error:string;retry:()=>unknown}){return <Empty compact icon={ShieldCheck} title="Could not load this" sub={error}><Button onClick={retry}>Try again</Button></Empty>}
 
 function Cleanup(){
  const {data,load,error}=useLoad<CleanupItem[]>('care.scan')
- const {data:drives}=useLoad<DriveHealth[]>('care.health')
+ const {data:drives,load:loadDrives,error:driveError}=useLoad<DriveHealth[]>('care.health')
  const [picked,pick]=useState<string[]>(['temp','crash','reports'])
  const chosen=data?.filter(i=>picked.includes(i.key)&&i.files>0)??[]
  const total=chosen.reduce((sum,i)=>sum+i.bytes,0)
@@ -31,11 +30,11 @@ function Cleanup(){
    <PanelTitle title="Clean up" icon={Eraser}><Button tone="primary" small disabled={!chosen.length} onClick={clean}>{chosen.length?'Clean '+capacity(total):'Nothing selected'}</Button></PanelTitle>
    {error?<Failed error={error} retry={load}/>:!data?<Loading label="Measuring"/>:data.map(i=><div className="listRow" key={i.key}>
      <CheckCircle done={picked.includes(i.key)} label={'Include '+i.name} onClick={()=>pick(p=>p.includes(i.key)?p.filter(k=>k!==i.key):[...p,i.key])}/>
-     <div className="grow"><h3>{i.name}</h3><p>{i.detail}</p></div><span className="amount">{i.files?capacity(i.bytes):'Clean'}</span></div>)}
+     <div className="grow"><h3>{i.name}</h3><p>{i.detail}</p></div><span className="amount">{i.files?capacity(i.bytes):'Empty'}</span></div>)}
   </section>
   <section className="panel">
    <PanelTitle title="Drive health" icon={HeartPulse}/>
-   {!drives?<Loading/>:drives.length?drives.map((d,i)=><div className="listRow" key={d.name+i}><BadgeIcon icon={HeartPulse} color={d.health==='Healthy'?'aqua':'peach'}/><div className="grow"><h3>{d.name}</h3><p>{d.kind} · {capacity(d.size,0)}</p></div><span className={'status'+(d.health==='Healthy'?'':' warning')}><i/>{d.health}</span></div>):<p>Windows did not report drive health on this PC.</p>}
+   {driveError?<Failed error={driveError} retry={loadDrives}/>:!drives?<Loading/>:drives.length?drives.map((d,i)=><div className="listRow" key={d.name+i}><BadgeIcon icon={HeartPulse} color={d.health==='Healthy'?'aqua':'peach'}/><div className="grow"><h3>{d.name}</h3><p>{d.kind} · {capacity(d.size,0)}</p></div><span className={'status'+(d.health==='Healthy'?'':' warning')}><i/>{d.health}</span></div>):<p>Windows did not report drive health on this PC.</p>}
   </section>
  </>
 }
@@ -59,7 +58,7 @@ function LargeFiles(){
  useEffect(()=>()=>{void rpc('care.cancel').catch(()=>{})},[])
  async function scan(){
    setBusy(true)
-   try{setFiles(await rpc<BigFile[]>('care.large',{scope}))}catch(e){report(e)}finally{setBusy(false)}
+   try{const found=await rpc<BigFile[]|null>('care.large',{scope});if(found)setFiles(found)}catch(e){report(e)}finally{setBusy(false)}
  }
  const name=(path:string)=>path.slice(path.lastIndexOf('\\')+1)
  return <section className="panel">
@@ -67,9 +66,9 @@ function LargeFiles(){
      <select aria-label="Where to look" value={scope} disabled={busy} onChange={e=>{setScope(e.target.value);setFiles(null)}}><option value="user">My files</option>{info?.disks.map(d=><option key={d.root} value={d.root}>{d.name} ({d.root.slice(0,2)})</option>)}</select>
      {busy?<Button onClick={()=>void rpc('care.cancel')}>Stop</Button>:<Button tone="primary" onClick={scan}>Scan</Button>}
    </PanelTitle>
-   {busy?<Loading label="Looking for files over 50 MB"/>:!files?<Empty compact icon={FileSearch} title="Find what takes up space" sub="Lists up to 60 files over 50 MB. Windows system files are left out."/>:files.length?files.map(f=><div className="listRow" key={f.path}><div className="grow"><h3 className="ellipsis">{name(f.path)}</h3><p className="ellipsis" title={f.path}>{f.path}</p></div><span className="amount">{capacity(f.size)}</span>
+   {busy?<Loading label="Looking for files over 50 MB"/>:!files?<Empty compact icon={FileSearch} title="Find what takes up space" sub="Lists up to 60 files over 50 MB. Windows, installed programs and online-only files are left out."/>:files.length?files.map(f=><div className="listRow" key={f.path}><div className="grow"><h3 className="ellipsis">{name(f.path)}</h3><p className="ellipsis" title={f.path}>{f.path}</p></div><span className="amount">{capacity(f.size)}</span>
      <IconButton icon={FolderOpen} label={'Show '+name(f.path)+' in its folder'} onClick={()=>rpc('care.reveal',{id:f.path}).catch(report)}/>
-     <IconButton icon={Trash2} className="dangerHover" label={'Move '+name(f.path)+' to Recycle Bin'} onClick={()=>confirmAction('Move to Recycle Bin?',name(f.path)+' ('+capacity(f.size)+'). Only remove files you recognize. Apps and games can stop working without theirs.','Move to Recycle Bin',async()=>{setFiles(await rpc<BigFile[]>('care.recycle',{id:f.path}));toast('Moved to Recycle Bin')},true)}/></div>):<Empty compact icon={ShieldCheck} title="No files over 50 MB here"/>}
+     <IconButton icon={Trash2} className="dangerHover" label={'Move '+name(f.path)+' to Recycle Bin'} onClick={()=>confirmAction('Move to Recycle Bin?',name(f.path)+' ('+capacity(f.size)+'). Only remove files you recognize. Apps and games can stop working without theirs. In a synced folder it is also removed from your other devices.','Move to Recycle Bin',async()=>{setFiles(await rpc<BigFile[]>('care.recycle',{id:f.path}));toast('Moved to Recycle Bin')},true)}/></div>):<Empty compact icon={ShieldCheck} title="No files over 50 MB here"/>}
  </section>
 }
 function Installed(){

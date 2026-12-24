@@ -8,7 +8,7 @@ import type {Preset,Rule} from './types'
 const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 const week=[1,2,3,4,5,6,0]
 const triggers=[['app','App opens'],['time','Time of day'],['device','Device connects']] as const
-const actions:Record<Rule['do'],string>={profile:'Apply a profile',quiet:'Turn on quiet mode',awake:'Keep the PC awake',mic:'Mute the microphone',focus:'Start a focus session',notify:'Show a message'}
+const actions:Record<Rule['do'],string>={profile:'Apply a profile',quiet:'Turn on quiet mode',loud:'Turn off quiet mode',awake:'Keep the PC awake',mic:'Mute the microphone',focus:'Start a focus session',notify:'Show a message'}
 const canUndo=(r:Rule)=>r.when!=='time'&&['profile','quiet','awake','mic'].includes(r.do)
 function days(list:number[]|null){
  if(!list?.length)return ''
@@ -26,7 +26,7 @@ export function describe(r:Rule,presets:Preset[],use24Hour:boolean){
 const blank:Rule={id:'',name:'',enabled:true,when:'app',value:'',do:'profile',target:'',undo:true,days:[1,2,3,4,5]}
 export function RuleDialog({item}:{item?:Rule}){
  const {state:{presets},devices}=useHub()
- const [r,set]=useState<Rule>(item?{...item,days:item.days??[1,2,3,4,5]}:{...blank,target:presets[0]?.id??'',do:presets.length?'profile':'quiet'})
+ const [r,set]=useState<Rule>(item?{...item,target:item.do==='profile'&&!presets.some(p=>p.id===item.target)?'':item.target,days:item.days??[1,2,3,4,5]}:{...blank,target:presets[0]?.id??'',do:presets.length?'profile':'quiet'})
  const [running,setRunning]=useState<string[]>([])
  useEffect(()=>{void rpc<string[]>('apps.running').then(v=>setRunning(v??[])).catch(()=>{})},[])
  const patch=(change:Partial<Rule>)=>set(v=>({...v,...change}))
@@ -40,10 +40,11 @@ export function RuleDialog({item}:{item?:Rule}){
    {r.when==='device'&&<label className="field">Device name contains<input required minLength={2} maxLength={120} list="ruleDevices" placeholder="Headset" value={r.value} onChange={e=>patch({value:e.target.value})}/><datalist id="ruleDevices">{[...new Set(devices?.filter(d=>d.group!=='System').map(d=>d.name))].map(n=><option key={n} value={n}/>)}</datalist></label>}
    {r.when==='time'&&<div className="fields timeFields"><label className="field">Time<input required type="time" value={r.value} onChange={e=>patch({value:e.target.value})}/></label>
      <div className="field">Days<div className="dayPicker" role="group" aria-label="Days">{week.map(d=><button key={d} type="button" aria-label={dayNames[d]} aria-pressed={picked.includes(d)} onClick={()=>patch({days:picked.includes(d)?picked.filter(x=>x!==d):[...picked,d]})}>{dayNames[d][0]}</button>)}</div></div></div>}
-   <label className="field">Do this<select value={r.do} onChange={e=>choose(e.target.value as Rule['do'])}>{Object.entries(actions).filter(([k])=>k!=='profile'||presets.length).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>
-   {r.do==='profile'&&<label className="field">Profile<select value={r.target} onChange={e=>patch({target:e.target.value})}>{presets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+   <label className="field">Do this<select value={r.do} onChange={e=>choose(e.target.value as Rule['do'])}>{Object.entries(actions).filter(([k])=>k!=='profile'||presets.length||r.do==='profile').map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>
+   {r.do==='profile'&&<label className="field">Profile<select required value={r.target} onChange={e=>patch({target:e.target.value})}>{!r.target&&<option value="" disabled>Choose a profile</option>}{presets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
    {r.do==='focus'&&<label className="field">Minutes<input type="number" required min={1} max={240} value={r.target} onChange={e=>patch({target:e.target.value})}/></label>}
    {r.do==='notify'&&<label className="field">Message<input required maxLength={160} value={r.target} onChange={e=>patch({target:e.target.value})}/></label>}
+   {r.do==='quiet'&&!r.undo&&<p className="hint">Quiet mode also hides reminder banners until it is turned off. Add a second rule to turn it off again.</p>}
    {canUndo(r)&&<Toggle label={r.when==='app'?'Undo when the app closes':'Undo when it disconnects'} sub={r.do==='mic'||r.do==='profile'?'This can turn your microphone back on if the rule muted it.':undefined} value={r.undo} onChange={undo=>patch({undo})}/>}
   </Form>
  </Modal>

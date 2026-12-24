@@ -47,6 +47,7 @@ public record Workspace
         new("night", "Late night", "peach", Volume: 15, MicMute: true)
     ];
     public Rule[] Rules { get; init; } = [];
+    public Hold[] Holds { get; init; } = [];
     public string[] Colors { get; init; } = [];
     public RestorePoint? Active { get; init; }
 

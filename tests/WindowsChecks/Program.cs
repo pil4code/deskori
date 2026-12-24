@@ -58,6 +58,10 @@ var apps = StartMenu.Read().Result;
 Console.WriteLine("Start menu apps: {0} ({1} ms)", apps.Length, watch.ElapsedMilliseconds);
 Check(apps.Length > 0 && apps.All(a => a.Name.Length > 0), "start menu apps");
 watch.Restart();
+var icons = AppIcons.Read([.. apps.Take(40).Select(a => a.Id)]).Result;
+Console.WriteLine("App icons: {0} of {1}, {2} KB ({3} ms)", icons.Values.Count(i => i != null), icons.Count, icons.Values.Sum(i => i?.Length ?? 0) / 1000, watch.ElapsedMilliseconds);
+Check(icons.Values.Any(i => i != null), "app icons");
+watch.Restart();
 var media = Media.Read().Result;
 Console.WriteLine("Media session: {0} ({1} ms)", media == null ? "none" : "found", watch.ElapsedMilliseconds);
 Check(media == null || media.Position <= media.Duration, "media session");
@@ -86,4 +90,61 @@ if (args.Contains("--silent-session") && audio.Output != null)
         Check(ReadMine().Volume == mine.Volume && ReadMine().Muted == mine.Muted, "restore test session");
         player.Stop();
     }
+}
+
+// Opt-in only: briefly changes real settings and always puts them back. Never part of the normal checks.
+if (args.Contains("--reversible"))
+{
+    void Undo(string name, Action change, Action verify, Action restore, Action verifyRestored)
+    {
+        try { change(); verify(); }
+        finally { restore(); verifyRestored(); Console.WriteLine("BACK  " + name); }
+    }
+
+    foreach (var display in displays.Where(d => d.Brightness != null))
+    {
+        int before = display.Brightness!.Value, level = before >= 15 ? before - 10 : before + 10;
+        int Now() => Displays.Read().Single(d => d.Id == display.Id).Brightness ?? -1;
+        void Near(int wanted, string name)
+        {
+            // Monitors need a moment to apply a DDC/CI command.
+            for (int i = 0; i < 10 && Math.Abs(Now() - wanted) > 1; i++) Thread.Sleep(200);
+            Check(Math.Abs(Now() - wanted) <= 1, name);
+        }
+        Undo("brightness", () => Displays.SetBrightness(display.Id, level), () => Near(level, "brightness change"),
+            () => Displays.SetBrightness(display.Id, before), () => Near(before, "brightness restored"));
+    }
+
+    if (audio.Output is { Volume: >= 5 } output)
+    {
+        Endpoint Now() => Audio.Read().Devices.Single(d => d.Id == output.Id);
+        Undo("volume", () => Audio.Set("device", output.Id, level: output.Volume - 3), () => Check(Now().Volume == output.Volume - 3, "volume change"),
+            () => Audio.Set("device", output.Id, level: output.Volume), () => Check(Now().Volume == output.Volume, "volume restored"));
+    }
+
+    string Default(NAudio.CoreAudioApi.Role role)
+    {
+        using var enumerator = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+        using var device = enumerator.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, role);
+        return device.ID;
+    }
+    var other = audio.Devices.FirstOrDefault(d => !d.Input && !d.Primary);
+    // Choose() moves two roles together, so only test when they already match and can both be restored.
+    if (audio.Output is { } main && other != null && Default(NAudio.CoreAudioApi.Role.Console) == main.Id)
+        Undo("default device", () => Audio.Choose(other.Id), () => Check(Audio.Read().Output?.Id == other.Id, "default device change"),
+            () => Audio.Choose(main.Id), () => Check(Audio.Read().Output?.Id == main.Id && Default(NAudio.CoreAudioApi.Role.Console) == main.Id, "default device restored"));
+    else Console.WriteLine("SKIP  default device (no second output, or mixed defaults)");
+
+    // A tiny file made here goes to the Recycle Bin. Nothing else is touched.
+    var scrap = Path.Combine(AppContext.BaseDirectory, $"deskori recycle test {Environment.ProcessId}.txt");
+    File.WriteAllText(scrap, "Safe to delete.");
+    long inBin = Care.Scan().Single(j => j.Key == "bin").Files;
+    StartMenu.OnShellThread(() => { Integration.Recycle(scrap); return true; }).Wait();
+    Check(!File.Exists(scrap) && Care.Scan().Single(j => j.Key == "bin").Files == inBin + 1, "file moved to the Recycle Bin");
+
+    var plan = host.Plans.Single(p => p.Current);
+    if (host.Plans.FirstOrDefault(p => !p.Current) is { } spare)
+        Undo("power plan", () => Power.Choose(spare.Id), () => Check(Power.Current() == spare.Id, "power plan change"),
+            () => Power.Choose(plan.Id), () => Check(Power.Current() == plan.Id, "power plan restored"));
+    else Console.WriteLine("SKIP  power plan (only one installed)");
 }

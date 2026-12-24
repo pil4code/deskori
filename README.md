@@ -1,0 +1,45 @@
+# Deskori
+
+A personal control center for Windows. Sound, displays, clipboard, screenshots, reminders and PC care in one calm app, with a small panel in the system tray.
+
+![Deskori overview](docs/images/overview.png)
+
+## What it does
+
+- **Sound and media**: device and per-app volume, default device switching, microphone mute, now playing controls
+- **Displays**: brightness for monitors and laptops, resolution and refresh rate with automatic undo
+- **Tools**: area screenshots, color picker, app launcher, optional global shortcuts
+- **Clipboard history**: text only, encrypted for your Windows account. Items marked private by password managers are skipped
+- **PC care**: startup apps, temporary file cleanup, large file finder, drive health
+- **Automation**: apply a profile when an app is open or during set hours, then put things back
+- **Notes, reminders and focus timer**, game launcher, hardware and performance readings
+
+<img src="docs/images/panel.png" width="320" alt="Tray panel with quick switches, volume, brightness and media">
+
+## Requirements
+
+Windows 10 version 2004 or newer, or Windows 11, 64-bit. The [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) is already part of Windows 11.
+
+Monitor brightness needs DDC/CI, which is a setting in the monitor's own menu.
+
+## Build it yourself
+
+You need [.NET SDK 10.0.405](https://dotnet.microsoft.com/download/dotnet/10.0) and Node.js 22 or newer. The interface tests use Microsoft Edge.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+The app lands in `artifacts\release\Deskori.exe`. Add `-Check` to run the tests first.
+
+| Folder | Contents |
+| --- | --- |
+| `src/Deskori/Core` | Rules and saved data, no Windows calls |
+| `src/Deskori/Windows` | Audio, displays, power, clipboard and other Windows features |
+| `src/Deskori` | App window, tray panel and the bridge to the interface |
+| `ui` | React interface |
+| `tests` | Core and hardware checks. Interface tests are in `ui/tests` |
+
+## Privacy
+
+There is no account, analytics or cloud sync. Everything is stored in `%LOCALAPPDATA%\Deskori`. Clipboard history can be turned off or cleared at any time.

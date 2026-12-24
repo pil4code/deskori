@@ -4,7 +4,7 @@ namespace Deskori.Core;
 
 /// <param name="When">app, time or device</param>
 /// <param name="Value">A process name, a local HH:mm time, or part of a device name.</param>
-/// <param name="Do">profile, quiet, awake, mic, focus or notify</param>
+/// <param name="Do">profile, quiet, loud, awake, mic, focus or notify</param>
 /// <param name="Undo">Put things back when the app closes or the device disconnects.</param>
 public record Rule(string Id, string Name, bool Enabled, string When, string Value, string Do, string Target = "",
     bool Undo = false, int[]? Days = null);
@@ -49,6 +49,7 @@ public static class Automation
             case "profile":
                 if (!s.Presets.Any(p => p.Id == r.Target)) throw new ArgumentException("Choose a profile.");
                 break;
+            case "loud": r = r with { Target = "", Undo = false }; break;
             case "quiet" or "awake" or "mic": r = r with { Target = "" }; break;
             case "focus":
                 if (!int.TryParse(r.Target, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes) || minutes is < 1 or > 240)

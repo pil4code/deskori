@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import {AppWindow,Crop,FolderOpen,Keyboard,Monitor,Pipette,Search} from 'lucide-react'
-import {act,copy,report,rpc,settings,toast,update,useHub} from './bridge'
-import {AsyncButton,Button,Empty,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Toggle} from './shared'
+import {act,copy,rpc,settings,toast,update,useHub} from './bridge'
+import {AsyncButton,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Toggle} from './shared'
 import type {HotkeyName,StartApp} from './types'
 
 export async function capture(area:boolean){
@@ -13,7 +13,7 @@ export async function pickColor(){
  if(hex)toast(hex+' copied')
 }
 export async function loadApps(){
- try{update({apps:await rpc<StartApp[]>('apps.list')})}catch(e){report(e)}
+ update({apps:await rpc<StartApp[]>('apps.list')})
 }
 const keys:[HotkeyName,string,string][]=[['capture','Screenshot an area','S'],['clipboard','Open clipboard history','V'],['color','Pick a color','C'],['mic','Mute or unmute the microphone','M']]
 export function HotkeySettings(){
@@ -22,13 +22,39 @@ export function HotkeySettings(){
  return <>{keys.map(([key,label,letter])=><Toggle key={key} label={label} sub={'Ctrl + Alt + Shift + '+letter} value={active.includes(key)}
    onChange={on=>settings({hotkeys:on?[...active,key]:active.filter(k=>k!==key)})}/>)}</>
 }
+const icons=new Map<string,string|null>()
+/** Real icons for the apps on screen. A letter stands in until they arrive. */
+function useIcons(ids:string[]){
+ const [,redraw]=useState(0)
+ const key=ids.join('\n')
+ useEffect(()=>{
+   const missing=key.split('\n').filter(id=>id&&!icons.has(id))
+   if(!missing.length)return
+   let live=true
+   const wait=setTimeout(()=>{
+     rpc<Record<string,string|null>>('apps.icons',{ids:missing}).then(found=>{
+       for(const id of missing)icons.set(id,found?.[id]??null)
+       if(live)redraw(n=>n+1)
+     }).catch(()=>{/* letters are fine */})
+   },120)
+   return ()=>{live=false;clearTimeout(wait)}
+ },[key])
+}
+function AppIcon({app}:{app:StartApp}){
+ const src=icons.get(app.id)
+ return src?<img className="appIcon" src={src} alt=""/>:<span className="appLetter">{[...app.name][0].toUpperCase()}</span>
+}
 function rgb(hex:string){const n=parseInt(hex.slice(1),16);return `rgb(${n>>16}, ${n>>8&255}, ${n&255})`}
 export function ToolsPage(){
  const {state:{colors},apps}=useHub()
  const [query,setQuery]=useState('')
- useEffect(()=>{if(!apps)void loadApps()},[])
+ const [failed,setFailed]=useState('')
+ const load=()=>{setFailed('');return loadApps().catch(e=>setFailed(e.message))}
+ useEffect(()=>{if(!apps)void load()},[])
  const q=query.trim().toLowerCase()
  const list=(apps??[]).filter(a=>a.name.toLowerCase().includes(q))
+ const shown=list.slice(0,q?60:18)
+ useIcons(shown.map(a=>a.id))
  return <>
   <PageTitle title="Tools" sub="Small everyday helpers in one place."/>
   <div className="stack">
@@ -46,7 +72,7 @@ export function ToolsPage(){
    </div>
    <section className="panel">
      <PanelTitle title="App launcher" icon={AppWindow}><SearchBox placeholder="Find an app" value={query} set={setQuery}/></PanelTitle>
-     {!apps?<Loading label="Reading your apps"/>:list.length?<div className="appGrid">{list.slice(0,q?60:18).map(a=><button key={a.id} title={a.name} onClick={()=>act('apps.launch',{id:a.id},'Opening '+a.name)}><span className="appLetter">{[...a.name][0].toUpperCase()}</span><span className="ellipsis">{a.name}</span></button>)}</div>:<Empty compact icon={Search} title="No matching apps"/>}
+     {failed?<Failed error={failed} retry={load}/>:!apps?<Loading label="Reading your apps"/>:list.length?<div className="appGrid">{shown.map(a=><button key={a.id} title={a.name} onClick={()=>act('apps.launch',{id:a.id},'Opening '+a.name)}><AppIcon app={a}/><span className="ellipsis">{a.name}</span></button>)}</div>:<Empty compact icon={Search} title="No matching apps"/>}
      {apps&&!q&&list.length>18&&<p className="hint moreApps">Search to find all {apps.length} apps. They also show up in Ctrl K.</p>}
    </section>
    <section className="panel"><PanelTitle title="Global shortcuts" icon={Keyboard}/><HotkeySettings/></section>

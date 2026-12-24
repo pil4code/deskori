@@ -23,7 +23,7 @@ export function PresetDialog({item}:{item?:Preset}){
      <label className="field">Name<input required data-focus placeholder="For example, Game night" value={p.name} onChange={e=>patch({name:e.target.value})} maxLength={50}/></label>
      <Colors value={p.color} set={color=>patch({color})}/>
      <label className="field">Power plan<select value={p.scheme??''} onChange={e=>patch({scheme:e.target.value||null})}>
-       <option value="">Leave unchanged</option>{info?.plans.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+       <option value="">Leave unchanged</option>{p.scheme&&info&&!info.plans.some(t=>t.id===p.scheme)&&<option value={p.scheme}>Plan no longer installed</option>}{info?.plans.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
      </select></label>
      <div>
        <Toggle label="Set output volume" icon={Volume2} value={p.volume!==null} onChange={v=>patch({volume:v?audio?.devices.find(d=>!d.input&&d.primary)?.volume??35:null})}/>

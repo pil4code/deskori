@@ -67,6 +67,7 @@ button.metric:active:not(:disabled),.control:active:not(:disabled){transform:sca
 .appGrid button{display:flex;align-items:center;gap:11px;padding:8px;border-radius:12px;min-width:0;font-size:13px}
 .appGrid button:hover{background:var(--hover)}
 .appLetter{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;font-weight:640;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.appIcon{width:32px;height:32px;object-fit:contain;flex-shrink:0}
 .moreApps{margin-top:13px}
 .amount{font-size:13px;color:var(--secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .listRow .switch{margin-left:4px}
@@ -76,9 +77,9 @@ button.metric:active:not(:disabled),.control:active:not(:disabled){transform:sca
 .dayPicker button[aria-pressed=true]{background:var(--accent);color:var(--onAccent);border-color:transparent}
 .timeFields{grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr)}
 
-.trayView{--gap:10px;--pad:15px;--r:20px;height:100%;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;position:relative;isolation:isolate;scrollbar-width:none}
+.trayView{--gap:10px;--pad:15px;--r:20px;height:100%;overflow:auto;position:relative;isolation:isolate;scrollbar-width:none}
 .trayView::before{position:fixed}
-.trayView>*{flex-shrink:0}
+.trayContent{padding:14px;display:flex;flex-direction:column;gap:10px}
 .trayView header{display:flex;align-items:center;gap:10px;padding:0 4px}
 .trayView header strong{font-size:19px;font-weight:640;letter-spacing:-.04em}
 .trayView header .iconButton{margin-left:-6px}
@@ -100,5 +101,21 @@ button.metric:active:not(:disabled),.control:active:not(:disabled){transform:sca
 .navGroup small{margin-bottom:5px}
 @media (min-width:1500px) and (min-height:900px){:root{--navHeight:39px}}
 @media (max-height:800px){:root{--navHeight:31px}.navGroup{margin:6px 0 10px;gap:1px}.host{margin-top:8px}}
-@media (max-height:685px){:root{--navHeight:28px}.navGroup{margin:4px 0 7px}.sidebarEnd{padding-top:4px}}
+@media (max-height:725px){:root{--navHeight:28px}.navGroup{margin:4px 0 7px}.sidebarEnd{padding-top:4px}}
 @media (max-width:1000px){.mediaTime{display:none}.timeFields{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:640px){:root{--navHeight:27px}.host{display:none}.navGroup{margin:2px 0 5px}}
+
+/* State colors must win over the shared glass background. */
+.panel.noteCard.pinned{border-color:color-mix(in srgb,var(--accent) 38%,transparent);background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 13%,transparent),transparent 75%),var(--glass)}
+.panel.profileCard.active{border-color:color-mix(in srgb,var(--ink) 55%,transparent)}
+
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.toast{inset:auto 26px 24px auto;margin:0;color:var(--text)}
+.toast:not(:popover-open){display:none}
+.trayView~.toast{inset:auto 14px 14px 14px;max-width:none}
+
+/* Small colored text needs more contrast on light glass. */
+[data-theme=light]{--muted:#5a5f75;--peach:#a4520f}
+[data-theme=light] .shell::before,[data-theme=light] .trayView::before{opacity:.55}
+[data-theme=light] .navLink[aria-current]{color:color-mix(in srgb,var(--accent) 68%,var(--text))}
+[data-theme=light] .profileCard .button{color:color-mix(in srgb,var(--ink) 72%,var(--text))}

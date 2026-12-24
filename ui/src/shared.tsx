@@ -1,6 +1,6 @@
 import {useEffect,useId,useRef,useState, type CSSProperties,type ReactNode,type ButtonHTMLAttributes} from 'react'
-import {ArrowUpRight, Check, ChevronRight, LoaderCircle, RefreshCw, Search, X, type LucideIcon} from 'lucide-react'
-import {act,close,go,openTool,report,snapshot,useHub} from './bridge'
+import {ArrowUpRight, Check, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Search, X, type LucideIcon} from 'lucide-react'
+import {act,close,dismiss,go,markUnsaved,openTool,report,snapshot,update,useHub} from './bridge'
 import type {Page} from './types'
 
 export type ButtonProps=ButtonHTMLAttributes<HTMLButtonElement>&{icon?:LucideIcon;tone?:'primary'|'normal'|'quiet'|'danger'|'glass'|'white';small?:boolean}
@@ -53,32 +53,60 @@ export function Refresh(){
  const [busy,set]=useState(false)
  return <IconButton label="Refresh PC data" disabled={busy} className={busy?'refresh busy':'refresh'} icon={RefreshCw} onClick={async()=>{set(true);await act('refresh',{},'PC data refreshed');set(false)}}/>
 }
-export function Modal({title,children,wide=false,onClose=close}:{title:string;children:ReactNode;wide?:boolean;onClose?:()=>void}){
+/** Messages sit in the browser's top layer, so an open dialog never covers or blocks them. */
+export function Message(){
+ const {toast}=useHub()
+ const box=useRef<HTMLDivElement>(null)
+ useEffect(()=>{
+   const element=box.current
+   if(!toast||!element)return
+   element.showPopover()
+   return ()=>{if(element.isConnected)element.hidePopover()}
+ },[toast])
+ const spoken=toast?toast.message+(toast.detail?'. '+toast.detail:''):''
+ return <>
+  <span className="srOnly" role="status">{toast&&!toast.error?spoken:''}</span><span className="srOnly" role="alert">{toast?.error?spoken:''}</span>
+  <div ref={box} popover="manual" className={'toast'+(toast?.error?' error':'')}>{toast&&<>
+   {toast.error?<CircleAlert size={19}/>:<CircleCheck size={19}/>}
+   <button type="button" className="grow" onClick={()=>{if(toast.target)go(toast.target);update({toast:null})}}>
+     <strong>{toast.message}</strong>{toast.detail&&<small>{toast.detail}</small>}
+   </button>
+   <IconButton icon={X} label="Dismiss message" size={14} onClick={()=>update({toast:null})}/></>}
+  </div>
+ </>
+}
+export function Failed({error,retry}:{error:string;retry:()=>unknown}){return <Empty compact icon={CircleAlert} title="Could not load this" sub={error}><Button onClick={retry}>Try again</Button></Empty>}
+export function Modal({title,children,wide=false,onClose=dismiss}:{title:string;children:ReactNode;wide?:boolean;onClose?:()=>void}){
  const ref=useRef<HTMLDialogElement>(null)
  const id=useId()
  useEffect(()=>{
-   const element=ref.current!
+   const element=ref.current!,opener=document.activeElement as HTMLElement|null
    element.showModal()
    element.querySelector<HTMLElement>('[data-focus]')?.focus()
-   return ()=>element.close()
+   return ()=>{element.close();if(opener?.isConnected)opener.focus()}
  },[])
- return <dialog ref={ref} className={wide?'modal wide':'modal'} aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{
-    if(e.target===ref.current){
-      const r=ref.current!.getBoundingClientRect()
-      if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)onClose()
-    }
- }}><div className="modalHead"><h2 id={id}>{title}</h2><IconButton icon={X} label="Close dialog" onClick={onClose}/></div>{children}</dialog>
+ const outside=(e:{clientX:number;clientY:number;target:EventTarget})=>{
+   const r=ref.current!.getBoundingClientRect()
+   return e.target===ref.current&&(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)
+ }
+ const pressed=useRef(false)
+ return <dialog ref={ref} className={wide?'modal wide':'modal'} aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose()}}
+   onPointerDown={e=>{pressed.current=outside(e)}} onClick={e=>{if(pressed.current&&outside(e))onClose()}}><div className="modalHead"><h2 id={id}>{title}</h2><IconButton icon={X} label="Close dialog" onClick={onClose}/></div>{children}<Message/></dialog>
 }
 export function Form({children,onSave,submit='Save',danger=false,footer}:{children:ReactNode;onSave:()=>Promise<unknown>;submit?:string;danger?:boolean;footer?:ReactNode}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
- const dialog=useHub().dialog
- return <form onSubmit={async e=>{
+ const {dialog,asking}=useHub()
+ useEffect(()=>()=>markUnsaved(false),[])
+ // Typing raises input events. Switches, segments and swatches are buttons, so watch those too.
+ const pressed=(e:{target:EventTarget})=>{if((e.target as Element).closest('[role=switch],[aria-pressed]'))markUnsaved(true)}
+ return <form onInput={()=>markUnsaved(true)} onClick={pressed} onSubmit={async e=>{
    e.preventDefault();if(busy)return;setBusy(true);setError('')
    try{await onSave();if(dialog===snapshot().dialog)close()}
    catch(err){setError(err instanceof Error?err.message:'Could not save your changes.');setBusy(false)}
  }}>
    <div className="formBody">{children}{error&&<div className="formError" role="alert">{error}</div>}</div>
-   <div className="formFoot">{footer}<span className="grow"/><Button onClick={close}>Cancel</Button><Button disabled={busy} type="submit" tone={danger?'danger':'primary'} icon={busy?LoaderCircle:undefined}>{submit}</Button></div>
+   {asking?<div className="formFoot" role="alertdialog" aria-label="Discard your changes?"><strong className="grow">Discard your changes?</strong><Button autoFocus onClick={()=>update({asking:false})}>Keep editing</Button><Button tone="danger" onClick={close}>Discard</Button></div>:
+   <div className="formFoot">{footer}<span className="grow"/><Button onClick={dismiss}>Cancel</Button><Button disabled={busy} type="submit" tone={danger?'danger':'primary'} icon={busy?LoaderCircle:undefined}>{submit}</Button></div>}
  </form>
 }
 export function ConfirmDialog(){

@@ -17,26 +17,40 @@ public sealed class LocalStore
 
     private static Workspace Read(string file)
     {
-        var state = JsonSerializer.Deserialize<Workspace>(File.ReadAllText(file), Workspace.Json);
+        var text = File.ReadAllText(file);
+        // Check the version first, so a newer format is never mistaken for a damaged file.
+        using (var document = JsonDocument.Parse(text))
+            if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("version", out var version) &&
+                version.TryGetInt32(out int number) && number > 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
+        var state = JsonSerializer.Deserialize<Workspace>(text, Workspace.Json);
         if (state is null || state.Settings is null || state.Alerts is null || state.Reminders is null ||
             state.Notes is null || state.Presets is null || state.Shortcuts is null ||
             state.Pins is null || state.Sessions is null ||
-            state.Rules is null || state.Colors is null) throw new JsonException("Invalid workspace.");
+            state.Rules is null || state.Holds is null || state.Colors is null) throw new JsonException("Invalid workspace.");
         if (state.Version != 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
         return state;
     }
 
     private Workspace Load()
     {
-        if (!File.Exists(path)) return File.Exists(path + ".bak") ? Read(path + ".bak") : new();
-        try { return Read(path); }
-        catch (JsonException)
+        bool damaged = false;
+        foreach (var file in new[] { path, path + ".bak" })
         {
-            var recovered = File.Exists(path + ".bak") ? Read(path + ".bak") : new Workspace();
-            File.Move(path, path + "." + Workspace.Id() + ".invalid");
-            return recovered.Notify("system", "Workspace recovered",
-                "The unreadable file was preserved. Check your latest changes.", DateTimeOffset.Now);
+            if (!File.Exists(file)) continue;
+            try
+            {
+                var state = Read(file);
+                return damaged ? state.Notify("system", "Workspace recovered",
+                    "The unreadable file was preserved. Check your latest changes.", DateTimeOffset.Now) : state;
+            }
+            catch (JsonException)
+            {
+                File.Move(file, path + "." + Workspace.Id() + ".invalid");
+                damaged = true;
+            }
         }
+        return damaged ? new Workspace().Notify("system", "Workspace could not be read",
+            "Deskori started fresh. The unreadable files were kept in its data folder.", DateTimeOffset.Now) : new();
     }
 
     public void Commit(Workspace value)
