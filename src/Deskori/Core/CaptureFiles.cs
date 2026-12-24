@@ -17,7 +17,7 @@ public static class CaptureFiles
         if (!Kinds.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)) return false;
         var stem = name.Split('.')[0].TrimEnd();
         return !Reserved.Contains(stem, StringComparer.OrdinalIgnoreCase) &&
-            !(stem.Length == 4 && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
+            !(stem.Length == 4 && (char.IsDigit(stem[3]) || stem[3] is '\u00b9' or '\u00b2' or '\u00b3') && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>The full path of a picture directly in the folder. Links that lead somewhere else are refused.</summary>

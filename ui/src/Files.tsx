@@ -74,7 +74,8 @@ function NotePanel({tab,children}:{tab:Tab;children?:ReactNode}){
 type Rules=typeof plain
 function renamed(r:Renamed,undo=false):Note{
  const lines:string[]=[]
- if(r.stopped)lines.push(r.file?`Stopped at ${r.file}. ${r.stopped}`:r.stopped,undo?'Try undo again for the rest.':'The other files keep their old names. You can undo the ones that changed.')
+ if(r.stopped)lines.push(r.file?`Stopped at ${r.file}. ${r.stopped}`:r.stopped,undo?'Try undo again for the rest.':r.done?'The other files keep their old names. You can undo the ones that changed.':r.left.length?'No file has its new name.':'No names were changed.')
+ if(!undo&&r.left.length)lines.push('Left with a temporary name: '+r.left.join(', ')+'. Use Undo to bring the old names back.')
  if(undo&&r.left.length)lines.push('Not changed back, because the old name is used again or the file is busy: '+r.left.join(', ')+(r.total-r.done>r.left.length?' and more':'')+'.')
  return {good:!r.stopped&&!r.left.length,title:r.done===r.total?(undo?'Old names are back for ':'Renamed ')+count(r.total,'file'):`${undo?'Changed back':'Renamed'} ${r.done} of ${count(r.total,'file')}`,lines}
 }

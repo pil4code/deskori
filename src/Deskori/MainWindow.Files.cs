@@ -63,8 +63,9 @@ internal sealed partial class MainWindow
                 string log = UndoFile;
                 var (report, places) = await RunFileJob("rename", (progress, stop) =>
                 {
-                    var done = RenameLog.Rename(log, plan, DateTimeOffset.Now, File.Move, (n, total) => progress(new("rename", n, total)), stop);
-                    return (done, RenameLog.Load(log, File.Exists)?.Places);
+                    var now = DateTimeOffset.Now;
+                    var done = RenameLog.Rename(log, plan, now, File.Move, (n, total) => progress(new("rename", n, total)), stop);
+                    return (done, RenameLog.Load(log, File.Exists) is { } last && last.At == now ? last.Places : null); // not those of an earlier batch
                 });
                 Follow(places ?? []);
                 return new { report, Undo = await Task.Run(() => UndoInfo(log)) };
@@ -161,8 +162,11 @@ internal sealed partial class MainWindow
                 {
                     return await RunFileJob("check", (progress, stop) =>
                     {
-                        long done = 0, total = new FileInfo(path).Length;
-                        try { return FileReads.Sums(path, n => progress(new("check", done += n, total)), stop); }
+                        try
+                        {
+                            long done = 0, total = new FileInfo(path).Length;
+                            return FileReads.Sums(path, n => progress(new("check", done += n, total)), stop);
+                        }
                         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException("Could not read this file. " + FileReads.Why(e)); }
                     });
                 }
@@ -175,7 +179,8 @@ internal sealed partial class MainWindow
     private static object? UndoInfo(string file)
     {
         if (RenameLog.Load(file, File.Exists) is not { } log || log.Count(File.Exists) is var count && count == 0) return null;
-        return new { Count = count, log.At, log.Example.From, log.Example.To };
+        var (from, to) = log.Example(File.Exists);
+        return new { Count = count, log.At, From = from, To = to };
     }
 
     private void NotBusy()
@@ -189,7 +194,13 @@ internal sealed partial class MainWindow
         NotBusy();
         using var stop = new CancellationTokenSource();
         fileJob = (kind, stop);
-        void Leave(object? sender, FormClosedEventArgs e) => stop.Cancel();
+        Task<T>? running = null;
+        // Quitting ends the process. Wait a moment, so no file is left halfway, such as under the temporary name of a swap.
+        void Leave(object? sender, FormClosedEventArgs e)
+        {
+            stop.Cancel();
+            try { running?.Wait(3000); } catch (AggregateException) { }
+        }
         FormClosed += Leave;
         IProgress<FileProgress> page = new Progress<FileProgress>(step => { if (fileJob?.Stop == stop) Push("files", new { Kind = kind, step.Stage, step.Done, step.Total }); });
         long next = 0;
@@ -199,7 +210,7 @@ internal sealed partial class MainWindow
             next = Environment.TickCount64 + 120;
             page.Report(step);
         }
-        try { return await Task.Run(() => work(Step, stop.Token)); }
+        try { return await (running = Task.Run(() => work(Step, stop.Token))); }
         finally
         {
             FormClosed -= Leave;

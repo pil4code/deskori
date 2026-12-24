@@ -157,6 +157,44 @@ static class FilesChecks
         using var stop = new CancellationTokenSource();
         report = RenameLog.Rename(log, [Row("a", "x"), Row("b", "y")], default, Move, (_, _) => stop.Cancel(), stop.Token);
         check(report is { Done: 1, Stopped: not null } && Undo().Done == 1, "stop a batch and undo it");
+        // The last file of a batch gets its old name used again. It was still renamed.
+        Fresh("a", "b");
+        Rename(Move, Row("a", "x"), Row("b", "y"));
+        File.WriteAllText(Path.Combine(folder, "b"), "other");
+        check(RenameLog.Load(log, File.Exists)!.Count(File.Exists) == 2, "a new file with an old name does not hide a rename");
+        report = Undo();
+        check(report is { Done: 1, Total: 2 } && report.Left.SequenceEqual(["y"]) && Now() == "a=a b=other y=b", "undo tells about the last file too");
+
+        // A renamed file is deleted, and undo gives its place to another file of the batch.
+        Fresh("a", "b", "d");
+        Rename(Move, Row("a", "b"), Row("b", "c"), Row("d", "e"));
+        File.Delete(Path.Combine(folder, "b"));
+        File.WriteAllText(Path.Combine(folder, "d"), "other");
+        Undo();
+        check(Now() == "b=b d=other e=d", "undo around a deleted file");
+        File.Delete(Path.Combine(folder, "d"));
+        Undo();
+        check(Now() == "b=b d=d", "a second undo never renames a file that is already right");
+
+        // Nothing changes in a second batch, so the first one can still be undone.
+        Fresh("a", "b");
+        Rename(Move, Row("a", "x"));
+        report = Rename((_, _) => throw new UnauthorizedAccessException(), Row("b", "y"));
+        check(report.Done == 0 && RenameLog.Load(log, File.Exists)?.Count(File.Exists) == 1, "a batch that changed nothing keeps the earlier undo");
+        File.AppendAllText(log, "{\"File\":0,\"To"); // cut off by a crash
+        Undo((_, _) => throw new UnauthorizedAccessException());
+        check(File.ReadAllLines(log).Count(l => l.StartsWith("{\"File\"") && l.EndsWith('}')) == 3, "a line cut off by a crash does not swallow the next one");
+        Undo();
+        check(Now() == "a=a b=b", "and the earlier batch is undone");
+
+        // A swap stops halfway and the way back is closed as well.
+        Fresh("a", "b");
+        calls = 0;
+        report = Rename((f, t) => { if (++calls > 1) throw new UnauthorizedAccessException(); Move(f, t); }, Row("a", "b"), Row("b", "a"));
+        check(report is { Done: 0, Left.Length: 1 } && report.Left[0].StartsWith('~'), "a temporary name that stays is told");
+        Undo();
+        check(Now() == "a=a b=b", "undo removes the temporary name");
+
         foreach (var bad in new[] { "", "not json", "{\"Version\":2,\"Files\":[\"C:\\\\a\"]}", "{\"Version\":1,\"Files\":[\"a\"]}", "{\"Version\":1,\"Files\":[null]}" })
         {
             File.WriteAllText(log, bad);

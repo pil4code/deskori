@@ -166,7 +166,7 @@ public static partial class BatchRename
 
 /// <param name="Done">Files that have their wanted name now.</param>
 /// <param name="Stopped">Why it ended early, or null.</param>
-/// <param name="Left">Files that undo could not put back, by their current name.</param>
+/// <param name="Left">Files that undo could not put back, or that a stopped batch left under a temporary name, by their current name.</param>
 public record RenameReport(int Done, int Total, string? Stopped, string? File, string[] Left);
 
 /// <summary>Remembers the last batch in a small file. Each move is written down before it happens, so undo works even after a crash.</summary>
@@ -178,11 +178,13 @@ public sealed class RenameLog
 
     private readonly string file;
     private readonly string[] original, current;
+    private readonly int[] turn; // when each file moved last
+    private int turns;
     public DateTimeOffset At { get; }
 
     private RenameLog(string file, DateTimeOffset at, string[] original)
     {
-        (this.file, At, this.original, current) = (file, at, original, [.. original]);
+        (this.file, At, this.original, current, turn) = (file, at, original, [.. original], new int[original.Length]);
     }
 
     /// <summary>Null when there is nothing to undo or the file cannot be read.</summary>
@@ -203,25 +205,25 @@ public sealed class RenameLog
                 // Batches never leave a folder, so a line that does is damaged.
                 if (move?.To == null || move.File < 0 || move.File >= files.Length || !string.Equals(Path.GetDirectoryName(move.To), Path.GetDirectoryName(files[move.File]), StringComparison.OrdinalIgnoreCase)) continue;
                 (before, last) = (log.current[move.File], move);
-                log.current[move.File] = move.To;
+                log.Place(move.File, move.To);
             }
-            // Only the last line can describe a move that never happened.
-            if (last is { Sure: false } && !string.Equals(before, last.To, StringComparison.OrdinalIgnoreCase) && exists(before)) log.current[last.File] = before;
+            // Only the last line can describe a move that never happened. If both names are there, someone used the old one again.
+            if (last is { Sure: false } && !string.Equals(before, last.To, StringComparison.OrdinalIgnoreCase) && exists(before) && !exists(last.To)) log.current[last.File] = before;
             return log;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return null; }
     }
 
-    /// <summary>Files that still have a new name and are still there.</summary>
-    public int Count(Func<string, bool> exists) => Enumerable.Range(0, original.Length).Count(i => current[i] != original[i] && exists(current[i]));
+    private void Place(int item, string path) => (current[item], turn[item]) = (path, ++turns);
+    /// <summary>Files that still have a new name and are still there. A place taken over by a later move belongs to that file, the earlier one is gone.</summary>
+    private int[] Moved(Func<string, bool> exists) => [.. Enumerable.Range(0, original.Length).GroupBy(i => current[i], StringComparer.OrdinalIgnoreCase)
+        .Select(g => g.MaxBy(i => turn[i])).Where(i => current[i] != original[i] && exists(current[i])).Order()];
+    public int Count(Func<string, bool> exists) => Moved(exists).Length;
     /// <summary>One file of the batch, to show what undo does.</summary>
-    public (string From, string To) Example
+    public (string From, string To) Example(Func<string, bool> exists)
     {
-        get
-        {
-            int i = Enumerable.Range(0, original.Length).FirstOrDefault(n => current[n] != original[n]);
-            return (Path.GetFileName(current[i]), Path.GetFileName(original[i]));
-        }
+        int i = Moved(exists).FirstOrDefault();
+        return (Path.GetFileName(current[i]), Path.GetFileName(original[i]));
     }
 
     private void Do(int item, string to, Action<string, string> move)
@@ -234,10 +236,11 @@ public sealed class RenameLog
             try { Write(new(item, from, true)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // reading it back notices
             throw;
         }
-        current[item] = to;
+        Place(item, to);
     }
     private void Forget() { try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } } // it then says there is nothing to undo
-    private void Write(Move move) => File.AppendAllText(file, JsonSerializer.Serialize(move) + "\n");
+    // Starts a new line too, because a crash may have cut the one before.
+    private void Write(Move move) => File.AppendAllText(file, "\n" + JsonSerializer.Serialize(move) + "\n");
 
     /// <returns>Why it stopped, and at which name.</returns>
     private (string? Why, string? Name) Run(RenameStep[] steps, Action<string, string> move, Action<int, int> progress, CancellationToken stop)
@@ -274,7 +277,9 @@ public sealed class RenameLog
         var rows = plan.Where(r => r.Changed).ToArray();
         if (rows.Length == 0) throw new InvalidOperationException("Every file already has this name.");
         var log = new RenameLog(file, now, [.. rows.Select(r => r.Path)]);
-        // Written whole before the first move. The previous batch cannot be undone after this.
+        // Written whole before the first move. The previous batch cannot be undone after this, unless nothing changes.
+        byte[]? previous = null;
+        try { if (File.Exists(file)) previous = File.ReadAllBytes(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         string fresh = file + ".tmp";
         using (var stream = new FileStream(fresh, FileMode.Create, FileAccess.Write, FileShare.None))
         {
@@ -285,8 +290,12 @@ public sealed class RenameLog
         var steps = BatchRename.Steps([.. rows.Select((r, i) => (i, r.Path, r.Target))], BatchRename.Temporary);
         var (why, name) = log.Run(steps, move, progress, stop);
         int done = rows.Where((r, i) => log.current[i] == r.Target).Count();
-        if (log.current.SequenceEqual(log.original)) log.Forget();
-        return new(done, rows.Length, why, name, []);
+        if (log.current.SequenceEqual(log.original))
+        {
+            log.Forget();
+            if (previous != null) try { File.WriteAllBytes(fresh, previous); File.Move(fresh, file, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        return new(done, rows.Length, why, name, [.. log.current.Where((now, i) => now != rows[i].Path && now != rows[i].Target).Select(now => Path.GetFileName(now)).Take(5)]);
     }
 
     /// <summary>The original and current place of every file in the batch, always in the same order.</summary>
@@ -294,7 +303,7 @@ public sealed class RenameLog
 
     public RenameReport Undo(Func<string, bool> exists, Action<string, string> move, Action<int, int> progress, CancellationToken stop)
     {
-        var all = Enumerable.Range(0, original.Length).Where(i => current[i] != original[i] && exists(current[i])).ToArray();
+        var all = Moved(exists);
         var ready = all.ToList();
         // Leave files whose old name is in use now. That can block others in turn.
         while (true)

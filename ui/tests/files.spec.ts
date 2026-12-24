@@ -75,6 +75,22 @@ test('new names follow the rules, problems block, and exactly the shown plan run
  expect(errors).toEqual([])
 })
 
+test('a batch that changed nothing says so and names what was left halfway',async({page})=>{
+ const old={count:4,at:new Date().toISOString(),from:'Hike 01.jpg',to:'IMG_2041.jpg'}
+ await reply(page,{'files.rename.run':{report:{done:0,total:3,stopped:'It is open in another app.',file:'IMG_1.jpg',left:[]},undo:old}})
+ const errors=await start(page)
+ await nav(page,'File tools')
+ await page.getByLabel('Add before').fill('Trip ')
+ await nav(page,'Rename 3 files')
+ await expect(page.locator('.fileNote')).toContainText('No names were changed.')
+ await expect(page.locator('.fileNote')).not.toContainText('You can undo')
+ await expect(page.getByLabel('Add before')).toHaveValue('Trip ')
+ await page.evaluate(()=>{(window as any).replies['files.rename.run'].report.left=['~1a2b3c4d IMG_1.jpg']})
+ await nav(page,'Rename 3 files')
+ await expect(page.locator('.fileNote')).toContainText('Left with a temporary name: ~1a2b3c4d IMG_1.jpg. Use Undo')
+ expect(errors).toEqual([])
+})
+
 test('one copy always stays and removing asks first',async({page})=>{
  await reply(page,{'files.state':{...empty,folder:'C:\\Pictures'},'files.same.find':scan,'files.same.recycle':{groups:[],moved:3,bytes:6e6,problems:[],stopped:false}})
  const errors=await start(page)
@@ -146,7 +162,7 @@ test('pictures are converted with checked options and only possible formats',asy
 test('a pasted checksum gives a clear answer',async({page})=>{
  const sums={sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',sha1:'a9993e364706816aba3e25717850c26c9cd0d89d',md5:'900150983cd24fb0d6963f7d28e17f72'}
  const spaced=sums.md5.match(/../g)!.join(' ')
- for(const [text,want] of [['','empty'],['hello','unknown'],[sums.sha256.toUpperCase(),'match'],[sums.sha1+'  file.iso','match'],['SHA256 (file.iso) = '+sums.sha256,'match'],['MD5: '+spaced,'match'],['MD5: '+spaced.replaceAll(' ',':'),'match'],[sums.md5.replace('9','8'),'different'],[sums.sha256.slice(1),'unknown'],['g'.repeat(64),'unknown']])expect(compareSums(text,sums).kind,text).toBe(want)
+ for(const [text,want] of [['','empty'],['hello','unknown'],[sums.sha256.toUpperCase(),'match'],[sums.sha1+'  file.iso','match'],['SHA256 (file.iso) = '+sums.sha256,'match'],['MD5: '+spaced,'match'],['MD5: '+spaced.replaceAll(' ',':'),'match'],[sums.md5.replace('9','8'),'different'],[['d'.repeat(64)+'  other.iso',sums.sha256+'  file.iso'].join('\n'),'match'],[sums.sha256.slice(1),'unknown'],['g'.repeat(64),'unknown']])expect(compareSums(text,sums).kind,text).toBe(want)
  await reply(page,{'files.check.run':sums})
  const errors=await start(page)
  await nav(page,'File tools');await tab(page,'Check a file')
