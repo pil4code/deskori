@@ -145,9 +145,43 @@ if (args.Contains("--silent-session") && audio.Output != null)
 // Repairs brightness by hand after an interrupted run: --brightness=20,86
 if (args.FirstOrDefault(a => a.StartsWith("--brightness=")) is { } wantedLevels)
 {
-    foreach (var (display, level) in displays.Zip(wantedLevels[13..].Split(',').Select(int.Parse))) Displays.SetBrightness(display.Id, level);
+    foreach (var (display, level) in displays.Zip(wantedLevels[13..].Split(',').Select(int.Parse))) Displays.EnsureBrightness(display.Id, level);
     Thread.Sleep(1000);
     Console.WriteLine("Brightness now: " + string.Join(", ", Displays.Read().Select(d => d.Brightness)));
+}
+
+// Opt-in: how reliably and how fast do these monitors follow brightness commands?
+if (args.Contains("--brightness-timing"))
+{
+    var usual = Displays.Read().Where(d => d.Brightness != null).ToDictionary(d => d.Id, d => d.Brightness!.Value);
+    try
+    {
+        for (int round = 0; round < 8; round++)
+        {
+            int level = round % 2 == 0 ? 50 : 40;
+            foreach (var id in usual.Keys) Displays.SetBrightness(id, level);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            List<string> seen = [];
+            while (clock.ElapsedMilliseconds < 2500)
+            {
+                var now = Displays.Read().Where(d => usual.ContainsKey(d.Id)).Select(d => d.Brightness).ToArray();
+                seen.Add($"{clock.ElapsedMilliseconds}ms:{string.Join("/", now)}");
+                if (now.All(b => b == level)) break;
+                Thread.Sleep(150);
+            }
+            Console.WriteLine($"TIMING want {level}: " + string.Join("  ", seen));
+        }
+    }
+    finally
+    {
+        foreach (var (id, level) in usual)
+            for (int i = 0; i < 8 && Displays.Read().Single(d => d.Id == id).Brightness != level; i++)
+            {
+                try { Displays.SetBrightness(id, level); } catch (InvalidOperationException) { }
+                Thread.Sleep(800);
+            }
+        Console.WriteLine("TIMING back to " + string.Join(", ", Displays.Read().Select(d => d.Brightness)));
+    }
 }
 
 // Opt-in only: briefly changes real settings and always puts them back. Never part of the normal checks.
@@ -164,8 +198,14 @@ if (args.Contains("--reversible"))
     {
         for (int i = 0; ; i++)
         {
-            try { Displays.SetBrightness(id, level); return; }
-            catch (InvalidOperationException) when (i < 5) { Thread.Sleep(1000); }
+            try
+            {
+                Displays.EnsureBrightness(id, level);
+                if (Math.Abs((Displays.Read().Single(d => d.Id == id).Brightness ?? -99) - level) <= 1) return;
+                if (i >= 8) throw new Exception($"COULD NOT RESTORE {id} TO {level}%");
+            }
+            catch (InvalidOperationException) when (i < 8) { }
+            Thread.Sleep(1000);
         }
     }
 
@@ -192,7 +232,7 @@ if (args.Contains("--reversible"))
         var profiles = new Profiles(store);
         int[] Levels() { Thread.Sleep(700); return [.. dimmed.Select(d => Displays.Read().Single(x => x.Id == d.Id).Brightness ?? -1)]; }
         var usual = dimmed.ToDictionary(d => d.Id, d => d.Brightness!.Value);
-        Undo("brightness rule", () => { profiles.SetBrightness(45); profiles.Idle.Wait(); }, () => Check(Levels().All(l => Math.Abs(l - 45) <= 1), "rule sets every display"),
+        Undo("brightness rule", () => { profiles.SetBrightness(45).Wait(); }, () => Check(Levels().All(l => Math.Abs(l - 45) <= 1), "rule sets every display"),
             () => { foreach (var (id, level) in usual) PutBack(id, level); }, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1), "brightness is back after the rule"));
         Undo("brightness profile", () => { profiles.Start("dim").Wait(); profiles.Idle.Wait(); }, () => Check(Levels().All(l => Math.Abs(l - 50) <= 1), "profile sets every display"),
             () => { try { profiles.Restore(); profiles.Idle.Wait(); } catch { foreach (var d in dimmed) PutBack(d.Id, d.Brightness!.Value); throw; } }, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1) && store.Current is { Active: null, Dimmed: null }, "profile restores each display"));

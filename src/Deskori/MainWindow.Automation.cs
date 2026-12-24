@@ -142,7 +142,7 @@ internal sealed partial class MainWindow
                     result = "Volume set to " + rule.Target + "%";
                     break;
                 case "brightness":
-                    profiles.SetBrightness(int.Parse(rule.Target));
+                    await profiles.SetBrightness(int.Parse(rule.Target));
                     result = "Brightness set to " + rule.Target + "%";
                     break;
                 case "focus":

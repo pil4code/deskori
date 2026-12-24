@@ -10,7 +10,7 @@ internal sealed class Profiles(LocalStore store)
     public Task Idle { get; private set; } = Task.CompletedTask;
 
     // Displays can take seconds to answer, so they are changed in order in the background.
-    private async Task Dim(Task earlier, Dictionary<string, int>? levels, int everywhere = 0, bool restoring = false, bool quiet = false)
+    private async Task<(int Done, List<string> Failed)> Dim(Task earlier, Dictionary<string, int>? levels, int everywhere = 0, bool restoring = false, bool quiet = false)
     {
         await earlier;
         List<string> failed = [];
@@ -22,7 +22,7 @@ internal sealed class Profiles(LocalStore store)
                 int level;
                 foreach (var screen in Displays.Read())
                     if (levels == null ? (level = everywhere) >= 0 && screen.Brightness != null : levels.TryGetValue(Displays.Key(screen.Id), out level))
-                        try { Displays.SetBrightness(screen.Id, level); done.Add(Displays.Key(screen.Id)); }
+                        try { Displays.EnsureBrightness(screen.Id, level); done.Add(Displays.Key(screen.Id)); }
                         catch (Exception e) when (e is InvalidOperationException or System.Management.ManagementException) { failed.Add(screen.Name); }
             });
         }
@@ -38,6 +38,7 @@ internal sealed class Profiles(LocalStore store)
             if (failed.Count > 0 && !quiet) Problem?.Invoke(new InvalidOperationException($"Could not {(restoring ? "restore" : "set")} the brightness of {string.Join(" and ", failed)}. You can set it in Displays."));
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+        return (done.Count, failed);
     }
 
     private static Dictionary<string, int>? Pending(Dictionary<string, int>? older, Dictionary<string, int>? newer)
@@ -63,7 +64,14 @@ internal sealed class Profiles(LocalStore store)
     }
 
     /// <summary>Changes every display that allows it.</summary>
-    public void SetBrightness(int level) => Idle = Dim(Idle, null, level);
+    public async Task SetBrightness(int level)
+    {
+        var change = Dim(Idle, null, level, quiet: true);
+        Idle = change;
+        var (done, failed) = await change;
+        if (failed.Count > 0) throw new InvalidOperationException("Could not set the brightness of " + string.Join(" and ", failed) + ".");
+        if (done == 0) throw new InvalidOperationException("None of your displays accept brightness changes.");
+    }
 
     private bool starting;
     public async Task Start(string id)

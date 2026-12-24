@@ -3,7 +3,7 @@ import {AlarmClock,CalendarCheck2,CalendarDays,Check,Clock3,ListChecks,Plus,Repe
 import {act,confirmAction,markUnsaved,pop,rpc,toast,useHub} from './bridge'
 import {parseReminder} from './smart'
 import {dateKey,due,sorted,timeKey,when} from './format'
-import {Button,CheckCircle,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,SearchBox,Segments} from './shared'
+import {Button,CheckCircle,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,SearchBox,Segments,TimeField} from './shared'
 import type {Reminder} from './types'
 
 const intervals={none:'Does not repeat',daily:'Every day',weekdays:'Weekdays',weekly:'Every week'}
@@ -38,7 +38,7 @@ export function ReminderDialog({item,title:prefill,due:start}:{item?:Reminder;ti
      {typed&&<div><Button small icon={CalendarCheck2} onClick={()=>{setTitle(typed.title);change(typed.due)}}>Use {when(typed.due.getTime(),use24)}</Button></div>}
      <div className="fields">
        <label className="field">Date<input required type="date" min={dateKey(new Date())} value={date} onChange={e=>setDate(e.target.value)}/></label>
-       <label className="field">Time<input required type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
+       <label className="field">Time<TimeField value={time} set={setTime}/></label>
      </div>
      <div className="wrap quickTimes">
        <Button small onClick={()=>change(future(10))}>In 10 min</Button><Button small onClick={()=>change(future(60))}>In 1 hour</Button><Button small onClick={()=>change(tomorrow())}>Tomorrow at {use24?'09:00':'9 AM'}</Button>

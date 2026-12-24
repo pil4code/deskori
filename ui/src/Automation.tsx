@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {AppWindow,Clock3,Pencil,Plug,Plus,Workflow} from 'lucide-react'
 import {act,pop,rpc,toast,useHub} from './bridge'
 import {time} from './format'
-import {BadgeIcon,Button,Empty,Form,IconButton,Modal,PageTitle,Segments,Switch,Toggle} from './shared'
+import {BadgeIcon,Button,Empty,Form,IconButton,Modal,PageTitle,Segments,Switch,Toggle,TimeField} from './shared'
 import type {Preset,Rule} from './types'
 
 const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
@@ -38,7 +38,7 @@ export function RuleDialog({item}:{item?:Rule}){
    <div className="field">When<Segments label="When" items={triggers} value={r.when} set={when=>patch({when,value:when==='time'?'20:00':''})}/></div>
    {r.when==='app'&&<label className="field">App<input required maxLength={120} list="ruleApps" placeholder="steam.exe" value={r.value} onChange={e=>patch({value:e.target.value})}/><datalist id="ruleApps">{running.map(n=><option key={n} value={n}/>)}</datalist><span className="hint">Use the name shown in Performance or Task Manager’s Details tab.</span></label>}
    {r.when==='device'&&<label className="field">Device name contains<input required minLength={2} maxLength={120} list="ruleDevices" placeholder="Headset" value={r.value} onChange={e=>patch({value:e.target.value})}/><datalist id="ruleDevices">{[...new Set(devices?.filter(d=>d.group!=='System').map(d=>d.name))].map(n=><option key={n} value={n}/>)}</datalist></label>}
-   {r.when==='time'&&<div className="fields timeFields"><label className="field">Time<input required type="time" value={r.value} onChange={e=>patch({value:e.target.value})}/></label>
+   {r.when==='time'&&<div className="fields timeFields"><label className="field">Time<TimeField value={r.value} set={value=>patch({value})}/></label>
      <div className="field">Days<div className="dayPicker" role="group" aria-label="Days">{week.map(d=><button key={d} type="button" aria-label={dayNames[d]} aria-pressed={picked.includes(d)} onClick={()=>patch({days:picked.includes(d)?picked.filter(x=>x!==d):[...picked,d]})}>{dayNames[d][0]}</button>)}</div></div></div>}
    <label className="field">Do this<select value={r.do} onChange={e=>choose(e.target.value as Rule['do'])}>{Object.entries(actions).filter(([k])=>k!=='profile'||presets.length||r.do==='profile').map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>
    {r.do==='profile'&&<label className="field">Profile<select required value={r.target} onChange={e=>patch({target:e.target.value})}>{!r.target&&<option value="" disabled>Choose a profile</option>}{presets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}

@@ -30,3 +30,14 @@ export function when(value:string|number,use24Hour:boolean) {
 export const due=(r:Reminder)=>r.snoozeUntil && (r.fired||Date.parse(r.snoozeUntil)<Date.parse(r.due))?r.snoozeUntil:r.due
 export const sorted=(items:Reminder[])=>[...items].sort((a,b)=>Number(a.done)-Number(b.done)||Date.parse(due(a))-Date.parse(due(b)))
 export const trimModel=(name:string)=>name.replace(/\(R\)|\(TM\)|®|™/ig,'').replace(/\s+/g,' ').replace(/( Processor| with Radeon Graphics| \d+-Core| @ .*)/ig,'').trim()
+
+/** Reads "17:30", "5:30 pm", "5pm" or "0930" and returns HH:mm, or null. */
+export function readTime(text:string):string|null{
+ const m=/^\s*(\d{1,2})(?:[:.]?(\d\d))?\s*(?:([ap])\.?m?\.?)?\s*$/i.exec(text)
+ if(!m||!m[2]&&!m[3])return null
+ let hour=+m[1]
+ const minute=+(m[2]??0),half=m[3]?.toLowerCase()
+ if(minute>59||hour>(half?12:23)||half&&!hour)return null
+ if(half)hour=hour%12+(half==='p'?12:0)
+ return String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')
+}

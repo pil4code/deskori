@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {Bell,Clock3,FolderCog,Keyboard,Palette,Power,ShieldCheck,Timer} from 'lucide-react'
-import {act,confirmAction,pop,rpc,settings,toast,useHub} from './bridge'
+import {act,confirmAction,pop,rpc,settings,toast,useHub,testAlert} from './bridge'
 import {AsyncButton,Button,Modal,PageTitle,PanelTitle,Segments,Setting,Toggle,Tool} from './shared'
 import {Colors} from './Gaming'
 import {HotkeySettings} from './Tools'
@@ -42,7 +42,7 @@ export function SettingsPage(){
       <Setting label="In-app search"><kbd>Ctrl K</kbd></Setting>
     </section>
     <section className="panel">
-      <PanelTitle title="Notifications" icon={Bell}><Button small onClick={()=>act('banner.test')}>Send test alert</Button></PanelTitle>
+      <PanelTitle title="Notifications" icon={Bell}><Button small onClick={testAlert}>Send test alert</Button></PanelTitle>
       <Toggle label="Show banners" sub="In-app while focused, Windows tray alerts in the background." value={p.banners} onChange={banners=>settings({banners})}/>
       <Toggle label="Quiet mode" sub="Keep alerts in the Deskori inbox without banners." value={p.quiet} onChange={quiet=>settings({quiet})}/>
       <Toggle label="Device changes" sub="Notify when hardware is added or removed." value={p.deviceAlerts} onChange={deviceAlerts=>settings({deviceAlerts})}/>

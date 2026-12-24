@@ -112,6 +112,11 @@ internal static class Displays
         return EnumDisplayDevicesW(id, 0, ref monitor, 1) ? Instance(monitor.DeviceId) : "";
     }
 
+    private static readonly HashSet<string> Silent = []; // guarded by Gate
+
+    private static int? Level(string id) => OnMonitor<int?>(id, h => GetMonitorBrightness(h, out var low, out var now, out var high) && high > low
+        ? (int)Math.Round((now - low) * 100d / (high - low)) : null, null);
+
     public static DisplayInfo[] Read()
     {
         lock (Gate)
@@ -139,13 +144,38 @@ internal static class Displays
                     if (mode.BitsPerPel == current.BitsPerPel && mode.Width >= 800 && mode.Height >= 600) modes.Add(new(mode.Width, mode.Height, mode.Frequency));
                 modes.Add(new(current.Width, current.Height, current.Frequency));
                 int? level = panels.FirstOrDefault(p => Matches(p, instance))?["CurrentBrightness"] is byte b ? b : null;
-                level ??= OnMonitor<int?>(id, h => GetMonitorBrightness(h, out var low, out var now, out var high) && high > low
-                    ? (int)Math.Round((now - low) * 100d / (high - low)) : null, null);
+                level ??= Level(id);
+                // A monitor stays silent for a moment after a command. Ask again, unless it did not answer last time either.
+                string key = instance.Length > 0 ? instance : id;
+                for (int tries = 0; level == null && tries < 5 && !Silent.Contains(key); tries++)
+                {
+                    Thread.Sleep(150);
+                    level = Level(id);
+                }
+                if (level != null) Silent.Remove(key);
+                else Silent.Add(key); // off, or without DDC/CI: do not wait for it every time
                 result.Add(new(id, name, (adapter.StateFlags & 4) != 0, new(current.Width, current.Height, current.Frequency),
                     [.. modes.OrderByDescending(m => m.Width * m.Height).ThenByDescending(m => m.Width).ThenByDescending(m => m.Hz)], level));
             }
             foreach (var item in names.Concat(panels)) item.Dispose();
             return [.. result.OrderByDescending(d => d.Primary)];
+        }
+    }
+
+    /// <summary>Sets a level and makes sure the monitor really followed. Slower, for changes nobody is watching.</summary>
+    public static void EnsureBrightness(string id, int level)
+    {
+        for (int tries = 0; ; tries++)
+        {
+            SetBrightness(id, level);
+            int? now = null;
+            for (int reads = 0; reads < 8 && now == null; reads++)
+            {
+                Thread.Sleep(150);
+                lock (Gate) now = Level(id);
+            }
+            // Built-in panels are not read this way, and some monitors round to their own steps.
+            if (now == null || Math.Abs(now.Value - level) <= 2 || tries == 3) return;
         }
     }
 

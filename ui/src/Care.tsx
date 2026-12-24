@@ -22,12 +22,12 @@ function Cleanup(){
    const bin=chosen.some(i=>i.key==='bin')
    confirmAction('Clean '+capacity(total)+'?',chosen.map(i=>i.name).join(', ')+' will be permanently deleted.'+(bin?' Files in the Recycle Bin cannot be restored afterwards.':'')+' Files in use are skipped.','Clean up',async()=>{
      const done=await rpc<{bytes:number;files:number}>('care.clean',{keys:chosen.map(i=>i.key)})
-     toast(capacity(done.bytes)+' freed',done.files.toLocaleString('en-US')+' files removed');void load()
+     toast(capacity(done.bytes)+' freed',done.files.toLocaleString('en-US')+(done.files===1?' file removed':' files removed'));void load()
    },true)
  }
  return <>
   <section className="panel">
-   <PanelTitle title="Clean up" icon={Eraser}><Button tone="primary" small disabled={!chosen.length} onClick={clean}>{chosen.length?'Clean '+capacity(total):'Nothing selected'}</Button></PanelTitle>
+   <PanelTitle title="Clean up" icon={Eraser}><Button tone="primary" small disabled={!chosen.length} onClick={clean}>{chosen.length?'Clean '+capacity(total):picked.length?'Nothing to clean':'Nothing selected'}</Button></PanelTitle>
    {error?<Failed error={error} retry={load}/>:!data?<Loading label="Measuring"/>:data.map(i=><div className="listRow" key={i.key}>
      <CheckCircle done={picked.includes(i.key)} label={'Include '+i.name} onClick={()=>pick(p=>p.includes(i.key)?p.filter(k=>k!==i.key):[...p,i.key])}/>
      <div className="grow"><h3>{i.name}</h3><p>{i.detail}</p></div><span className="amount">{i.files?capacity(i.bytes):'Empty'}</span></div>)}

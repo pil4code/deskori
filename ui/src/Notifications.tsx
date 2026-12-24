@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from 'react'
 import {AlarmClock,Bell,BellOff,Check,CheckCheck,Clock3,Inbox as InboxIcon,Monitor,PlugZap,RefreshCw,ShieldCheck,Timer,X} from 'lucide-react'
-import {act,confirmAction,report,rpc,settings,useHub} from './bridge'
+import {act,confirmAction,report,rpc,settings,useHub,testAlert} from './bridge'
 import {when} from './format'
 import type {Inbox} from './types'
 import {BadgeIcon,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,Segments,Tool} from './shared'
@@ -58,7 +58,7 @@ export function NotificationsPage(){
   {tab==='system'?<SystemInbox/>:
    <section className="panel">
     <PanelTitle title={tab==='all'?'Recent activity':'Unread alerts'}>{tab==='all'&&state.alerts.some(a=>a.read)&&<Button tone="quiet" small onClick={()=>confirmAction('Clear read notifications?', 'Unread alerts and reminder schedules will stay in place.','Clear read',()=>rpc('alert.clear'),true)}>Clear read</Button>}</PanelTitle>
-    {!items.length&&<Empty icon={InboxIcon} title="All caught up" sub="New alerts will appear here."><Button icon={Bell} onClick={()=>act('banner.test')}>Send test alert</Button></Empty>}
+    {!items.length&&<Empty icon={InboxIcon} title="All caught up" sub="New alerts will appear here."><Button icon={Bell} onClick={testAlert}>Send test alert</Button></Empty>}
     {items.map(item=>{
       const r=state.reminders.find(r=>item.related===r.id&&!r.done)
       const reminder=item.kind==='reminder'

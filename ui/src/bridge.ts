@@ -115,3 +115,11 @@ export function init(){
   if(!isPanel)void act('visit',{page:'home'}) // after a reload Windows may still remember another page
   rpc('init').catch(e=>update({problem:e.message}))
 }
+
+export async function testAlert(){
+ const {quiet,banners}=current.state.settings
+ try{
+   await rpc('banner.test')
+   if(quiet||!banners)toast('Test alert added to Notifications','No banner, because '+(quiet?'quiet mode is on.':'banners are turned off in Settings.'))
+ }catch(e){report(e)}
+}

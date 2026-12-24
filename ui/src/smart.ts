@@ -120,5 +120,5 @@ export function convert(text:string):{value:number;label:string}|null{
  const from=Object.hasOwn(units,m[2].toLowerCase())?units[m[2].toLowerCase()]:null,to=Object.hasOwn(units,m[3].toLowerCase())?units[m[3].toLowerCase()]:null,n=+m[1].replace(/,/g,'')
  if(!from||!to||from[0]!==to[0]||n<0&&from[0]!=='heat')return null
  const value=from[0]==='heat'?from[1]===to[1]?n:to[1]?n*9/5+32:(n-32)*5/9:n*from[1]/to[1]
- return Number.isFinite(value)?{value:+value.toPrecision(6),label:to[2]}:null
+ return Number.isFinite(value)?{value:+value.toPrecision(12),label:Math.abs(value)===1?to[2].replace(/(day|week|cup)s$/,'$1'):to[2]}:null
 }

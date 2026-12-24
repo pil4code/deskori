@@ -44,7 +44,7 @@ export function PlanSelector(){
  const {sample,info,state}=useHub()
  const active=sample?.scheme??info?.plans.find(p=>p.current)?.id
  if(!info?.plans.length)return <Tool tool="plans">Power options</Tool>
- return <select value={active??''} aria-label="Active power plan" disabled={Boolean(state.active?.scheme)} onChange={e=>act('power',{id:e.target.value},'Power plan changed')}>
+ return <select value={active??''} aria-label="Active power plan" disabled={Boolean(state.active?.scheme)} title={state.active?.scheme?'The active profile sets the power plan. Restore it first.':undefined} onChange={e=>act('power',{id:e.target.value},'Power plan changed')}>
     {info.plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
  </select>
 }

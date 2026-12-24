@@ -1,6 +1,7 @@
 import {test,expect,type Page} from '@playwright/test'
 import {mkdirSync} from 'node:fs'
 import {calculate,convert,parseReminder} from '../src/smart'
+import {readTime} from '../src/format'
 
 // The presentation fixture is test-only. It never ships with the native release.
 // Native data, storage and timer handling are tested in the Windows and Core checks.
@@ -405,12 +406,31 @@ test('profile editor, notification consent and quick access',async({page})=>{
  expect(errors).toEqual([])
 })
 
+test('times follow the 24-hour setting and focus moves on after deleting',async({page})=>{
+ for(const [text,value] of [['17:30','17:30'],['5:30 pm','17:30'],['5pm','17:00'],['12 am','00:00'],['0930','09:30'],['25:00',null],['5',null],['13 pm',null],['noon',null]] as [string,string|null][])expect(readTime(text),text).toBe(value)
+ const errors=await start(page)
+ await page.keyboard.press('Control+r')
+ const field=page.getByLabel('Time',{exact:true})
+ await field.fill('half past');await page.getByPlaceholder('What should').fill('Tea')
+ await nav(page,'Set reminder')
+ expect(await sent(page,'reminder.save')).toHaveLength(0)
+ await field.fill('11:45 pm');await field.press('ArrowUp')
+ await expect(field).toHaveValue('11:50 PM')
+ await nav(page,'Set reminder')
+ await expect.poll(async()=>new Date((await sent(page,'reminder.save'))[0]?.due).getMinutes()).toBe(50)
+ await nav(page,'Clipboard')
+ await page.getByRole('button',{name:'Delete text'}).first().focus()
+ await page.evaluate(()=>(window as any).send('clips',[{id:'c1',text:'left',length:4,at:new Date().toISOString(),pinned:false,app:null}]))
+ await expect.poll(()=>page.evaluate(()=>document.activeElement?.tagName+' '+(document.activeElement?.closest('.clipRow')?'row':''))).toBe('BUTTON row')
+ expect(errors).toEqual([])
+})
+
 test('search converts units and rules set levels',async({page})=>{
- for(const [text,value,label] of [['10 km in miles',6.21371,'mi'],['72f to c',22.2222,'°C'],['-40 c in f',-40,'°F'],['1,500 g to kg',1.5,'kg'],['6 ft in cm',182.88,'cm'],['100 km/h to mph',62.1371,'mph'],['90 min in hours',1.5,'h'],['5 in in cm',12.7,'cm']] as [string,number,string][])expect(convert(text),text).toEqual({value,label})
+ for(const [text,value,label] of [['10 km in miles',6.21371192237,'mi'],['72f to c',22.2222222222,'°C'],['1 mile in mm',1609344,'mm'],['24 hours in days',1,'day'],['-40 c in f',-40,'°F'],['1,500 g to kg',1.5,'kg'],['6 ft in cm',182.88,'cm'],['100 km/h to mph',62.1371192237,'mph'],['90 min in hours',1.5,'h'],['5 in in cm',12.7,'cm']] as [string,number,string][])expect(convert(text),text).toEqual({value,label})
  for(const text of ['10 km in kg','10 km','call in 10 min','-5 km in m','5 constructor in m','movie in 2 hours'])expect(convert(text),text).toBeNull()
  const errors=await start(page)
  await page.keyboard.press('Control+k');await page.keyboard.type('10 km in miles')
- await expect(page.getByRole('dialog').getByRole('option').first()).toContainText('= 6.21371 mi')
+ await expect(page.getByRole('dialog').getByRole('option').first()).toContainText('= 6.2137 mi')
  await page.keyboard.press('Escape')
  await nav(page,'Automation');await nav(page,'Create a rule')
  await page.getByPlaceholder('For example, Game time').fill('Evening')

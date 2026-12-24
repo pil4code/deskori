@@ -1,3 +1,4 @@
+import {readTime,time} from './format'
 import {useEffect,useId,useLayoutEffect,useRef,useState, type CSSProperties,type ReactNode,type ButtonHTMLAttributes} from 'react'
 import {ArrowUpRight, Check, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Search, Trash2, X, type LucideIcon} from 'lucide-react'
 import {act,close,dismiss,go,markUnsaved,mayLeave,openTool,report,snapshot,update,useHub} from './bridge'
@@ -146,6 +147,21 @@ export function Chart({series,color,large=false,max=100}:{series:number[];color:
    <path d={line+' L'+w+' '+h+' L0 '+h+' Z'} fill={'url(#'+id+')'}/>
    <path d={line} fill="none" stroke={color} strokeWidth={large?2.3:1.9} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
  </svg>
+}
+/** The browser's own time field ignores the 24-hour setting, so this one reads and shows times itself. */
+export function TimeField({value,set}:{value:string;set:(value:string)=>void}){
+ const {state:{settings:{use24Hour}}}=useHub()
+ const [draft,setDraft]=useState<string|null>(null)
+ const input=useRef<HTMLInputElement>(null)
+ const [h,m]=value.split(':').map(Number),shown=value?time(new Date(2026,0,1,h,m),use24Hour):''
+ useEffect(()=>{setDraft(d=>d!==null&&readTime(d)===(value||null)?d:value?null:d)},[value])
+ useEffect(()=>{input.current?.setCustomValidity(readTime(draft??shown)?'':use24Hour?'Enter a time such as 17:30.':'Enter a time such as 5:30 PM.')},[draft,shown,use24Hour])
+ return <input ref={input} required autoComplete="off" maxLength={11} placeholder={use24Hour?'17:30':'5:30 PM'} value={draft??shown}
+   onChange={e=>{setDraft(e.target.value);set(readTime(e.target.value)??'')}} onBlur={()=>{if(value)setDraft(null)}}
+   onKeyDown={e=>{if(!value||e.key!=='ArrowUp'&&e.key!=='ArrowDown')return
+     e.preventDefault();markUnsaved(true)
+     const total=(h*60+m+(e.key==='ArrowUp'?5:1435))%1440
+     setDraft(null);set(String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0'))}}/>
 }
 export function CheckCircle({done,label,onClick}:{done:boolean;label:string;onClick:()=>void}){
  return <button type="button" role="checkbox" className="checkCircle" aria-checked={done} aria-label={label} title={label} onClick={onClick}>{done&&<Check size={13} strokeWidth={3}/>}</button>

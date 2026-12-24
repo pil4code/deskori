@@ -117,12 +117,13 @@ export function SoundPage(){
     </div>
     <section className="panel">
      <PanelTitle title="App mixer"><span className="meta">Default output</span></PanelTitle>
-     {!audio?<Loading/>:audio.sessions.length?audio.sessions.map(s=><ChannelRow item={s} key={s.id}/>):<Empty compact icon={Music2} title="No audio sessions" sub="Apps appear here when they use your default output."/>}
+     {!audio?<Loading/>:audio.sessions.length?audio.sessions.map(s=><ChannelRow item={s} key={s.id}/>):audio.error?<p>{audio.error}</p>:<Empty compact icon={Music2} title="No audio sessions" sub="Apps appear here when they use your default output."/>}
     </section>
     <section className="panel">
       <PanelTitle title="All sound devices"><span className="count">{audio?.devices.length??0}</span></PanelTitle>
       {audio?.devices.map(d=><ChannelRow item={d} key={d.id}/>)}
-      {audio&&!audio.devices.length&&<Empty compact icon={Headphones} title="No active audio devices"/>}
+      {audio?.error&&!audio.devices.length&&<p>{audio.error}</p>}
+      {audio&&!audio.error&&!audio.devices.length&&<Empty compact icon={Headphones} title="No active audio devices"/>}
     </section>
    </div>
  </>

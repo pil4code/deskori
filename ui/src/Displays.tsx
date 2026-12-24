@@ -1,16 +1,17 @@
 import {useEffect,useRef,useState} from 'react'
 import {Monitor,MonitorCog,Moon,Sun} from 'lucide-react'
 import {act,close,pop,report,rpc,toast,useHub} from './bridge'
-import {Button,Empty,Loading,Modal,PageTitle,PanelTitle,Tool} from './shared'
+import {Button,Empty,Failed,Loading,Modal,PageTitle,PanelTitle,Tool} from './shared'
 import {Range} from './Sound'
 import type {Display,DisplayMode} from './types'
 
 export function useDisplays(){
  const {displayRevision}=useHub()
  const [list,set]=useState<Display[]|null>(null)
- const load=()=>rpc<Display[]>('display.list').then(set).catch(e=>{set(v=>v??[]);report(e)})
+ const [error,setError]=useState('')
+ const load=()=>rpc<Display[]>('display.list').then(v=>{setError('');set(v)}).catch(e=>setError(e instanceof Error?e.message:'Windows did not answer.'))
  useEffect(()=>{void load()},[displayRevision])
- return {list,load}
+ return {list,load,error}
 }
 export function Brightness({display:d}:{display:Display}){
  const [level,setLevel]=useState(d.brightness??0)
@@ -61,11 +62,11 @@ function DisplayPanel({display:d,load}:{display:Display;load:()=>Promise<unknown
  </section>
 }
 export function DisplaysPage(){
- const {list,load}=useDisplays()
+ const {list,load,error}=useDisplays()
  return <>
   <PageTitle title="Displays" sub="Brightness, resolution and refresh rate for each screen."><Tool tool="night" icon={Moon}>Night light</Tool><Tool tool="display" icon={MonitorCog}>Display settings</Tool></PageTitle>
   <div className="stack">
-   {!list?<section className="panel"><Loading label="Reading displays"/></section>:list.length?list.map(d=><DisplayPanel key={d.id} display={d} load={load}/>):
+   {error?<section className="panel"><Failed error={error} retry={load}/></section>:!list?<section className="panel"><Loading label="Reading displays"/></section>:list.length?list.map(d=><DisplayPanel key={d.id} display={d} load={load}/>):
      <section className="panel"><Empty icon={Monitor} title="No displays found"><Button onClick={()=>{void load();toast('Checking again')}}>Try again</Button></Empty></section>}
   </div>
  </>

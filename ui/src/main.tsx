@@ -43,11 +43,11 @@ const routes:Route[]=[
  {key:'automation',label:'Automation',icon:Workflow,view:AutomationPage,keywords:'rules schedule automatic when app opens'},
  {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks'},
  {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
- {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook'},
+ {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
  {key:'clipboard',label:'Clipboard',icon:ClipboardList,view:ClipboardPage,keywords:'copy paste history text'},
  {key:'tools',label:'Tools',icon:Wrench,view:ToolsPage,keywords:'screenshot capture color picker app launcher shortcuts'},
  {key:'alerts',label:'Notifications',icon:Bell,view:NotificationsPage,keywords:'alerts inbox windows'},
- {key:'settings',label:'Settings',icon:Settings,view:SettingsPage,keywords:'appearance dark mode theme startup preferences hotkey'},
+ {key:'settings',label:'Settings',icon:Settings,view:SettingsPage,keywords:'appearance dark mode theme startup preferences hotkey backup restore export import accent color 24-hour time clock tray quit banners licenses'},
 ]
 
 function NavLink({route}:{route:Route}){
@@ -127,8 +127,8 @@ function Finder({add=false}:{add?:boolean}){
    ['Game Mode','gaming',Gamepad2],['Startup apps','startup',Keyboard],['Graphics settings','graphics',Monitor],
  ]
  const actions:Command[]=[
-   {name:runtime.awake?'Allow sleep':'Keep PC awake',icon:Coffee,run:()=>{close();void act('awake',{value:!runtime.awake})},hint:'Toggle'},
-   {name:state.settings.quiet?'Resume alerts':'Quiet mode',icon:BellOff,run:()=>{close();void settings({quiet:!state.settings.quiet})},hint:'Toggle'},
+   {name:runtime.awake?'Turn off keep awake':'Keep PC awake',keywords:'keep pc awake allow sleep caffeine',icon:Coffee,run:()=>{close();void act('awake',{value:!runtime.awake})},hint:'Toggle'},
+   {name:state.settings.quiet?'Turn off quiet mode':'Quiet mode',keywords:'quiet mode resume alerts mute banners do not disturb',icon:BellOff,run:()=>{close();void settings({quiet:!state.settings.quiet})},hint:'Toggle'},
    {name:'Screenshot an area',icon:Crop,run:()=>{close();capture(true).catch(report)},hint:'Tool'},
    {name:'Pick a color',icon:Pipette,run:()=>{close();pickColor().catch(report)},hint:'Tool'},
    ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
@@ -146,7 +146,7 @@ function Finder({add=false}:{add?:boolean}){
  const smart:Command[]=[]
  const sum=add?null:calculate(query)
  const converted=add?null:convert(query)
- if(converted){const text=converted.value.toLocaleString('en-US',{maximumFractionDigits:8});smart.push({name:'= '+text+' '+converted.label,icon:Calculator,run:()=>{close();void copy(String(converted.value))},hint:'Copy result'})}
+ if(converted){const text=converted.value.toLocaleString('en-US',Math.abs(converted.value)<1?{maximumSignificantDigits:5}:{maximumFractionDigits:4});smart.push({name:'= '+text+' '+converted.label,icon:Calculator,run:()=>{close();void copy(String(converted.value))},hint:'Copy result'})}
  if(sum!==null){const text=sum.toLocaleString('en-US',{maximumFractionDigits:10});smart.push({name:'= '+text,icon:Calculator,run:()=>{close();void copy(String(sum))},hint:'Copy result'})}
  const typed=add?null:parseReminder(query)
  const reminder:Command[]=typed?[{name:(typed.exact?'Remind me: ':'New reminder: ')+typed.title,icon:AlarmClock,hint:when(typed.due.getTime(),state.settings.use24Hour),run:()=>{
@@ -190,6 +190,29 @@ function Overlay(){
   default:return null
  }
 }
+/** When the focused button disappears, for example after deleting a row, continue at its neighbour. */
+function useKeepFocus(){
+ const path=useRef<{parent:Element;index:number}[]>([]),last=useRef<Element|null>(null)
+ useEffect(()=>{
+   function focus(e:FocusEvent){
+     const el=e.target as Element
+     if(!el.closest('main')||el.closest('dialog')||el.tagName==='MAIN')return
+     last.current=el;path.current=[]
+     for(let child=el;child.parentElement&&child.tagName!=='MAIN';child=child.parentElement)path.current.push({parent:child.parentElement,index:[...child.parentElement.children].indexOf(child)})
+   }
+   document.addEventListener('focusin',focus)
+   return ()=>document.removeEventListener('focusin',focus)
+ },[])
+ useEffect(()=>{
+   const el=last.current
+   if(!el||el.isConnected&&!(el as HTMLButtonElement).disabled||document.activeElement!==document.body||snapshot().dialog)return
+   last.current=null
+   const usable='button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]'
+   const near=path.current.find(p=>p.parent.isConnected&&p.parent.closest('main')),row=near?.parent.children[Math.min(near.index,near.parent.children.length-1)]
+   const next=row?.matches(usable)?row:row?.querySelector(usable)
+   ;((next??document.querySelector('main')) as HTMLElement|null)?.focus({preventScroll:!next})
+ })
+}
 function App(){
  const {page,collapsed,state,loaded,problem,dialog,dialogId}=useHub()
  const prefs=state.settings
@@ -219,11 +242,12 @@ function App(){
    window.addEventListener('keydown',key)
    return ()=>window.removeEventListener('keydown',key)
  },[])
+ useKeepFocus()
  if(!loaded)return <div className="splash"><img src={logo} alt="Deskori"/>{problem?<><p>{problem}</p><Button onClick={()=>location.reload()}>Retry</Button></>:<Loading label="Opening Deskori"/>}</div>
  if(isPanel)return <><TrayView/><Message/></>
  const View=routes.find(r=>r.key===page)?.view??Home
  return <div className={'shell'+(collapsed?' collapsed':'')}>
-    <Sidebar/><div className="workspace"><TitleBar/><main><div key={page} className={'content '+page+'Page'}><View/></div></main></div>
+    <Sidebar/><div className="workspace"><TitleBar/><main tabIndex={-1}><div key={page} className={'content '+page+'Page'}><View/></div></main></div>
     <Overlay key={dialogId}/>{!dialog&&<Message/>}
  </div>
 }
