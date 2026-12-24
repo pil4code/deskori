@@ -134,6 +134,27 @@ internal sealed partial class MainWindow
         Check(store.Current.Settings.Quiet, "quiet mode stays while another rule needs it");
         UndoRule(store.Current.Holds[0]);
         Check(!store.Current.Settings.Quiet, "automation rule undone");
+        // Being away and the battery are simulated, everything after that is real.
+        Commit(new Workspace { Rules = [new("away", "Away", true, "away", "1", "quiet", Undo: true), new("rest", "Rest", true, "away", "1", "sleep"), new("low", "Low", true, "battery", "20", "quiet", Undo: true)] });
+        double gone = 58;
+        int battery = 60;
+        (secondsAway, batteryLevel) = (() => gone, () => battery);
+        lastAway = 0; lastCharge = -1;
+        CheckPresence(0); CheckPresence(0);
+        Check(!store.Current.Settings.Quiet && bedtime == null, "a short break changes nothing");
+        gone = 61; CheckPresence(0);
+        for (int i = 0; i < 30 && bedtime == null; i++) await Task.Delay(50);
+        Check(store.Current.Settings.Quiet && bedtime is { Action: "sleep" }, "stepping away runs its rules");
+        gone = 1; CheckPresence(0);
+        Check(!store.Current.Settings.Quiet && bedtime == null, "coming back undoes them and cancels the sleep timer");
+        battery = 20; CheckPresence(0);
+        for (int i = 0; i < 30 && !store.Current.Settings.Quiet; i++) await Task.Delay(50);
+        Check(store.Current.Settings.Quiet, "a low battery runs its rule");
+        battery = 101; CheckPresence(0);
+        Check(!store.Current.Settings.Quiet && store.Current.Holds.Length == 0, "plugging in undoes it");
+        (secondsAway, batteryLevel) = (Windows.Integration.SecondsAway, Windows.Power.BatteryLevel);
+        Check(secondsAway() >= 0 && batteryLevel() is >= 0 and <= 101, "input and battery are readable");
+        Commit(new Workspace());
         SetClips(ClipHistory.Add(clips.Items, "Encrypted sample", "check", DateTimeOffset.Now));
         clips.Save();
         var reopened = new Windows.Clipboards(directory);

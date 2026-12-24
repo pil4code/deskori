@@ -8,7 +8,7 @@ export type Preferences = {
 }
 export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'|'winLeft'|'winRight'|'winFull'|'winCenter'
 export type WindowLayout={id:string;name:string;saved:string;windows:{app:string;name:string;title:string}[]}
-export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device';value:string;do:'profile'|'quiet'|'loud'|'awake'|'mic'|'volume'|'brightness'|'focus'|'notify';target:string;undo:boolean;days:number[]|null}
+export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device'|'away'|'battery'|'start';value:string;do:'profile'|'quiet'|'loud'|'awake'|'mic'|'volume'|'brightness'|'focus'|'notify'|'layout'|'open'|'sleep';target:string;undo:boolean;days:number[]|null}
 export type Clip={id:string;text:string;length:number;at:string;pinned:boolean;app:string|null;image?:{width:number;height:number;preview:string}|null}
 export type NowPlaying={app:string;title:string;artist:string;playing:boolean;canNext:boolean;canPrevious:boolean;position:number;duration:number;art:string|null}
 export type DisplayMode={width:number;height:number;hz:number}

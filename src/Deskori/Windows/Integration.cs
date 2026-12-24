@@ -81,6 +81,14 @@ internal static class Integration
     [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern int SHFileOperationW(ref FileJob job);
 
+    private struct LastInput { public uint Size, Time; }
+    [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInput info);
+    /// <summary>Seconds since the mouse, keyboard or another input was last used.</summary>
+    public static double SecondsAway()
+    {
+        LastInput last = new() { Size = 8 };
+        return GetLastInputInfo(ref last) ? unchecked((uint)Environment.TickCount - last.Time) / 1000d : 0;
+    }
     public static void TestSound() => System.Media.SystemSounds.Asterisk.Play();
 
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();

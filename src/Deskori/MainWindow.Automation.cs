@@ -27,7 +27,51 @@ internal sealed partial class MainWindow
             nextProcessCheck = time + 3000;
             _ = CheckProcesses();
         }
+        if (time >= nextPresence) CheckPresence(time);
+        if (!started)
+        {
+            started = true;
+            if (!verify) _ = RunRules([.. rules.Where(r => r is { Enabled: true, When: "start" })]);
+        }
     }
+
+    private long nextPresence;
+    private bool started;
+    private double lastAway;
+    private int lastCharge = -1; // unknown, so the first reading is only a baseline
+    private SleepTimer? awayTimer; // started because the person was away, so it ends when they return
+
+    /// <summary>Stepping away and coming back, and the battery level.</summary>
+    private void CheckPresence(long time)
+    {
+        nextPresence = time + 3000;
+        var state = store.Current;
+        bool Watching(string when) => state.Holds.Any(h => h.When == when) || state.Rules.Any(r => r.Enabled && r.When == when);
+        if (awayTimer != null || Watching("away"))
+        {
+            double away = secondsAway();
+            // Read before the change below, so coming back is noticed even when it was short.
+            bool back = away < lastAway;
+            var due = Automation.AwayRules(state.Rules, lastAway, away);
+            lastAway = away;
+            if (back || away < 5)
+            {
+                if (awayTimer != null && bedtime != null && bedtime.Action == awayTimer.Action) CancelBedtime();
+                awayTimer = null;
+                foreach (var hold in state.Holds.Reverse()) if (hold.When == "away" && !hold.Failed) UndoRule(hold);
+            }
+            else if (due.Length > 0) _ = RunRules(due);
+        }
+        else lastAway = double.MaxValue; // a new rule starts with a fresh baseline
+        if (!Watching("battery")) { lastCharge = -1; return; }
+        int charge = batteryLevel();
+        var low = Automation.BatteryRules(state.Rules, lastCharge, charge);
+        lastCharge = charge;
+        if (charge > 100) foreach (var hold in state.Holds.Reverse()) { if (hold.When == "battery" && !hold.Failed) UndoRule(hold); }
+        else if (low.Length > 0) _ = RunRules(low);
+    }
+    private Func<double> secondsAway = Integration.SecondsAway;
+    private Func<int> batteryLevel = Power.BatteryLevel;
 
     private static HashSet<string> ProcessNames()
     {
@@ -149,6 +193,26 @@ internal sealed partial class MainWindow
                     if (state.Clock != null) return;
                     store.Keep(Scheduler.Timer(state, "start", "focus", int.Parse(rule.Target), DateTimeOffset.Now));
                     result = rule.Target + " minute focus session started";
+                    break;
+                case "layout":
+                    var layout = WindowLayouts.Find(state, rule.Target);
+                    if (rule.When == "app") await Task.Delay(2500); // its window needs a moment to appear
+                    var (moved, missing) = await Alone(() => OpenWindows.Restore(layout));
+                    if (moved.Before.Length > 0) windowsBefore = moved.Before;
+                    if (moved.Before.Length == 0) throw new InvalidOperationException(moved.Problems.FirstOrDefault() ?? "None of its windows are open.");
+                    result = layout.Name + " layout restored" + (missing.Length > 0 ? $". {missing.Length} not open" : "");
+                    break;
+                case "open":
+                    var app = state.Shortcuts.SingleOrDefault(a => a.Id == rule.Target) ?? throw new InvalidOperationException("That app was removed from your Game hub.");
+                    if (!SteamCatalog.IsTarget(app.Target, out _)) Integration.ValidateExecutable(app.Target);
+                    if (!verify) Integration.Launch(app);
+                    result = app.Name + " opened";
+                    break;
+                case "sleep":
+                    if (bedtime != null) return; // an earlier choice counts
+                    bedtime = SleepTimer.Start("sleep", 5, DateTimeOffset.Now);
+                    if (rule.When == "away") awayTimer = bedtime;
+                    result = rule.When == "away" ? "Your PC goes to sleep in 5 minutes unless you come back" : "Your PC goes to sleep in 5 minutes. Cancel it in Tools or from the tray";
                     break;
                 default: result = rule.Target; break;
             }

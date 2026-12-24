@@ -8,6 +8,13 @@ internal record PowerPlan(Guid Id, string Name, bool Current);
 
 internal static class Power
 {
+    /// <summary>Percent left, or 101 while plugged in or without a battery.</summary>
+    public static int BatteryLevel()
+    {
+        var power = System.Windows.Forms.SystemInformation.PowerStatus;
+        return power.PowerLineStatus != System.Windows.Forms.PowerLineStatus.Offline || power.BatteryLifePercent is < 0 or > 1 ? 101 : (int)Math.Round(power.BatteryLifePercent * 100);
+    }
+
     [DllImport("powrprof.dll")]
     private static extern uint PowerEnumerate(nint root, nint scheme, nint subgroup, int access, uint index, out Guid result, ref uint size);
     [DllImport("powrprof.dll")]

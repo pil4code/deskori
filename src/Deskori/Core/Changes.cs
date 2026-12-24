@@ -109,12 +109,11 @@ public static class Changes
                     throw new InvalidOperationException("Restore your previous settings before editing this profile.");
                 Exists(id == "" || s.Presets.Any(t => t.Id == id));
                 if (command == "preset.delete")
-                    return s with
+                    return Automation.PauseOrphans(s with
                     {
                         Presets = s.Presets.Where(t => t.Id != id).ToArray(),
-                        Shortcuts = s.Shortcuts.Select(t => t.ProfileId == id ? t with { ProfileId = null } : t).ToArray(),
-                        Rules = s.Rules.Select(r => r.Do == "profile" && r.Target == id ? r with { Enabled = false } : r).ToArray()
-                    };
+                        Shortcuts = s.Shortcuts.Select(t => t.ProfileId == id ? t with { ProfileId = null } : t).ToArray()
+                    });
                 var preset = p.Read<Preset>() with { Id = id.Length == 0 ? Workspace.Id() : id, Name = p.Text("name", 50) };
                 if (preset.Color is not ("iris" or "aqua" or "peach" or "pink" or "blue") ||
                     preset.Volume is < 0 or > 100 || preset.Brightness is < 0 or > 100 || preset.MicMute == false)
@@ -132,7 +131,7 @@ public static class Changes
                 return s with { Shortcuts = s.Shortcuts.Select(t => t.Id == id ?
                     t with { Name = name, ProfileId = profile.Length == 0 ? null : profile } : t).ToArray() };
             }
-            case "shortcut.delete": return s with { Shortcuts = s.Shortcuts.Where(t => t.Id != id).ToArray() };
+            case "shortcut.delete": return Automation.PauseOrphans(s with { Shortcuts = s.Shortcuts.Where(t => t.Id != id).ToArray() });
             case "rule.save":
             {
                 Exists(id == "" || s.Rules.Any(r => r.Id == id));

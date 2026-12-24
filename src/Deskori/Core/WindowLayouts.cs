@@ -125,7 +125,7 @@ public static class WindowLayouts
     public static Workspace Delete(Workspace state, string id)
     {
         var item = Find(state, id);
-        return state with { Layouts = [.. state.Layouts.Where(l => l != item)] };
+        return Automation.PauseOrphans(state with { Layouts = [.. state.Layouts.Where(l => l != item)] });
     }
 
     /// <summary>For backups: keeps only what can safely be used.</summary>

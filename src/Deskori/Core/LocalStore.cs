@@ -80,12 +80,12 @@ public sealed class LocalStore
         // The profile in use must stay available so it can be restored.
         if (now.Active is { } active)
             saved = saved with { Presets = [now.Presets.Single(p => p.Id == active.ProfileId), .. saved.Presets.Where(p => p.Id != active.ProfileId)] };
-        bool Orphan(Rule r) => r.Do == "profile" && !saved.Presets.Any(p => p.Id == r.Target);
+        bool Orphan(Rule r) => Automation.Orphan(r, saved);
         return saved with
         {
             Rules = Clean(saved.Rules, r =>
             {
-                // A rule whose profile was deleted stays, switched off, so another profile can be chosen.
+                // A rule whose profile, layout or app was deleted stays, switched off, so another profile can be chosen.
                 var check = Orphan(r) ? r with { Do = "quiet", Target = "" } : r;
                 try { return r.Id != null && Automation.Validate(check, saved) != null; }
                 catch (ArgumentException) { return false; }

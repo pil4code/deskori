@@ -220,6 +220,7 @@ CapturesChecks.Run(Check, Reject);
 Directory.Delete(Path.Combine(junk, "link"));
 Directory.Delete(directory, true);
 WindowsChecks.Run(Check, Reject);
+RuleChecks.Run(Check, Reject);
 HabitsChecks.Run(Check, Reject);
 ClockChecks.Run(Check, Reject);
 TextToolsChecks.Run(Check, Reject);
