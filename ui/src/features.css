@@ -180,3 +180,5 @@ nav[data-below=true]{--below:26px}
 .trayView .panel.habitStrip{flex-wrap:wrap;gap:8px 10px;padding-block:11px;min-height:0}
 .trayView .habitStrip h2{font-size:13px}
 .trayView .habitChips{flex:1 0 100%;justify-content:flex-start}
+.trayView .habitStrip>.button{margin-left:auto;margin-block:-6px}
+.trayView .habitChips{order:1}
