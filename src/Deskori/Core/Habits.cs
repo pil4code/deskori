@@ -65,9 +65,10 @@ public static class Habits
                     return s with { Habits = [.. s.Habits, new(Workspace.Id(), name, icon, accent, [plan], [], nudge == "" ? null : nudge, false, Skip(nudge))] };
                 }
                 if (habit.Archived) throw new InvalidOperationException("Restore this habit before you edit it.");
+                // Nor does a new day or goal nudge at once when the time has passed.
                 bool moved = (habit.Nudge ?? "") != nudge;
                 return With(habit with { Name = name, Icon = icon, Accent = accent, Plans = Replan(habit.Plans, plan),
-                    Nudge = nudge == "" ? null : nudge, Nudged = moved ? Skip(nudge) : habit.Nudged });
+                    Nudge = nudge == "" ? null : nudge, Nudged = Skip(nudge) ?? (moved ? null : habit.Nudged) });
             }
             case "habit.tick":
             {
@@ -85,7 +86,7 @@ public static class Habits
                 var oldest = Key(today.AddDays(-KeepDays));
                 var log = new Dictionary<string, int>(habit.Log.Where(e => string.CompareOrdinal(e.Key, oldest) >= 0));
                 if (count == 0) log.Remove(date); else log[date] = count;
-                var next = With(habit with { Log = log });
+                var next = With(habit with { Log = log, Nudged = Skip(habit.Nudge) ?? habit.Nudged }); // unticking late does not nudge at once
                 return day == today && count >= goal && s.Alerts.Any(a => a.Related == id && !a.Read)
                     ? next with { Alerts = s.Alerts.Select(a => a.Related == id ? a with { Read = true } : a).ToArray() } : next;
             }

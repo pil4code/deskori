@@ -1,6 +1,6 @@
 import {useEffect,useRef,useSyncExternalStore} from 'react'
 import {CloudRain,Flame,Headphones,Pause,Play,Radio,Waves,Wind,AudioLines,type LucideIcon} from 'lucide-react'
-import {useHub} from './bridge'
+import {isPanel,useHub} from './bridge'
 import {Button,PanelTitle,Toggle} from './shared'
 import {followTimer,listenSounds,playSounds,setLevel,soundState,type SoundName} from './soundscape'
 import './sounds.css'
@@ -8,12 +8,13 @@ import './sounds.css'
 export const useSounds=()=>useSyncExternalStore(listenSounds,soundState)
 const list:[SoundName,string,LucideIcon][]=[['rain','Rain',CloudRain],['waves','Waves',Waves],['wind','Wind',Wind],['fire','Fireplace',Flame],['brown','Deep noise',AudioLines],['white','Soft noise',Radio]]
 
-/** Sounds start and pause together with a focus session. Lives in the shell, so it works from every page. */
+/** Sounds start and pause together with a focus session. Lives in the shell, so it works from every page.
+ * The tray panel is a second page with its own speaker, so it stays out of this. */
 export function useSoundsFollowTimer(){
  const {state:{clock}}=useHub()
  const running=Boolean(clock?.end&&clock.mode==='focus'),before=useRef(running)
  useEffect(()=>{
-   if(before.current===running)return
+   if(isPanel||before.current===running)return
    before.current=running
    const {follow,levels}=soundState()
    if(follow&&Object.keys(levels).length)playSounds(running)
