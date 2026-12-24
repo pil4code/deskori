@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
-import {AppWindow,Clock3,Pencil,Plug,Plus,Trash2,Workflow} from 'lucide-react'
-import {act,confirmAction,pop,rpc,toast,useHub} from './bridge'
+import {AppWindow,Clock3,Pencil,Plug,Plus,Workflow} from 'lucide-react'
+import {act,pop,rpc,toast,useHub} from './bridge'
 import {time} from './format'
 import {BadgeIcon,Button,Empty,Form,IconButton,Modal,PageTitle,Segments,Switch,Toggle} from './shared'
 import type {Preset,Rule} from './types'
@@ -33,7 +33,7 @@ export function RuleDialog({item}:{item?:Rule}){
  function choose(next:Rule['do']){patch({do:next,target:next==='profile'?presets[0]?.id??'':next==='focus'?'25':''})}
  const picked=r.days??[]
  return <Modal title={item?'Edit rule':'New rule'} wide>
-  <Form submit="Save rule" onSave={async()=>{await rpc('rule.save',r);toast('Rule saved')}} footer={item&&<IconButton icon={Trash2} className="dangerHover" label="Delete rule" onClick={()=>confirmAction('Delete rule?',item.name,'Delete',()=>rpc('rule.delete',{id:item.id}),true)}/>}>
+  <Form submit="Save rule" onSave={async()=>{await rpc('rule.save',r);toast('Rule saved')}} remove={item&&{label:'Delete rule',question:'Delete this rule?',run:()=>rpc('rule.delete',{id:item.id})}}>
    <label className="field">Name<input data-focus required maxLength={60} placeholder="For example, Game time" value={r.name} onChange={e=>patch({name:e.target.value})}/></label>
    <div className="field">When<Segments label="When" items={triggers} value={r.when} set={when=>patch({when,value:when==='time'?'20:00':''})}/></div>
    {r.when==='app'&&<label className="field">App<input required maxLength={120} list="ruleApps" placeholder="steam.exe" value={r.value} onChange={e=>patch({value:e.target.value})}/><datalist id="ruleApps">{running.map(n=><option key={n} value={n}/>)}</datalist><span className="hint">Use the name shown in Performance or Task Manager’s Details tab.</span></label>}

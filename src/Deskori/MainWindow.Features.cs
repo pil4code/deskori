@@ -119,6 +119,7 @@ internal sealed partial class MainWindow
                 LocalStore.Export(store.Current, picker.FileName);
                 return true;
             }
+            case "backup.folder": Integration.OpenFolder(directory); return null;
             case "backup.load":
             {
                 await Task.Yield();
@@ -141,7 +142,7 @@ internal sealed partial class MainWindow
     {
         var now = store.Current;
         var saved = LocalStore.Import(file, now);
-        LocalStore.Export(now, Path.Combine(directory, "before-restore.json"));
+        LocalStore.Export(now, Path.Combine(directory, $"before-restore {DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.json"));
         // Shortcuts belong to this PC and are already registered, so they stay.
         Commit(saved with { Settings = saved.Settings with { Hotkey = now.Settings.Hotkey, Hotkeys = now.Settings.Hotkeys } });
         WatchClipboard(store.Current.Settings.ClipboardHistory);
@@ -180,11 +181,13 @@ internal sealed partial class MainWindow
         picking = true;
         bool shown = Visible && WindowState != FormWindowState.Minimized, front = ActiveForm == this;
         nint before = Integration.Foreground();
+        bool fromPanel = panel != null && before == panel.Handle;
         panel?.Hide();
         try
         {
             if (shown) Opacity = 0;
             await Task.Delay(shown ? 220 : 90); // let the window leave the screen first
+            if (fromPanel) before = Integration.Foreground();
             return await action();
         }
         finally
@@ -315,6 +318,7 @@ internal sealed partial class MainWindow
                 case "mic":
                     var input = (await Task.Run(() => Audio.Read())).Input ?? throw new InvalidOperationException("Connect a microphone first.");
                     await Task.Run(() => Audio.Set("device", input.Id, mute: !input.Muted));
+                    Forget("mic", input.Id);
                     nextAudio = 0;
                     if (!store.Current.Settings.Quiet)
                         tray.ShowBalloonTip(2000, input.Muted ? "Microphone on" : "Microphone muted", input.Name, ToolTipIcon.Info);

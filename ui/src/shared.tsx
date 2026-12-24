@@ -1,6 +1,6 @@
-import {useEffect,useId,useRef,useState, type CSSProperties,type ReactNode,type ButtonHTMLAttributes} from 'react'
-import {ArrowUpRight, Check, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Search, X, type LucideIcon} from 'lucide-react'
-import {act,close,dismiss,go,markUnsaved,openTool,report,snapshot,update,useHub} from './bridge'
+import {useEffect,useId,useLayoutEffect,useRef,useState, type CSSProperties,type ReactNode,type ButtonHTMLAttributes} from 'react'
+import {ArrowUpRight, Check, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Search, Trash2, X, type LucideIcon} from 'lucide-react'
+import {act,close,dismiss,go,markUnsaved,mayLeave,openTool,report,snapshot,update,useHub} from './bridge'
 import type {Page} from './types'
 
 export type ButtonProps=ButtonHTMLAttributes<HTMLButtonElement>&{icon?:LucideIcon;tone?:'primary'|'normal'|'quiet'|'danger'|'glass'|'white';small?:boolean}
@@ -68,7 +68,7 @@ export function Message(){
   <span className="srOnly" role="status">{toast&&!toast.error?spoken:''}</span><span className="srOnly" role="alert">{toast?.error?spoken:''}</span>
   <div ref={box} popover="manual" className={'toast'+(toast?.error?' error':'')}>{toast&&<>
    {toast.error?<CircleAlert size={19}/>:<CircleCheck size={19}/>}
-   <button type="button" className="grow" onClick={()=>{if(toast.target)go(toast.target);update({toast:null})}}>
+   <button type="button" className="grow" onClick={()=>{if(toast.target&&mayLeave())go(toast.target);update({toast:null})}}>
      <strong>{toast.message}</strong>{toast.detail&&<small>{toast.detail}</small>}
    </button>
    <IconButton icon={X} label="Dismiss message" size={14} onClick={()=>update({toast:null})}/></>}
@@ -79,7 +79,8 @@ export function Failed({error,retry}:{error:string;retry:()=>unknown}){return <E
 export function Modal({title,children,wide=false,onClose=dismiss}:{title:string;children:ReactNode;wide?:boolean;onClose?:()=>void}){
  const ref=useRef<HTMLDialogElement>(null)
  const id=useId()
- useEffect(()=>{
+ // Before the messages below, so they always end up above the dialog.
+ useLayoutEffect(()=>{
    const element=ref.current!,opener=document.activeElement as HTMLElement|null
    element.showModal()
    element.querySelector<HTMLElement>('[data-focus]')?.focus()
@@ -93,20 +94,29 @@ export function Modal({title,children,wide=false,onClose=dismiss}:{title:string;
  return <dialog ref={ref} className={wide?'modal wide':'modal'} aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose()}}
    onPointerDown={e=>{pressed.current=outside(e)}} onClick={e=>{if(pressed.current&&outside(e))onClose()}}><div className="modalHead"><h2 id={id}>{title}</h2><IconButton icon={X} label="Close dialog" onClick={onClose}/></div>{children}<Message/></dialog>
 }
-export function Form({children,onSave,submit='Save',danger=false,footer}:{children:ReactNode;onSave:()=>Promise<unknown>;submit?:string;danger?:boolean;footer?:ReactNode}){
- const [busy,setBusy]=useState(false),[error,setError]=useState('')
+export function Form({children,onSave,submit='Save',danger=false,footer,remove}:{remove?:{label:string;question:string;run:()=>Promise<unknown>};children:ReactNode;onSave:()=>Promise<unknown>;submit?:string;danger?:boolean;footer?:ReactNode}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[removing,setRemoving]=useState(false)
+ const field=useRef<HTMLElement|null>(null)
  const {dialog,asking}=useHub()
  useEffect(()=>()=>markUnsaved(false),[])
  // Typing raises input events. Switches, segments and swatches are buttons, so watch those too.
- const pressed=(e:{target:EventTarget})=>{if((e.target as Element).closest('[role=switch],[aria-pressed]'))markUnsaved(true)}
- return <form onInput={()=>markUnsaved(true)} onClick={pressed} onSubmit={async e=>{
+ const pressed=(e:{target:EventTarget})=>{
+   const button=(e.target as Element).closest('[role=switch],[aria-pressed]')
+   if(button&&!button.matches('.segments [aria-pressed=true],.swatch[aria-pressed=true]'))markUnsaved(true)
+ }
+ async function erase(){
+   setBusy(true);setError('')
+   try{await remove!.run();close()}catch(e){setError(e instanceof Error?e.message:'Could not delete this.');setRemoving(false)}finally{setBusy(false)}
+ }
+ return <form onInput={()=>markUnsaved(true)} onClick={pressed} onFocus={e=>{if((e.target as Element).matches('input,textarea,select'))field.current=e.target as HTMLElement}} onSubmit={async e=>{
    e.preventDefault();if(busy)return;setBusy(true);setError('')
    try{await onSave();if(dialog===snapshot().dialog)close()}
    catch(err){setError(err instanceof Error?err.message:'Could not save your changes.');setBusy(false)}
  }}>
    <div className="formBody">{children}{error&&<div className="formError" role="alert">{error}</div>}</div>
-   {asking?<div className="formFoot" role="alertdialog" aria-label="Discard your changes?"><strong className="grow">Discard your changes?</strong><Button autoFocus onClick={()=>update({asking:false})}>Keep editing</Button><Button tone="danger" onClick={close}>Discard</Button></div>:
-   <div className="formFoot">{footer}<span className="grow"/><Button onClick={dismiss}>Cancel</Button><Button disabled={busy} type="submit" tone={danger?'danger':'primary'} icon={busy?LoaderCircle:undefined}>{submit}</Button></div>}
+   {asking?<div className="formFoot" role="alertdialog" aria-label="Discard your changes?"><strong className="grow">Discard your changes?</strong><Button autoFocus onClick={()=>{update({asking:false});field.current?.focus()}}>Keep editing</Button><Button tone="danger" onClick={close}>Discard</Button></div>:
+   removing?<div className="formFoot" role="alertdialog" aria-label={remove!.question}><strong className="grow">{remove!.question}</strong><Button autoFocus onClick={()=>{setRemoving(false);field.current?.focus()}}>Keep it</Button><Button tone="danger" disabled={busy} onClick={erase}>Delete</Button></div>:
+   <div className="formFoot">{remove&&<IconButton icon={Trash2} className="dangerHover" label={remove.label} onClick={()=>setRemoving(true)}/>}{footer}<span className="grow"/><Button onClick={dismiss}>Cancel</Button><Button disabled={busy} type="submit" tone={danger?'danger':'primary'} icon={busy?LoaderCircle:undefined}>{submit}</Button></div>}
  </form>
 }
 export function ConfirmDialog(){

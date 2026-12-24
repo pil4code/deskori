@@ -106,6 +106,14 @@ const createItems:Command[]=[
 ]
 /** "Wi-Fi" and "wifi" should find the same things. */
 const plain=(text:string)=>text.toLowerCase().replace(/[-_’']/g,'')
+/** Names beat hidden keywords, and beginnings beat middles, so Enter opens what was typed. */
+function rank(name:string,keywords:string,q:string){
+ if(!q)return 0
+ if(name.startsWith(q))return 0
+ if(name.includes(' '+q))return 1
+ if((' '+keywords).includes(' '+q))return 2
+ return name.includes(q)?3:4
+}
 function Finder({add=false}:{add?:boolean}){
  const {devices,state,runtime,apps}=useHub()
  const [query,set]=useState(''),[active,select]=useState(0)
@@ -139,9 +147,10 @@ function Finder({add=false}:{add?:boolean}){
  const sum=add?null:calculate(query)
  if(sum!==null){const text=sum.toLocaleString('en-US',{maximumFractionDigits:10});smart.push({name:'= '+text,icon:Calculator,run:()=>{close();void copy(String(sum))},hint:'Copy result'})}
  const typed=add?null:parseReminder(query)
- const reminder:Command[]=typed?[{name:'Remind me: '+typed.title,icon:AlarmClock,hint:when(typed.due.getTime(),state.settings.use24Hour),run:()=>{
+ const reminder:Command[]=typed?[{name:(typed.exact?'Remind me: ':'New reminder: ')+typed.title,icon:AlarmClock,hint:when(typed.due.getTime(),state.settings.use24Hour),run:()=>{
+   if(!typed.exact)return pop({kind:'reminder',title:typed.title,due:typed.due})
    close();rpc('reminder.save',{title:typed.title,due:typed.due.toISOString(),repeat:'none'}).then(()=>toast('Reminder set',when(typed.due.getTime(),state.settings.use24Hour)),report)}}]:[]
- const found=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>{const text=plain(i.name+' '+(i.keywords??''));return words.every(w=>text.includes(w))}).slice(0,40)
+ const found=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>{const text=plain(i.name+' '+(i.keywords??''));return words.every(w=>text.includes(w))}).map((item,at)=>({item,at,rank:rank(plain(item.name),plain(item.keywords??''),q)})).sort((a,b)=>a.rank-b.rank||a.at-b.at).slice(0,40).map(r=>r.item)
  // Someone who starts with "remind me" wants the reminder first. Otherwise real matches win.
  const entries=[...smart,...(/^remind/i.test(query)||!found.length?[...reminder,...found]:[...found,...reminder])]
  useEffect(()=>{results.current?.children[active]?.scrollIntoView({block:'nearest'})},[active])
@@ -167,7 +176,7 @@ function Overlay(){
   case 'rule':return <RuleDialog item={dialog.item}/>
   case 'keepMode':return <KeepModeDialog seconds={dialog.seconds}/>
   case 'confirm':return <ConfirmDialog/>
-  case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title}/>
+  case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title} due={dialog.due}/>
   case 'note':return <NoteDialog item={dialog.item}/>
   case 'preset':return <PresetDialog item={dialog.item}/>
   case 'restore':return <RestoreDialog/>

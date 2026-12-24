@@ -7,6 +7,8 @@ namespace Deskori;
 
 internal sealed partial class MainWindow
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint SendMessageW(nint window, int message, nint wide, nint data);
+
     // This path is compiled out of the release binary. The test only uses our own WebView,
     // a separate data folder, and read-only Windows queries.
     private async Task VerifyAsync()
@@ -143,8 +145,37 @@ internal sealed partial class MainWindow
         await Task.Delay(1500); // real brightness and audio arrive after the page
         await using (var stream = File.Create(Path.Combine(output, "tray.png")))
             await panel!.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
-        Check(await panel.View.CoreWebView2.ExecuteScriptAsync("(e=>e.scrollHeight-e.clientHeight)(document.querySelector('.trayView'))") == "0", "tray panel fits its content");
+        Check(await panel!.View.CoreWebView2.ExecuteScriptAsync("(e=>e.scrollHeight-e.clientHeight)(document.querySelector('.trayView'))") == "0", "tray panel fits its content");
         ClosePanel();
+
+        // Drive the real full-screen picker with mouse messages. Nothing is saved or copied.
+        async Task Drag(int x1, int y1, int x2, int y2)
+        {
+            Form? picker = null;
+            for (int i = 0; i < 50 && picker == null; i++) { await Task.Delay(40); picker = Application.OpenForms.OfType<Windows.ScreenPicker>().FirstOrDefault(f => f.Visible); }
+            if (picker == null) throw new Exception("The screen picker did not open.");
+            nint window = picker.Handle;
+            nint At(int x, int y) => y << 16 | x & 0xFFFF;
+            SendMessageW(window, 0x201, 1, At(x1, y1));
+            SendMessageW(window, 0x200, 1, At(x2, y2));
+            SendMessageW(window, 0x202, 0, At(x2, y2));
+        }
+        var area = Windows.ScreenPicker.PickArea();
+        await Drag(140, 120, 60, 70);
+        using (var picture = await area) Check(picture is { Width: 80, Height: 50 }, "area capture, dragged backwards");
+        var color = Windows.ScreenPicker.PickColor();
+        await Drag(30, 30, 30, 30);
+        Check(await color != null, "color picker returns a pixel");
+        int free = 0;
+        foreach (var (id, key) in Shortcuts.Values)
+            if (Windows.Integration.Register(Handle, id, 0x4007, (uint)key)) { free++; Windows.Integration.Unregister(Handle, id); }
+        stats.Add($"INFO {free} of {Shortcuts.Count} global shortcuts are available");
+
+        // End our own browser process. The page must come back by itself.
+        using (var process = System.Diagnostics.Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId)) process.Kill();
+        for (int i = 0; i < 50 && ready; i++) await Task.Delay(100);
+        for (int i = 0; i < 150 && !ready; i++) await Task.Delay(100);
+        Check(ready && await view.CoreWebView2.ExecuteScriptAsync("Boolean(document.querySelector('.shell'))") == "true", "interface recovers after a browser crash");
         File.WriteAllLines(Path.Combine(output, "checks.txt"), stats);
         Quit();
     }

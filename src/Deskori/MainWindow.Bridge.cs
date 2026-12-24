@@ -171,6 +171,7 @@ internal sealed partial class MainWindow
                     audioRevision++;
                     nextAudio = Environment.TickCount64 + 100;
                 }
+                if (target == "device" && muted != null) Forget("mic", id);
                 break;
             }
             case "settings":
@@ -179,6 +180,7 @@ internal sealed partial class MainWindow
                 bool changeKey = prefs.Hotkey != state.Settings.Hotkey && prefs.Hotkey != hotkey;
                 if (changeKey) Integration.SetHotkey(Handle, prefs.Hotkey);
                 var oldKeys = registered.ToArray();
+                if (prefs.Quiet != state.Settings.Quiet) state = Holds.Forget(state, "quiet"); // the person decided, so rules let go
                 try { SyncHotkeys(prefs.Hotkeys ?? [], state.Settings.Hotkeys ?? []); Commit(state with { Settings = prefs }); }
                 catch
                 {
@@ -210,6 +212,7 @@ internal sealed partial class MainWindow
             case "inbox.dismiss": return await Inbox.Read(dismiss: p.GetProperty("notification").GetUInt32());
             case "awake":
                 Power.KeepAwake(p.GetProperty("value").GetBoolean());
+                Forget("awake");
                 Push("runtime", Runtime());
                 break;
             case "power":

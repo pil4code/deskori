@@ -39,12 +39,22 @@ public sealed class LocalStore
     {
         if (new FileInfo(file).Length > 50_000_000) throw new InvalidDataException("That file is too large to be a Deskori backup.");
         Workspace saved;
+        // Every property has a default, so check that this really is a backup before replacing anything.
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(file));
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+                !new[] { "settings", "notes", "reminders", "presets" }.All(key => root.TryGetProperty(key, out _)))
+                throw new JsonException();
+        }
+        catch (JsonException) { throw new InvalidDataException("That file is not a Deskori backup."); }
         try { saved = Read(file); }
         catch (JsonException) { throw new InvalidDataException("That file is not a Deskori backup."); }
         T[] Clean<T>(T[] items, Func<T, bool> valid) where T : class => items.Where(i => i != null && valid(i)).ToArray();
         saved = saved with
         {
-            Settings = Changes.Validate(saved.Settings),
+            Settings = Changes.Validate(saved.Settings) with { Quiet = now.Settings.Quiet }, // may belong to a profile or rule
             Notes = Clean(saved.Notes, n => n is { Id: not null, Title: not null, Body: not null }),
             Reminders = Clean(saved.Reminders, r => r is { Id: not null, Title: not null, Repeat: "none" or "daily" or "weekly" or "weekdays" }),
             Alerts = Clean(saved.Alerts, a => a is { Id: not null, Kind: not null, Title: not null, Body: not null }),

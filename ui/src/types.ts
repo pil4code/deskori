@@ -44,7 +44,7 @@ export type Dialog =
   | {kind:'search'|'add'|'customize'|'restore'|'steam'|'licenses'}
   | {kind:'rule'; item?:Rule}
   | {kind:'keepMode'; seconds:number}
-  | {kind:'reminder'; item?:Reminder; title?:string}
+  | {kind:'reminder'; item?:Reminder; title?:string; due?:Date}
   | {kind:'note'; item?:Note}
   | {kind:'device';item:Hardware}
   | {kind:'preset';item?:Preset}

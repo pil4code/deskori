@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {ArrowUpRight,BellOff,Bolt,Check,Coffee,FolderPlus,Gamepad2,Gauge,LayoutGrid,MicOff,Monitor,Moon,MoreHorizontal,Pencil,Play,Plus,RotateCcw,Sun,Target,Trash2,Video,Volume2,Zap} from 'lucide-react'
+import {ArrowUpRight,BellOff,Bolt,Check,Coffee,FolderPlus,Gamepad2,Gauge,LayoutGrid,MicOff,Monitor,Moon,MoreHorizontal,Pencil,Play,Plus,RotateCcw,Sun,Target,Video,Volume2,Zap} from 'lucide-react'
 import {act,confirmAction,pop,rpc,toast,useHub} from './bridge'
 import {when} from './format'
 import {AsyncButton,BadgeIcon,Button,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,Toggle,Tool} from './shared'
@@ -18,8 +18,7 @@ export function PresetDialog({item}:{item?:Preset}){
  const [p,set]=useState<Preset>(item??{id:'',name:'',color:'iris',scheme:null,volume:null,micMute:null,quiet:null,keepAwake:true,brightness:null})
  const patch=(change:Partial<Preset>)=>set({...p,...change})
  return <Modal title={item?'Edit profile':'New profile'} wide>
-   <Form submit="Save profile" onSave={async()=>{await rpc('preset.save',p);toast('Profile saved')}} footer={item&&
-    <IconButton label="Delete profile" className="dangerHover" icon={Trash2} onClick={()=>confirmAction('Delete profile?', 'Any linked app shortcuts will remain in your library.', 'Delete',()=>rpc('preset.delete',{id:item.id}),true)}/>}>
+   <Form submit="Save profile" onSave={async()=>{await rpc('preset.save',p);toast('Profile saved')}} remove={item&&{label:'Delete profile',question:'Delete this profile?',run:()=>rpc('preset.delete',{id:item.id})}}>
      <label className="field">Name<input required data-focus placeholder="For example, Game night" value={p.name} onChange={e=>patch({name:e.target.value})} maxLength={50}/></label>
      <Colors value={p.color} set={color=>patch({color})}/>
      <label className="field">Power plan<select value={p.scheme??''} onChange={e=>patch({scheme:e.target.value||null})}>
@@ -64,8 +63,7 @@ export function ShortcutDialog({item}:{item:Shortcut}){
  const {state}=useHub()
  const [name,setName]=useState(item.name),[profile,setProfile]=useState(item.profileId??'')
  return <Modal title="Edit shortcut">
-   <Form onSave={()=>rpc('shortcut.edit',{id:item.id,name,profileId:profile})} footer={
-     <IconButton icon={Trash2} className="dangerHover" label="Remove shortcut" onClick={()=>confirmAction('Remove shortcut?', 'The installed game or app will stay on your PC.', 'Remove',()=>rpc('shortcut.delete',{id:item.id}),true)}/>}>
+   <Form onSave={()=>rpc('shortcut.edit',{id:item.id,name,profileId:profile})} remove={{label:'Remove shortcut',question:'Remove this shortcut? The app stays installed.',run:()=>rpc('shortcut.delete',{id:item.id})}}>
      <label className="field">Display name<input data-focus required maxLength={64} value={name} onChange={e=>setName(e.target.value)}/></label>
      <label className="field">Apply on launch<select value={profile} onChange={e=>setProfile(e.target.value)}>
        <option value="">No profile</option>{state.presets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}

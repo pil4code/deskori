@@ -121,20 +121,18 @@ button.metric:active:not(:disabled),.control:active:not(:disabled){transform:sca
 [data-theme=light] .profileCard .button{color:color-mix(in srgb,var(--ink) 72%,var(--text))}
 .toolPanel .panelTitle{min-height:36px}
 
-/* Control Center sliders: the whole pill is the track and the icon sits inside it. */
-.trayView .sliderRow{position:relative;margin:0;gap:0}
-.trayView .range{height:38px}
-.trayView .range::-webkit-slider-runnable-track{height:38px;border-radius:19px;box-shadow:inset 0 0 0 1px var(--glassEdge);background:linear-gradient(to right,var(--fill) var(--value),var(--track) var(--value))}
-.trayView .range::-webkit-slider-thumb{width:22px;height:38px;margin:0;border-radius:0;background:transparent;box-shadow:none}
-.trayView .range:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:19px}
-.trayView .range:focus-visible::-webkit-slider-thumb{outline:none}
+/* Control Center sliders: the whole pill is the track. */
 .trayView{--fill:rgba(244,244,250,.92);--track:rgba(230,232,255,.13)}
-[data-theme=light] .trayView{--fill:#fff;--track:rgba(61,62,99,.17)}
-.trayView .sliderRow>svg,.trayView .sliderRow>.mute{position:absolute;left:11px;z-index:1;color:#777a8f}
-.trayView .sliderRow>.mute{left:2px;width:36px;height:36px;border-radius:50%}
-.trayView .sliderRow>.mute:hover{background:rgba(120,122,143,.18);color:#6d7086}
-.trayView .sliderRow>svg{pointer-events:none}
-.trayView .brightness .levelValue{position:absolute;right:14px;color:#8b8ea3;pointer-events:none}
+[data-theme=light] .trayView{--fill:var(--accent);--track:rgba(61,62,99,.15)}
+.trayView .sliderRow{margin:0;gap:9px}
+.trayView .sliderRow>.mute{width:34px;height:34px;margin-left:-6px}
+.trayView .brightness>svg{width:28px;margin-right:-1px}
+.trayView .range{height:32px}
+.trayView .range::-webkit-slider-runnable-track{height:32px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line);background:linear-gradient(to right,var(--fill) var(--value),var(--track) var(--value))}
+.trayView .range::-webkit-slider-thumb{width:20px;height:32px;margin:0;border-radius:0;background:transparent;box-shadow:none}
+.trayView .range:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:16px}
+.trayView .range:focus-visible::-webkit-slider-thumb{outline:none}
+.trayView .mutedLevel{--fill:var(--muted)}
 .trayTiles .on span{box-shadow:0 4px 16px color-mix(in srgb,var(--accent) 38%,transparent)}
 
 /* Soft spring motion. The reduced motion setting turns all of it off. */

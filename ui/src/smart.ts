@@ -1,17 +1,21 @@
 /** Small text helpers for search: sums and typed reminders. No code is ever evaluated. */
 export function calculate(text:string):number|null{
- const source=text.toLowerCase().replace(/(\d+(?:\.\d+)?)\s*% of\s*/g,'($1/100)*').replace(/[×x]/g,'*').replace(/÷/g,'/').replace(/,(?=\d{3}(?:\D|$))/g,'').replace(/\s+/g,'')
- if(source.length>80||!/^[-\d.()+*/^%]+$/.test(source)||!/\d.*[-+*/^%].*\d|\d%/.test(source))return null
+ const trimmed=text.trim()
+ // Dates and phone numbers look like subtraction or division but are not.
+ if(/^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$|^\d{3}-\d{4}$|^0\d+[-/]\d|^\d+(-\d+){2,}$/.test(trimmed)||trimmed.includes('@'))return null
+ // "@" stands for "% of", which belongs together before any other operator.
+ const source=trimmed.toLowerCase().replace(/%\s*of\s*/g,'@').replace(/[×x]/g,'*').replace(/÷/g,'/').replace(/,(?=\d{3}(?:\D|$))/g,'').replace(/\s+/g,'')
+ if(source.length>80||!/^[-\d.()+*/^%@]+$/.test(source)||!/\d.*[-+*/^%@].*\d|\d%/.test(source))return null
  let i=0,depth=0
- const fail=()=>{throw new Error('Not a sum')}
+ const fail=():never=>{throw new Error('Not a sum')}
  function atom():number{
    if(source[i]==='('){
      if(++depth>20)fail()
      i++;const v=sum();if(source[i++]!==')')fail();depth--;return percent(v)
    }
-   const m=/^(?:\d+\.?\d*|\.\d+)/.exec(source.slice(i))
-   if(!m)return fail() as never
+   const m=/^(?:\d+\.?\d*|\.\d+)/.exec(source.slice(i))??fail()
    i+=m[0].length
+   if(source[i]==='@'){i++;return +m[0]/100*signed()}
    return percent(+m[0])
  }
  function percent(v:number){if(source[i]==='%'&&!/[\d(.]/.test(source[i+1]??'')){i++;return v/100}return v}
@@ -23,46 +27,72 @@ export function calculate(text:string):number|null{
  }
  function sum():number{
    let v=product()
-   for(;;){const op=source[i];if(op==='+'){i++;v+=product()}else if(op==='-'){i++;v-=product()}else return v}
+   for(;;){
+     const op=source[i];if(op!=='+'&&op!=='-')return v
+     i++
+     // Like a pocket calculator: 200 - 15% takes 15% off 200.
+     const share=/^(\d+\.?\d*|\.\d+)%(?=[-+)]|$)/.exec(source.slice(i))
+     let next:number
+     if(share){i+=share[0].length;next=v*+share[1]/100}else next=product()
+     v=op==='+'?v+next:v-next
+   }
  }
- try{const v=sum();return i===source.length&&Number.isFinite(v)?+v.toPrecision(12):null}catch{return null}
+ try{
+   const v=sum()
+   if(i!==source.length||!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER)return null
+   return +v.toPrecision(15)
+ }catch{return null}
 }
 
 const weekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
-/** Finds a time in text such as "call Sam tomorrow at 5pm". Returns null without both a time and a title. */
-export function parseReminder(text:string,now=new Date()):{title:string;due:Date}|null{
- let rest=' '+text.trim().replace(/^remind me(?: to)?\s+/i,'')+' '
- let due:Date|null=null,day=false,clock=false
+const months='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
+// A time phrase that was not understood. Better no reminder than one at the wrong time.
+const unclear=new RegExp(`\\b(every|each|daily|weekly|monthly|midnight|noon|o'?clock|half past|quarter)\\b|\\bnext (week|month|year)\\b|\\b(\\d{1,2}(st|nd|rd|th)?( of)? (${months})|(${months}) \\d{1,2})\\b|\\b\\d{1,2}[/.]\\d{1,2}\\b|\\b\\d{4}-\\d|\\b\\d{1,2}:\\d\\d\\b|\\b(an?|\\d+) (minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\\b|\\b(and a half|today|tonight|tomorrow|am|pm)\\b|\\bat \\d`,'i')
+export type TypedReminder={title:string;due:Date;exact:boolean}
+/** Finds a time in text such as "call Sam tomorrow at 5pm". "exact" is false when only a day was named. */
+export function parseReminder(text:string,now=new Date()):TypedReminder|null{
+ let rest=' '+text.trim().replace(/^remind me(?: to)?\s+/i,'').replace(/\b([ap])\.m\.?(?=\s|$)/gi,'$1m')+' '
+ let due:Date|null=null,day=false,exact=false,part=''
  const take=(pattern:RegExp)=>{const m=pattern.exec(rest);if(m)rest=rest.replace(m[0],' ');return m}
- const relative=take(/\sin (\d{1,4}|an?) (minutes?|mins?|hours?|hrs?|days?|weeks?)(?=\s)/i)
- if(relative){
-   const n=/^an?$/i.test(relative[1])?1:+relative[1],unit=relative[2].toLowerCase()
-   if(!n)return null
+ const half=take(/\sin half an hour(?=\s)/i)
+ const long=half?null:take(/\sin (\d{1,4}(?:\.5)?|an?) (minutes?|mins?|hours?|hrs?|days?|weeks?)( and a half)?(?:(?: and)? (\d{1,2}) (minutes?|mins?))?(?=\s)/i)
+ if(half||long){
+   const unit=long?.[2][0].toLowerCase()??'m'
+   const n=half?30:(/^an?$/i.test(long![1])?1:+long![1])+(long![3]?.5:0)
+   if(!n||(unit==='d'||unit==='w')&&(n%1||long?.[4]))return null
    due=new Date(now)
-   if(unit[0]==='m')due.setMinutes(due.getMinutes()+n)
-   else if(unit[0]==='h')due.setHours(due.getHours()+n)
-   else {due.setDate(due.getDate()+n*(unit[0]==='w'?7:1));day=true}
+   if(unit==='d'||unit==='w'){due.setDate(due.getDate()+n*(unit==='w'?7:1));day=true}
+   else{due=new Date(+now+(unit==='h'?n*60:n)*60000+(+(long?.[4]??0))*60000);exact=true}
    due.setSeconds(0,0)
  }else{
-   const named=take(/\s(?:on |next )?(today|tonight|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?=\s)/i)?.[1].toLowerCase()
+   const named=take(/\s(?:on |next |this )?(the day after tomorrow|day after tomorrow|today|tonight|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?=\s)/i)?.[1].toLowerCase()
    if(named){
      due=new Date(now);day=true
-     if(named==='tomorrow')due.setDate(due.getDate()+1)
+     if(named.endsWith('after tomorrow'))due.setDate(due.getDate()+2)
+     else if(named==='tomorrow')due.setDate(due.getDate()+1)
      else if(weekdays.includes(named))due.setDate(due.getDate()+((weekdays.indexOf(named)-now.getDay()+7)%7||7))
+     if(named==='tonight')part='night'
      due.setHours(named==='tonight'?20:9,0,0,0)
+     const spoken=take(/\s(?:in the )?(morning|afternoon|evening|night)(?=\s)/i)
+     if(spoken){part=spoken[1].toLowerCase();due.setHours({morning:9,afternoon:15,evening:19,night:20}[part]!,0,0,0)}
    }
  }
- if(!relative||day){
-   const m=take(/\s(?:at )?(\d{1,2})(?::(\d\d))?\s?(am|pm)(?=\s)/i)??take(/\s(?:at )?(\d{1,2}):(\d\d)()(?=\s)/i)??take(/\sat (\d{1,2})()()(?=\s)/i)
+ if(!exact){
+   const m=take(/\s(?:at )?(noon)()()(?=\s)/i)??take(/\s(?:at )?(\d{1,2})(?::(\d\d))?\s?(am|pm)(?=\s)/i)??take(/\s(?:at )?(\d{1,2}):(\d\d)()(?=\s)/i)??take(/\sat (\d{1,2})()()(?=\s)/i)
    if(m){
-     let hour=+m[1];const minute=+(m[2]||0),half=m[3]?.toLowerCase()
-     if(hour>(half?12:23)||minute>59||half&&!hour)return null
-     if(half)hour=hour%12+(half==='pm'?12:0)
-     due??=new Date(now);due.setHours(hour,minute,0,0);clock=true
+     let hour=/noon/i.test(m[1])?12:+m[1]
+     const minute=+(m[2]||0),suffix=m[3]?.toLowerCase()
+     if(hour>(suffix?12:23)||minute>59||suffix&&!hour)return null
+     if(suffix)hour=hour%12+(suffix==='pm'?12:0)
+     else if(part&&part!=='morning'&&hour===12&&part!=='afternoon')return null
+     // "At 5" means the afternoon to nearly everyone. "05:00" stays early.
+     else if(part!=='morning'&&!m[1].startsWith('0')&&(hour>=1&&hour<=7||part&&hour<12))hour+=12
+     due??=new Date(now);due.setHours(hour,minute,0,0);exact=true
+     if(due<=now&&!suffix&&hour<12&&due.toDateString()===now.toDateString())due.setHours(hour+12)
      if(!day&&due<=now)due.setDate(due.getDate()+1)
    }
  }
  const title=rest.replace(/\s+/g,' ').trim()
- if(!due||!title||title.length>160||due<=now||!(relative||day||clock))return null
- return {title:title[0].toUpperCase()+title.slice(1),due}
+ if(!due||!title||title.length>160||due<=now||!day&&!exact||unclear.test(title))return null
+ return {title:title[0].toUpperCase()+title.slice(1),due,exact}
 }

@@ -10,6 +10,7 @@ internal sealed partial class MainWindow
     private DateTime lastRuleTime = DateTime.Now;
     private long nextProcessCheck;
     private bool checkingProcesses;
+    private long nextUndoRetry;
 
     private void AutomationStep(long time)
     {
@@ -44,8 +45,10 @@ internal sealed partial class MainWindow
             if (quitting) return;
             var before = running;
             running = names;
+            bool retry = Environment.TickCount64 >= nextUndoRetry;
+            if (retry) nextUndoRetry = Environment.TickCount64 + 60000;
             foreach (var hold in store.Current.Holds.Reverse())
-                if (hold.When == "app" && !names.Contains(hold.Value)) UndoRule(hold);
+                if ((retry || !hold.Failed) && hold.When == "app" && !names.Contains(hold.Value)) UndoRule(hold);
             if (before == null) return; // apps that were already open do not count as opened
             var opened = names.Except(before, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var rule in Automation.AppRules(store.Current.Rules, opened)) RunRule(rule);
@@ -56,14 +59,16 @@ internal sealed partial class MainWindow
 
     private void DevicesChanged(Hardware[] added, Hardware[] removed, Hardware[] present)
     {
-        foreach (var rule in Automation.DeviceRules(store.Current.Rules, [.. added.Select(d => d.Name)])) RunRule(rule);
+        foreach (var rule in Automation.DeviceRules(store.Current.Rules, [.. added.Select(d => d.Name)]))
+            RunRule(rule, added.First(d => d.Name.Contains(rule.Value, StringComparison.OrdinalIgnoreCase)).Id);
+        nextUndoRetry = 0; // a missing device may be back
         ReleaseDeviceHolds(present);
     }
 
     private void ReleaseDeviceHolds(Hardware[] present)
     {
         foreach (var hold in store.Current.Holds.Reverse())
-            if (hold.When == "device" && !present.Any(d => d.Name.Contains(hold.Value, StringComparison.OrdinalIgnoreCase))) UndoRule(hold);
+            if (hold.When == "device" && !present.Any(d => hold.Device.Length > 0 ? d.Id == hold.Device : d.Name.Contains(hold.Value, StringComparison.OrdinalIgnoreCase))) UndoRule(hold);
     }
 
     /// <summary>Keeping the PC awake ends with the app, so ask again for what is still active after a restart.</summary>
@@ -74,7 +79,7 @@ internal sealed partial class MainWindow
             state.Active is { } active && state.Presets.Any(p => p.Id == active.ProfileId && p.KeepAwake)) Power.KeepAwake(true);
     }
 
-    private void RunRule(Rule rule)
+    private void RunRule(Rule rule, string device = "")
     {
         if (store.Current.Holds.Any(h => h.RuleId == rule.Id)) return; // one device can announce itself more than once
         try
@@ -88,7 +93,7 @@ internal sealed partial class MainWindow
                     var profile = state.Presets.SingleOrDefault(p => p.Id == rule.Target) ?? throw new InvalidOperationException("Its profile was deleted.");
                     if (state.Active != null)
                     {
-                        if (state.Active.ProfileId == rule.Target) return;
+                        if (state.Active.ProfileId == rule.Target) { Join(rule, Holds.Stamp(state.Active), device); return; }
                         throw new InvalidOperationException("Another profile is active. Restore it first.");
                     }
                     profiles.Activate(rule.Target);
@@ -96,7 +101,7 @@ internal sealed partial class MainWindow
                     result = profile.Name + " profile applied";
                     break;
                 case "quiet":
-                    if (state.Settings.Quiet) { Join(rule, ""); return; }
+                    if (state.Settings.Quiet) { Join(rule, "", device); return; }
                     store.Commit(state with { Settings = state.Settings with { Quiet = true } });
                     target = "";
                     result = "Quiet mode is on";
@@ -107,15 +112,15 @@ internal sealed partial class MainWindow
                     result = "Quiet mode is off";
                     break;
                 case "awake":
-                    if (Power.Awake) { Join(rule, ""); return; }
+                    if (Power.Awake) { Join(rule, "", device); return; }
                     Power.KeepAwake(true);
                     target = "";
                     result = "Keeping your PC awake";
                     break;
                 case "mic":
                     var input = Audio.Read().Input ?? throw new InvalidOperationException("No microphone is connected.");
-                    if (input.Muted) { Join(rule, input.Id); return; }
-                    if (rule.Undo) store.Commit(Holds.Add(state, HoldFor(rule, input.Id))); // saved before the change, like a profile
+                    if (input.Muted) { Join(rule, input.Id, device); return; }
+                    if (rule.Undo) store.Commit(Holds.Add(state, HoldFor(rule, input.Id, device))); // saved before the change, like a profile
                     try { Audio.Set("device", input.Id, mute: true); }
                     catch { store.Commit(state); throw; }
                     result = "Microphone muted";
@@ -127,20 +132,27 @@ internal sealed partial class MainWindow
                     break;
                 default: result = rule.Target; break;
             }
-            if (rule.Undo && target != null) store.Commit(Holds.Add(store.Current, HoldFor(rule, target)));
+            if (rule.Undo && target != null) store.Commit(Holds.Add(store.Current, HoldFor(rule, target, device)));
             Tell(rule.Name, result, rule.Do == "quiet");
         }
         catch (Exception e) { Tell(rule.Name + " could not run", e.Message, false); }
     }
 
-    private static Hold HoldFor(Rule rule, string target) => new(rule.Id, rule.Name, rule.When, rule.Value, rule.Do, target);
+    private static Hold HoldFor(Rule rule, string target, string device) =>
+        new(rule.Id, rule.Name, rule.When, rule.Value, rule.Do, target, Device: device);
+
+    /// <summary>Someone changed this by hand, so no rule should change it back later.</summary>
+    private void Forget(string what, string target = "")
+    {
+        if (Holds.Shared(store.Current, what, target)) store.Commit(Holds.Forget(store.Current, what, target));
+    }
 
     /// <summary>The setting is already on. Share it when another rule turned it on, and leave the person's own choice alone.</summary>
-    private void Join(Rule rule, string target)
+    private void Join(Rule rule, string target, string device)
     {
         var state = store.Current;
         if (!Holds.Shared(state, rule.Do, target)) return;
-        store.Commit(rule.Undo ? Holds.Add(state, HoldFor(rule, target)) : Holds.Forget(state, rule.Do, target));
+        store.Commit(rule.Undo ? Holds.Add(state, HoldFor(rule, target, device)) : Holds.Forget(state, rule.Do, target));
     }
 
     private void UndoRule(Hold hold)

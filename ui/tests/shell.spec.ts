@@ -201,7 +201,7 @@ test('search ignores word order and hyphens and finds profiles',async({page})=>{
  await start(page)
  await page.keyboard.press('Control+k')
  const input=page.getByLabel('Search commands')
- for(const [query,result] of [['wifi','Network & storage'],['dark theme','Settings'],['work deep','Deep work profile']]){
+ for(const [query,result] of [['wifi','Network & storage'],['dark theme','Settings'],['work deep','Deep work profile'],['task','Task Manager'],['friday movie','New reminder: Movie']]){
    await input.fill(query)
    await expect(page.getByRole('dialog').getByRole('option').first()).toContainText(result)
  }
@@ -209,15 +209,21 @@ test('search ignores word order and hyphens and finds profiles',async({page})=>{
 
 test('sums and typed reminders are understood, other text is left alone',()=>{
  const sums:[string,number|null][]=[['12*4',48],['(3+4)/2',3.5],['15% of 80',12],['2^10',1024],['-3 + 5',2],['1,250 x 2',2500],['0.1+0.2',0.3],['10 % 3',1],['50%',0.5],
-   ['7',null],['wifi',null],['5/0',null],['(2+3',null],['2+',null],['alert(1)',null],['x',null]]
+   ['7',null],['wifi',null],['5/0',null],['(2+3',null],['2+',null],['alert(1)',null],['x',null],
+   ['100+10%',110],['200 - 15%',170],['1234567*7654321',9449772114007],['9999999*9999999999',null],['100 / 10% of 50',20],['2026-12-24',null],['555-1234',null],['24/12/2026',null],['50%*4',2],['-2^2',-4]]
  for(const [text,value] of sums)expect(calculate(text),text).toBe(value)
  const now=new Date(2026,8,9,14,21,30) // a Wednesday
+ const at=(day:number,hour:number,minute=0)=>new Date(2026,8,day,hour,minute)
  const times:[string,string,Date][]=[
-   ['Call Sam tomorrow at 5pm','Call Sam',new Date(2026,8,10,17)],['remind me to stretch in 10 min','Stretch',new Date(2026,8,9,14,31)],
-   ['gym friday 18:30','Gym',new Date(2026,8,11,18,30)],['wednesday review','Review',new Date(2026,8,16,9)],['water plants at 9am','Water plants',new Date(2026,8,10,9)],
-   ['movie tonight','Movie',new Date(2026,8,9,20)],['pay rent in 2 days at 12 pm','Pay rent',new Date(2026,8,11,12)],['nap in an hour','Nap',new Date(2026,8,9,15,21)]]
- for(const [text,title,due] of times)expect(parseReminder(text,now),text).toEqual({title,due})
- for(const text of ['tomorrow','display settings','buy 5 apples','lunch today at 9am','call at 25:00','photos in 3 folders'])expect(parseReminder(text,now),text).toBeNull()
+   ['Call Sam tomorrow at 5pm','Call Sam',at(10,17)],['remind me to stretch in 10 min','Stretch',at(9,14,31)],['gym friday 18:30','Gym',at(11,18,30)],
+   ['water plants at 9am','Water plants',at(10,9)],['pay rent in 2 days at 12 pm','Pay rent',at(11,12)],['nap in an hour','Nap',at(9,15,21)],
+   ['call Sam at 5','Call Sam',at(9,17)],['call Sam tomorrow at 3','Call Sam',at(10,15)],['call Sam tomorrow at 5 p.m.','Call Sam',at(10,17)],
+   ['dinner tonight at 8','Dinner',at(9,20)],['meeting today at 5','Meeting',at(9,17)],['run tomorrow morning at 7','Run',at(10,7)],['bus tomorrow at 06:15','Bus',at(10,6,15)],
+   ['call mom the day after tomorrow at noon','Call mom',at(11,12)],['call Sam in 2 hours 30 minutes','Call Sam',at(9,16,51)],['call Sam in an hour and a half','Call Sam',at(9,15,51)],
+   ['tea in half an hour','Tea',at(9,14,51)],['dinner tomorrow evening at 8','Dinner',at(10,20)]]
+ for(const [text,title,due] of times)expect(parseReminder(text,now),text).toEqual({title,due,exact:true})
+ for(const [text,title,due] of [['movie tonight','Movie',at(9,20)],['wednesday review','Review',at(16,9)],['dinner tomorrow evening','Dinner',at(10,19)]] as [string,string,Date][])expect(parseReminder(text,now),text).toEqual({title,due,exact:false})
+ for(const text of ['tomorrow','display settings','buy 5 apples','lunch today at 9am','call at 25:00','photos in 3 folders','dentist on 12 March at 3pm','gym every monday at 6pm','trip 12/10 at 5pm','call at 5 and at 6','party tomorrow at midnight'])expect(parseReminder(text,now),text).toBeNull()
 })
 
 test('search creates a typed reminder and copies a result',async({page})=>{
@@ -244,10 +250,33 @@ test('profile brightness is saved and a backup asks before replacing data',async
  expect((await sent(page,'preset.save'))[0]).toMatchObject({name:'Movie',brightness:60})
  await nav(page,'Settings')
  await nav(page,'Restore')
- await expect(page.getByRole('dialog')).toContainText('will be replaced')
+ await expect(page.getByRole('dialog')).toContainText('is replaced by the file')
  expect(await sent(page,'backup.load')).toHaveLength(0)
  await nav(page,'Choose a file')
  await expect.poll(async()=>(await sent(page,'backup.load')).length).toBe(1)
+ expect(errors).toEqual([])
+})
+
+test('messages and deleting never throw away edits',async({page})=>{
+ const errors=await start(page)
+ await page.evaluate(()=>(window as any).send('error','Something failed'))
+ await page.keyboard.press('Control+n')
+ await page.locator('dialog').getByRole('button',{name:'Dismiss message'}).click()
+ await page.getByLabel('Note text').fill('Keep me')
+ await page.evaluate(()=>(window as any).send('banner',{title:'Reminder due',body:'Now'}))
+ await page.locator('dialog .toast button').first().click()
+ await expect(page.getByText('Discard your changes?')).toBeVisible()
+ await page.keyboard.press('Enter')
+ await expect(page.getByLabel('Note text')).toBeFocused()
+ await page.keyboard.press('Escape');await nav(page,'Discard')
+ await nav(page,'Game hub');await nav(page,'Edit Gaming')
+ await page.getByPlaceholder('For example, Game night').fill('Renamed')
+ await nav(page,'Delete profile');await nav(page,'Keep it')
+ await expect(page.getByPlaceholder('For example, Game night')).toHaveValue('Renamed')
+ expect(await sent(page,'preset.delete')).toHaveLength(0)
+ await nav(page,'Delete profile');await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click()
+ await expect.poll(()=>sent(page,'preset.delete')).toEqual([{id:'play'}])
+ await expect(page.getByRole('dialog')).toHaveCount(0)
  expect(errors).toEqual([])
 })
 
@@ -422,6 +451,8 @@ test('tray panel fits, controls media and opens pages in the main window',async(
  await page.setViewportSize({width:384,height:(await sent(page,'panel.size')).at(-1).height})
  expect(await page.locator('.trayView').evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0)
  await page.screenshot({path:'../artifacts/previews/panel.png',animations:'disabled'})
+ await page.evaluate(()=>{const html=document.documentElement;html.dataset.theme='light'})
+ await page.screenshot({path:'../artifacts/previews/panel-light.png',animations:'disabled'})
  await nav(page,'Pause media')
  await expect(page.getByRole('button',{name:'Previous track'})).toBeDisabled()
  expect(await sent(page,'media.control')).toEqual([{action:'toggle'}])

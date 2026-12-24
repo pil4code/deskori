@@ -86,7 +86,8 @@ internal static class Integration
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
     public static nint Foreground() => GetForegroundWindow();
-    public static void Foreground(nint window) { if (window != 0) SetForegroundWindow(window); }
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    public static void Foreground(nint window) { if (window != 0 && IsWindowVisible(window)) SetForegroundWindow(window); }
 
     private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";

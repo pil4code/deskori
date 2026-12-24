@@ -103,6 +103,9 @@ internal static class Displays
     private static bool Matches(ManagementObject item, string instance) => instance.Length > 0 &&
         item["InstanceName"] is string name && name.StartsWith(instance, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Names the monitor itself. Windows can give "DISPLAY1" to another screen after a restart.</summary>
+    public static string Key(string id) => InstanceFor(id) is { Length: > 0 } instance ? instance : id;
+
     private static string InstanceFor(string id)
     {
         var monitor = new Adapter { Size = Marshal.SizeOf<Adapter>() };
@@ -155,9 +158,14 @@ internal static class Displays
             foreach (var panel in Wmi("SELECT * FROM WmiMonitorBrightnessMethods"))
                 using (panel)
                     if (Matches(panel, instance)) { panel.InvokeMethod("WmiSetBrightness", [0u, (byte)level]); return; }
-            if (!OnMonitor(id, h => GetMonitorBrightness(h, out var low, out _, out var high) && high > low &&
-                    SetMonitorBrightness(h, low + (uint)Math.Round((high - low) * level / 100d)), false))
-                throw new InvalidOperationException("This display does not accept brightness changes. Check that DDC/CI is on in its menu.");
+            // Monitors often ignore a command that follows another one too closely, so ask again before giving up.
+            for (int wait = 60; wait <= 480; wait *= 2)
+            {
+                if (OnMonitor(id, h => GetMonitorBrightness(h, out var low, out _, out var high) && high > low &&
+                        SetMonitorBrightness(h, low + (uint)Math.Round((high - low) * level / 100d)), false)) return;
+                Thread.Sleep(wait);
+            }
+            throw new InvalidOperationException("This display does not accept brightness changes. Check that DDC/CI is on in its menu.");
         }
     }
 

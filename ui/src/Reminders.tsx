@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {AlarmClock,CalendarCheck2,CalendarDays,Check,Clock3,ListChecks,Plus,Repeat2,Trash2} from 'lucide-react'
-import {act,confirmAction,pop,rpc,toast,useHub} from './bridge'
+import {act,confirmAction,markUnsaved,pop,rpc,toast,useHub} from './bridge'
 import {parseReminder} from './smart'
 import {dateKey,due,sorted,timeKey,when} from './format'
 import {Button,CheckCircle,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,SearchBox,Segments} from './shared'
@@ -17,12 +17,12 @@ function tomorrow(){
  const d=new Date();d.setDate(d.getDate()+1);d.setHours(9,0,0,0)
  return d
 }
-export function ReminderDialog({item,title:prefill}:{item?:Reminder;title?:string}){
- const initial=item&&new Date(item.due).getTime()>Date.now()?new Date(item.due):future(30)
+export function ReminderDialog({item,title:prefill,due:start}:{item?:Reminder;title?:string;due?:Date}){
+ const initial=item&&new Date(item.due).getTime()>Date.now()?new Date(item.due):start??future(30)
  const [title,setTitle]=useState(item?.title||prefill||'')
  const [date,setDate]=useState(dateKey(initial)),[time,setTime]=useState(timeKey(initial))
  const [repeat,setRepeat]=useState<Reminder['repeat']>(item?.repeat??'none')
- function change(d:Date){setDate(dateKey(d));setTime(timeKey(d))}
+ function change(d:Date){markUnsaved(true);setDate(dateKey(d));setTime(timeKey(d))}
  const use24=useHub().state.settings.use24Hour
  async function save(){
    const value=new Date(date+'T'+time+':00')

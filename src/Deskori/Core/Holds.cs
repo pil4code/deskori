@@ -1,8 +1,9 @@
 namespace Deskori.Core;
 
 /// <summary>A change an automation rule will take back. Saved, so a restart or crash cannot strand it.</summary>
+/// <param name="Device">The device that started the rule. Paired Bluetooth devices keep a second entry while away.</param>
 /// <param name="Target">The microphone ID, or the start time of the profile.</param>
-public record Hold(string RuleId, string Name, string When, string Value, string Do, string Target = "", bool Failed = false);
+public record Hold(string RuleId, string Name, string When, string Value, string Do, string Target = "", bool Failed = false, string Device = "");
 
 public static class Holds
 {

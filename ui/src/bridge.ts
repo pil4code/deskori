@@ -55,7 +55,9 @@ export const markUnsaved=(value:boolean)=>{unsaved=value}
 export const pop = (dialog:Dialog|null)=>{unsaved=false;update({dialog,asking:false})}
 export const close = ()=>pop(null)
 /** Closes the open dialog, or asks first when that would lose typed text. */
-export function dismiss(){if(unsaved)update({asking:true});else close()}
+export function dismiss(){if(mayLeave())close()}
+/** False when an open form has unsaved edits. The form then asks what to do. */
+export function mayLeave(){if(unsaved)update({asking:true});return !unsaved}
 /** The tray panel runs the same bundle in its own small window. */
 export const isPanel=location.hash==='#panel'
 export function go(page:Page){
@@ -103,7 +105,7 @@ export function init(){
       case 'error':toast(data,undefined,true);break
       case 'navigate':
         if(isPanel||current.dialog?.kind==='keepMode')break
-        if(unsaved){update({asking:true});break}
+        if(!mayLeave())break
         if(data==='search') pop({kind:'search'})
         else if(data==='newReminder') pop({kind:'reminder'})
         else go(data)

@@ -7,7 +7,7 @@ internal sealed class ScreenPicker : Form
 {
     private readonly Bitmap shot;
     private readonly bool color;
-    private readonly TaskCompletionSource<Rectangle?> done = new();
+    private readonly TaskCompletionSource<Rectangle?> done = new(TaskCreationOptions.RunContinuationsAsynchronously); // never dispose inside a mouse event
     private Point cursor;
     private Point? from;
 

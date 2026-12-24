@@ -92,6 +92,14 @@ if (args.Contains("--silent-session") && audio.Output != null)
     }
 }
 
+// Repairs brightness by hand after an interrupted run: --brightness=20,86
+if (args.FirstOrDefault(a => a.StartsWith("--brightness=")) is { } wantedLevels)
+{
+    foreach (var (display, level) in displays.Zip(wantedLevels[13..].Split(',').Select(int.Parse))) Displays.SetBrightness(display.Id, level);
+    Thread.Sleep(1000);
+    Console.WriteLine("Brightness now: " + string.Join(", ", Displays.Read().Select(d => d.Brightness)));
+}
+
 // Opt-in only: briefly changes real settings and always puts them back. Never part of the normal checks.
 if (args.Contains("--reversible"))
 {
@@ -99,6 +107,16 @@ if (args.Contains("--reversible"))
     {
         try { change(); verify(); }
         finally { restore(); verifyRestored(); Console.WriteLine("BACK  " + name); }
+    }
+
+    // Never leave a monitor changed because one restore command was missed.
+    void PutBack(string id, int level)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { Displays.SetBrightness(id, level); return; }
+            catch (InvalidOperationException) when (i < 5) { Thread.Sleep(1000); }
+        }
     }
 
     foreach (var display in displays.Where(d => d.Brightness != null))
@@ -112,7 +130,7 @@ if (args.Contains("--reversible"))
             Check(Math.Abs(Now() - wanted) <= 1, name);
         }
         Undo("brightness", () => Displays.SetBrightness(display.Id, level), () => Near(level, "brightness change"),
-            () => Displays.SetBrightness(display.Id, before), () => Near(before, "brightness restored"));
+            () => PutBack(display.Id, before), () => Near(before, "brightness restored"));
     }
 
     var dimmed = displays.Where(d => d.Brightness != null).ToArray();
@@ -124,7 +142,7 @@ if (args.Contains("--reversible"))
         var profiles = new Profiles(store);
         int[] Levels() { Thread.Sleep(700); return [.. dimmed.Select(d => Displays.Read().Single(x => x.Id == d.Id).Brightness ?? -1)]; }
         Undo("brightness profile", () => profiles.Activate("dim"), () => Check(Levels().All(l => Math.Abs(l - 50) <= 1), "profile sets every display"),
-            profiles.Restore, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1) && store.Current.Active == null, "profile restores each display"));
+            () => { try { profiles.Restore(); } catch { foreach (var d in dimmed) PutBack(d.Id, d.Brightness!.Value); throw; } }, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1) && store.Current.Active == null, "profile restores each display"));
     }
 
     if (audio.Output is { Volume: >= 5 } output)

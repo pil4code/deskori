@@ -110,7 +110,8 @@ internal sealed partial class MainWindow : Form
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = lastVisibleState;
         Activate();
-        view.Focus();
+        if (pageMissing) { pageMissing = false; ReplacePage(); }
+        else view.Focus();
         nextAudio = nextSample = 0;
     }
 
@@ -157,6 +158,7 @@ internal sealed partial class MainWindow : Form
     }
 
     /// <summary>The whole browser died. Reminders and rules keep running while a new page is opened.</summary>
+    private bool pageMissing;
     private async void ReplacePage()
     {
         if (quitting || IsDisposed) return;
@@ -168,8 +170,15 @@ internal sealed partial class MainWindow : Form
         Controls.Remove(old);
         Controls.Add(view);
         old.Dispose();
-        try { await Task.Delay(500); if (!quitting) await OpenPage(); }
-        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+        foreach (int wait in new[] { 500, 2000, 5000, 15000 })
+        {
+            await Task.Delay(wait);
+            if (quitting || IsDisposed) return;
+            try { await OpenPage(); pageMissing = false; return; }
+            catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+        }
+        pageMissing = true;
+        tray.ShowBalloonTip(7000, "Deskori could not reopen its window", "Reminders and rules still run. Open Deskori from the tray to try again.", ToolTipIcon.Warning);
     }
 
     private void ClosePanel()
