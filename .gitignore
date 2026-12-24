@@ -18,3 +18,4 @@ ui/playwright-report/
 *.log
 Thumbs.db
 .DS_Store
+*.tsbuildinfo
