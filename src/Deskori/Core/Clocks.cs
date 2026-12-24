@@ -145,6 +145,8 @@ public static class Clocks
             }
             if (next.End != null) body += " It has started again.";
             s = s with { Clocks = s.Clocks with { Timers = s.Clocks.Timers.Select(x => x.Id == t.Id ? next : x).ToArray() } };
+            // Only the latest round stays, or a short one would push every other alert out of the list.
+            if (t.Repeat) s = s with { Alerts = s.Alerts.Where(a => a.Related != t.Id).ToArray() };
             s = s.Notify("clock", t.Name == "" ? Length(t.Seconds) + " timer" : t.Name, body, now, t.Id);
         }
         return s;

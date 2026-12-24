@@ -13,6 +13,7 @@ public sealed class Trends(string folder)
     private readonly string path = Path.Combine(folder, "trends.json");
     private static readonly TimeSpan Step = TimeSpan.FromMinutes(5);
     public TrendFile Current { get; private set; } = new(1, [], []);
+    private bool blocked; // the saved history could not be opened, so leave it alone this time
 
     public void Load()
     {
@@ -20,6 +21,7 @@ public sealed class Trends(string folder)
         {
             if (new FileInfo(path) is not { Exists: true, Length: < 5_000_000 }) return;
             var file = JsonSerializer.Deserialize<TrendFile>(File.ReadAllText(path), Workspace.Json);
+            if (file is { Version: > 1 }) blocked = true;
             if (file is not { Version: 1, Points: not null, Days: not null }) return;
             static bool Percent(double? v) => v is null or >= 0 and <= 100;
             Current = file with
@@ -28,7 +30,8 @@ public sealed class Trends(string folder)
                 Days = [.. file.Days.Where(d => d is { Day.Length: 10, Down: >= 0, Up: >= 0 }).OrderBy(d => d.Day, StringComparer.Ordinal)]
             };
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { } // history is nice to have
+        catch (JsonException) { } // history is nice to have
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { blocked = true; }
     }
 
     public void Add(DateTimeOffset now, double? cpu, double? gpu, double ram, double down, double up)
@@ -43,10 +46,11 @@ public sealed class Trends(string folder)
             points[^1] = new(at, Mean(old.Cpu, cpu), Mean(old.Gpu, gpu), Mean(old.Ram, ram)!.Value, old.Samples + 1);
         }
         else points.Add(new(at, cpu, gpu, Math.Round(ram, 1), 1));
-        string day = now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        static string Key(DateTimeOffset time) => time.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        string day = Key(now), tomorrow = Key(now.AddDays(1)); // tomorrow is possible after flying west
         var today = Current.Days.FirstOrDefault(d => d.Day == day) ?? new(day, 0, 0);
         today = today with { Down = today.Down + (long)Math.Max(0, down), Up = today.Up + (long)Math.Max(0, up) };
-        Current = Current with { Points = [.. points], Days = [.. Current.Days.Where(d => d.Day != day).Append(today).OrderBy(d => d.Day, StringComparer.Ordinal).TakeLast(31)] };
+        Current = Current with { Points = [.. points], Days = [.. Current.Days.Where(d => d.Day != day && string.CompareOrdinal(d.Day, tomorrow) <= 0).Append(today).OrderBy(d => d.Day, StringComparer.Ordinal).TakeLast(31)] };
     }
 
     /// <summary>Five-minute points for a day, hourly averages for a week.</summary>
@@ -59,7 +63,11 @@ public sealed class Trends(string folder)
             Mean(g.Select(p => p.Cpu)), Mean(g.Select(p => p.Gpu)), Math.Round(g.Average(p => p.Ram), 1), g.Sum(p => p.Samples)))];
     }
 
-    public void Clear() => Current = Current with { Points = [], Days = [] };
+    public void Clear()
+    {
+        Current = Current with { Points = [], Days = [] };
+        blocked = false;
+    }
 
     /// <summary>True when it is time to say that the drive is nearly full: once when it happens, then weekly.</summary>
     public bool DiskCheck(long free, long total, DateTimeOffset now)
@@ -77,6 +85,7 @@ public sealed class Trends(string folder)
     public Action Saver()
     {
         var value = Current;
+        if (blocked) return () => { };
         return () =>
         {
             string temporary = path + "." + Workspace.Id() + ".tmp";

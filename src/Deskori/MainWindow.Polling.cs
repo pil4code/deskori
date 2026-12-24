@@ -26,7 +26,8 @@ internal sealed partial class MainWindow
             var state = Clocks.Tick(Habits.Tick(Scheduler.Tick(prior, now), now), now);
             if (ReferenceEquals(prior, state)) return;
             Keep(state);
-            var fresh = state.Alerts.TakeWhile(a => prior.Alerts.Length == 0 || a.Id != prior.Alerts[0].Id).ToArray();
+            var known = prior.Alerts.Select(a => a.Id).ToHashSet();
+            var fresh = state.Alerts.TakeWhile(a => !known.Contains(a.Id)).ToArray();
             if (fresh.Length == 1) Announce(fresh[0]);
             else if (fresh.Length > 1) // Windows shows one banner at a time, so name them all in it
                 Announce(fresh[0] with { Title = fresh.Length + " new alerts", Body = string.Join(", ", fresh.Reverse().Select(a => a.Title)) });

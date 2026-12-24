@@ -21,8 +21,9 @@ public record Preferences(
     string[]? Tiles = null,
     bool HealthAlerts = true);
 
+/// <param name="At">Its own time of day, while the next one had to move because the clocks change.</param>
 public record Reminder(string Id, string Title, DateTimeOffset Due, string Repeat,
-    bool Done = false, bool Fired = false, DateTimeOffset? SnoozeUntil = null);
+    bool Done = false, bool Fired = false, DateTimeOffset? SnoozeUntil = null, TimeSpan? At = null);
 public record Note(string Id, string Title, string Body, bool Pinned, DateTimeOffset Updated);
 public record Alert(string Id, string Kind, string Title, string Body, DateTimeOffset At, string? Related = null, bool Read = false);
 public record FocusClock(string Mode, int Seconds, int Remaining, DateTimeOffset? End);

@@ -76,10 +76,10 @@ const voices=new Map<SoundName,{source:AudioBufferSourceNode;gain:GainNode}>()
 const loudness=(level:number)=>(level/100)**1.6*2
 function sync(){
  const {levels,playing}=soundState()
+ clearTimeout(resting) // always, or an older one could silence the next start
  if(playing){
    context??=new AudioContext()
    master??=(()=>{const g=context!.createGain();g.gain.value=0;const guard=context!.createDynamicsCompressor();g.connect(guard);guard.connect(context!.destination);return g})()
-   clearTimeout(resting)
    void context.resume()
    for(const name of sounds)if(levels[name]&&!voices.has(name)){
      const buffer=context.createBuffer(2,Math.round(length[name]*context.sampleRate),context.sampleRate)

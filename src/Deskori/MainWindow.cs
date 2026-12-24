@@ -160,7 +160,8 @@ internal sealed partial class MainWindow : Form
 
     private async Task OpenPage()
     {
-        environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(directory, "WebView"));
+        // Focus sounds also start with a rule while Deskori is in the tray, before anyone has clicked in the page.
+        environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(directory, "WebView"), new("--autoplay-policy=no-user-gesture-required"));
         await view.EnsureCoreWebView2Async(environment);
         var browser = view.CoreWebView2;
         LocalContent.Install(browser, ShotPicture);
@@ -173,6 +174,9 @@ internal sealed partial class MainWindow : Form
             { ready = false; browser.Reload(); }
             else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(ReplacePage);
         };
+#if DEBUG
+        if (verify) await browser.AddScriptToExecuteOnDocumentCreatedAsync("window.silent=new AudioContext()"); // scripts sent later count as a click
+#endif
         browser.Navigate(LocalContent.Start);
     }
 
@@ -266,7 +270,7 @@ internal sealed partial class MainWindow : Form
     private void Announce(Alert alert)
     {
         if (verify || store.Current.Settings.Quiet || !store.Current.Settings.Banners) return;
-        if (Visible && ContainsFocus && WindowState != FormWindowState.Minimized) Push("banner", alert);
+        if (ready && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) Push("banner", alert);
         else Balloon(7000, alert.Title, alert.Body, "alerts");
     }
 

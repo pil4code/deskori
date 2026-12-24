@@ -38,6 +38,9 @@ static class ClockChecks
         check(round.Clocks.Timers[0].End == now.AddSeconds(480) && round.Alerts[0].Body.EndsWith("It has started again."), "a repeating timer keeps its rhythm");
         round = Tick(loop, 1000);
         check(round.Alerts.Length == 1 && round.Clocks.Timers[0].End == now.AddSeconds(1200) && round.Alerts[0].Body.Contains("12:16 PM"), "missed rounds count as one");
+        var busy = loop.Notify("reminder", "Call Sam", "", now);
+        for (int i = 1; i <= 300; i++) busy = Tick(busy, 240 * i);
+        check(busy.Alerts.Length == 2 && busy.Alerts[0].At == now.AddSeconds(72000) && busy.Alerts[1].Title == "Call Sam", "a repeating timer keeps one alert and never pushes others out");
         var many = new Workspace();
         for (int i = 0; i < Clocks.MostTimers; i++) many = Do(many, "clock.start", new { seconds = 60 });
         reject(() => Do(many, "clock.start", new { seconds = 60 }), "limit the number of timers");

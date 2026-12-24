@@ -2,11 +2,12 @@ namespace Deskori.Core;
 
 public static class Scheduler
 {
-    public static DateTimeOffset Next(DateTimeOffset due, DateTimeOffset now, string repeat, TimeZoneInfo zone)
+    public static DateTimeOffset Next(DateTimeOffset due, DateTimeOffset now, string repeat, TimeZoneInfo zone, TimeSpan? at = null)
     {
         var original = TimeZoneInfo.ConvertTime(due, zone).DateTime;
         var day = TimeZoneInfo.ConvertTime(now, zone).Date;
         if (day < original.Date) day = original.Date;
+        var time = at is { Ticks: >= 0 and < TimeSpan.TicksPerDay } own ? own : original.TimeOfDay;
         while (true)
         {
             var allowed = repeat switch
@@ -18,7 +19,7 @@ public static class Scheduler
             };
             if (allowed)
             {
-                var candidate = day + original.TimeOfDay;
+                var candidate = day + time;
                 // Local clocks can skip a whole hour in spring. Alert at the first valid minute.
                 while (zone.IsInvalidTime(candidate)) candidate = candidate.AddMinutes(1);
                 var result = new DateTimeOffset(candidate, zone.GetUtcOffset(candidate));
@@ -39,9 +40,16 @@ public static class Scheduler
             bool snoozed = item.SnoozeUntil is { } wake && wake <= now;
             if (!scheduled && !snoozed) continue;
             var repeat = item.Repeat != "none";
-            var nextDue = scheduled && repeat ? Next(item.Due, now, item.Repeat, zone ?? TimeZoneInfo.Local) : item.Due;
+            var (nextDue, at) = (item.Due, item.At);
+            if (scheduled && repeat)
+            {
+                var here = zone ?? TimeZoneInfo.Local;
+                nextDue = Next(item.Due, now, item.Repeat, here, item.At);
+                var own = item.At ?? TimeZoneInfo.ConvertTime(item.Due, here).TimeOfDay;
+                at = TimeZoneInfo.ConvertTime(nextDue, here).TimeOfDay == own ? null : own;
+            }
             changed ??= [.. state.Reminders];
-            changed[i] = item with { Fired = !repeat, Due = nextDue, SnoozeUntil = null };
+            changed[i] = item with { Fired = !repeat, Due = nextDue, SnoozeUntil = null, At = at };
             state = state.Notify("reminder", item.Title, snoozed ? "Snoozed reminder" : "Your reminder is due", now, item.Id);
         }
         if (changed != null) state = state with { Reminders = changed };

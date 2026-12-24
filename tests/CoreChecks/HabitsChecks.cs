@@ -54,6 +54,12 @@ static class HabitsChecks
         var tardy = Do(new(), "habit.save", Water(nudge: "09:00"));
         check(ReferenceEquals(tardy, Habits.Tick(tardy, now, zone)) && Habits.Tick(tardy, now.AddDays(1), zone).Alerts.Length == 1, "a time already passed starts tomorrow");
 
+        var evening = now.AddHours(9);
+        var added = Do(tuesdays, "habit.save", Water(tuesdays.Habits[0].Id), evening);
+        check(ReferenceEquals(added, Habits.Tick(added, evening, zone)) && Habits.Tick(added, evening.AddDays(1), zone).Alerts.Length == 1, "adding today after the nudge time waits until tomorrow");
+        var undone = Do(Do(s, "habit.tick", new { id, date = "2026-03-11", done = true }, evening), "habit.tick", new { id, date = "2026-03-11", done = false }, evening);
+        check(ReferenceEquals(undone, Habits.Tick(undone, evening, zone)), "unticking after the nudge time does not nudge at once");
+
         var rest = Do(s, "habit.archive", new { id, value = true });
         check(rest.Habits[0] is { Archived: true, Plans: [{ Days.Length: 0 }] } && ReferenceEquals(rest, Habits.Tick(rest, now.AddHours(9), zone)), "an archived habit rests");
         reject(() => Do(rest, "habit.tick", new { id, date = "2026-03-11", done = true }), "refuse to tick an archived habit");

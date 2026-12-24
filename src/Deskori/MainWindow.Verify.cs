@@ -53,6 +53,9 @@ internal sealed partial class MainWindow
         }
         Task<object?> Api(string name, object value) => Dispatch(name, JsonSerializer.SerializeToElement(value, Workspace.Json));
         await WaitFor("document.querySelector('main .metrics')");
+        await WaitFor("window.silent.state==='running'");
+        Check(true, "sounds may start without a click");
+        await Js("window.silent.close(),0");
         Commit(new Workspace());
         await WaitFor("document.querySelector('.endpoint') || document.querySelector('.noDevice') || document.querySelector('.errorText')");
         await WaitFor("document.querySelector('.metricChart svg')");

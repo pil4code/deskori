@@ -12,9 +12,9 @@ type Tab='timers'|'stopwatch'|'world'
 let lastTab:Tab='timers' // kept while the app is open
 /** Draws again often enough for a running clock, and not at all when nothing runs. */
 function useTicking(every:number,on:boolean){
- const [now,set]=useState(Date.now)
- useEffect(()=>{if(!on)return;set(Date.now());const timer=window.setInterval(()=>set(Date.now()),every);return ()=>clearInterval(timer)},[every,on])
- return on?now:Date.now()
+ const [,draw]=useState(0)
+ useEffect(()=>{if(!on)return;const timer=window.setInterval(()=>draw(Date.now()),every);return ()=>clearInterval(timer)},[every,on])
+ return Date.now() // never a remembered time, which would be old when a paused timer goes on
 }
 
 const left=(t:Countdown,now:number)=>t.end?Math.max(0,Math.ceil((Date.parse(t.end)-now)/1000)):t.finished?0:t.remaining

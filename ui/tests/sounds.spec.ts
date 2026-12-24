@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test'
+import {test,expect,type Page} from '@playwright/test'
 import {makeLoop,sounds} from '../src/soundscape'
 import {nav,start} from './fixture'
 
@@ -38,4 +38,31 @@ test('focus sounds mix, follow the timer and pause from any page',async({page})=
  await rain.click();await waves.click()
  await expect(rain).toHaveAttribute('aria-pressed','false')
  expect(errors).toEqual([])
+})
+/** Keeps every audio output the page makes, so a test can ask whether it still runs. */
+const watchAudio=(page:Page)=>page.addInitScript(()=>{
+ const w=window as any,Real=w.AudioContext
+ w.outputs=[];w.AudioContext=class extends Real{constructor(){super();w.outputs.push(this)}}
+ localStorage.setItem('sounds',JSON.stringify({levels:{rain:50,wind:30},follow:true}))
+})
+const outputs=(page:Page)=>page.evaluate(()=>(window as any).outputs.map((o:AudioContext)=>o.state))
+test('only the main window plays focus sounds, never the tray panel as well',async({page})=>{
+ await watchAudio(page)
+ await start(page,'#panel')
+ await page.evaluate(()=>{const w=window as any;w.testWorkspace.clock={mode:'focus',seconds:1500,remaining:1500,end:new Date(Date.now()+15e5).toISOString()};w.send('state',{...w.testWorkspace})})
+ await page.waitForTimeout(400)
+ expect(await outputs(page)).toEqual([])
+})
+test('changing the mix right after a pause does not silence the next start',async({page})=>{
+ await watchAudio(page)
+ await start(page)
+ await nav(page,'Focus timer')
+ await nav(page,'Play')
+ await page.getByRole('button',{name:'Pause',exact:true}).click()
+ await page.getByRole('button',{name:'Wind',exact:true}).click()
+ await nav(page,'Play')
+ await page.waitForTimeout(2500)
+ expect(await outputs(page)).toEqual(['running'])
+ await page.getByRole('button',{name:'Pause',exact:true}).click()
+ await expect.poll(()=>outputs(page)).toEqual(['suspended'])
 })
