@@ -4,6 +4,7 @@ import {act,confirmAction,go,rpc,useHub} from './bridge'
 import {countdown,dateKey,duration,remaining,when} from './format'
 import {BadgeIcon,Button,Empty,IconButton,PageTitle,PanelTitle,Segments,useNow} from './shared'
 import {Silk} from './Silk'
+import {SoundsPanel} from './Sounds'
 
 export function FocusCard({home=false}:{home?:boolean}){
  const {state:{clock,settings}}=useHub()
@@ -67,6 +68,7 @@ export function FocusPage(){
        <div className="bars">{week.map(({d,seconds},i)=><div className="day" key={i} title={duration(seconds)}><div className="track"><span style={{height:Math.max(3,seconds/max*100)+'%'}}/></div><span>{d.toLocaleDateString('en-US',{weekday:'short'})}</span></div>)}</div>
       </section>
     </div>
+    <SoundsPanel/>
     <section className="panel">
       <PanelTitle title="Recent sessions" icon={History}/>
       {!sessions.length?<Empty icon={Timer} title="No completed sessions yet" sub="Finish a focus session or break to log it here."/>:

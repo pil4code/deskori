@@ -1,0 +1,13 @@
+.soundscape>p{color:var(--secondary);margin:-4px 0 16px}
+.soundTiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.soundTile{display:grid;gap:10px;padding:6px 6px 14px;border-radius:16px;border:1px solid var(--line);background:var(--wash);transition:background .2s,border-color .2s}
+.soundTile button{display:grid;justify-items:center;gap:9px;padding:15px 4px 5px;border-radius:12px;color:var(--secondary);font-size:12.5px;font-weight:540}
+.soundTile button:hover{color:var(--text)}
+.soundTile input{width:calc(100% - 16px);margin:0 8px;accent-color:var(--accent);cursor:pointer}
+.soundTile.on{border-color:color-mix(in srgb,var(--accent) 42%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.soundTile.on button{color:var(--text)}
+.soundTile.on svg{color:var(--accent)}
+.soundTile.live svg{animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.12)}}
+[data-motion=reduce] .soundTile.live svg{animation:none}
+@media (max-width:1050px){.soundTiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
