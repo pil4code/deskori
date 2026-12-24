@@ -1,5 +1,5 @@
 import {useSyncExternalStore} from 'react'
-import type {AppAlert,Audio,Dialog,Hardware,Host,Page,Preferences,Runtime,Sample,Task,Widget,Workspace} from './types'
+import type {AppAlert,Audio,Clip,Dialog,Hardware,Host,NowPlaying,Page,StartApp,Preferences,Runtime,Sample,Task,Widget,Workspace} from './types'
 
 interface WebBridge {
   postMessage(message:unknown):void
@@ -10,12 +10,12 @@ const callbacks = new Map<number, {resolve:(value:unknown)=>void;reject:(e:Error
 let serial = 0
 export function rpc<T = unknown>(command:string, data:object={}):Promise<T> {
   return new Promise<T>((resolve, reject)=>{
-    if(!bridge) return reject(new Error('Open Switchboard.exe to connect to Windows.'))
+    if(!bridge) return reject(new Error('Open Deskori.exe to connect to Windows.'))
     const id = ++serial
     const timeout = window.setTimeout(()=>{
       callbacks.delete(id)
       reject(new Error('Windows is taking longer than expected. Try refreshing.'))
-    }, ['shortcut.add','properties','inbox.request'].includes(command) ? 600000 : 20000)
+    }, ['shortcut.add','properties','inbox.request','care.large','care.clean','care.scan','capture.area','color.pick'].includes(command) ? 600000 : 20000)
     callbacks.set(id, {resolve:v=>{clearTimeout(timeout);resolve(v as T)}, reject:e=>{clearTimeout(timeout);reject(e)}})
     bridge.postMessage({id,command,data})
   })
@@ -25,9 +25,10 @@ type Toast = {id:number;message:string;detail?:string;error?:boolean;target?:Pag
 type Store = {
   state:Workspace;runtime:Runtime;page:Page;dialog:Dialog|null; toast:Toast|null
   info:Host|null;audio:Audio|null;devices:Hardware[]|null;sample:Sample|null;history:Sample[]
+  clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number
   processes:Task[]|null;collapsed:boolean;widgets:Widget[];loaded:boolean;problem:string
 }
-export const allWidgets:Widget[] = ['metrics','sound','focus','controls','reminders','pins']
+export const allWidgets:Widget[] = ['metrics','media','sound','focus','controls','reminders','pins']
 function visibleWidgets(){
   try{
     const list=JSON.parse(localStorage.getItem('widgets')||'null')
@@ -37,7 +38,7 @@ function visibleWidgets(){
 }
 let current:Store = {
   state:{} as Workspace, runtime:{awake:false,startup:false,maximized:false,packaged:false,version:'0.1.0'},
-  page:'home',dialog:null,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,
+  page:'home',dialog:null,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,
   collapsed:localStorage.getItem('compact')==='yes',widgets:visibleWidgets(),loaded:false,problem:''
 }
 
@@ -50,7 +51,10 @@ export function toggleSidebar(){localStorage.setItem('compact',current.collapsed
 export function showWidgets(widgets:Widget[]){localStorage.setItem('widgets',JSON.stringify(widgets));update({widgets})}
 export const pop = (dialog:Dialog|null)=>update({dialog})
 export const close = ()=>pop(null)
+/** The tray panel runs the same bundle in its own small window. */
+export const isPanel=location.hash==='#panel'
 export function go(page:Page){
+  if(isPanel){void act('panel.open',{page});return}
   update({page,dialog:null})
   void act('visit',{page})
   document.querySelector('main')?.scrollTo(0,0)
@@ -86,10 +90,12 @@ export function init(){
         update({sample,history:[...keep.slice(-79),sample]})
         break
       }
-      case 'info':case 'devices':case 'audio':case 'runtime':case 'processes':update({[type]:data});break
-      case 'banner':{ const a=data as AppAlert;toast(a.title,a.body,false,'alerts');break }
+      case 'info':case 'devices':case 'audio':case 'runtime':case 'processes':case 'clips':case 'media':update({[type]:data});break
+      case 'displays':update({displayRevision:current.displayRevision+1,dialog:current.dialog?.kind==='keepMode'?null:current.dialog});break
+      case 'banner':{ if(isPanel)break; const a=data as AppAlert;toast(a.title,a.body,false,'alerts');break }
       case 'error':toast(data,undefined,true);break
       case 'navigate':
+        if(isPanel)break
         if(data==='search') pop({kind:'search'})
         else if(data==='newReminder') pop({kind:'reminder'})
         else go(data)

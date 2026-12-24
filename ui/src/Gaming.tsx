@@ -29,8 +29,8 @@ export function PresetDialog({item}:{item?:Preset}){
        <Toggle label="Set output volume" icon={Volume2} value={p.volume!==null} onChange={v=>patch({volume:v?audio?.devices.find(d=>!d.input&&d.primary)?.volume??35:null})}/>
        {p.volume!==null&&<div className="row profileRange"><Range label="Profile volume" value={p.volume} set={volume=>patch({volume})}/><span className="levelValue">{p.volume}%</span></div>}
        <Toggle label="Mute default microphone" icon={MicOff} value={p.micMute===true} onChange={v=>patch({micMute:v?true:null})}/>
-       <Toggle label="Quiet Switchboard alerts" sub="Alerts still appear in the inbox." icon={BellOff} value={p.quiet===true} onChange={v=>patch({quiet:v?true:null})}/>
-       <Toggle label="Keep PC and display awake" sub="Ends when you quit Switchboard or restore the profile." icon={Coffee} value={p.keepAwake} onChange={keepAwake=>patch({keepAwake})}/>
+       <Toggle label="Quiet Deskori alerts" sub="Alerts still appear in the inbox." icon={BellOff} value={p.quiet===true} onChange={v=>patch({quiet:v?true:null})}/>
+       <Toggle label="Keep PC and display awake" sub="Ends when you quit Deskori or restore the profile." icon={Coffee} value={p.keepAwake} onChange={keepAwake=>patch({keepAwake})}/>
      </div>
    </Form>
  </Modal>

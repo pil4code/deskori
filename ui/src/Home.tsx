@@ -1,15 +1,17 @@
 import {useState} from 'react'
-import {Activity,ArrowUpRight,BellOff,Bluetooth,Camera,Coffee,FolderOpen,Gamepad2,HardDrive,MicOff,Monitor,Moon,Network,NotebookPen,PinOff,Plug,Power,RefreshCw,SlidersHorizontal,VolumeX,Wifi,type LucideIcon} from 'lucide-react'
-import {act,allWidgets,go,openTool,pop,settings,showWidgets,snapshot,useHub} from './bridge'
+import {Activity,ArrowUpRight,BellOff,Bluetooth,Camera,Coffee,Crop,Pipette,ClipboardList,FolderOpen,Gamepad2,HardDrive,MicOff,Monitor,Moon,Network,NotebookPen,PinOff,Plug,Power,RefreshCw,SlidersHorizontal,VolumeX,Wifi,type LucideIcon} from 'lucide-react'
+import {act,allWidgets,go,openTool,pop,report,settings,showWidgets,snapshot,useHub} from './bridge'
 import {BadgeIcon,Button,Form,IconButton,Modal,PageTitle,PanelTitle,Toggle} from './shared'
 import {FocusCard} from './Focus'
 import {Metrics} from './Performance'
+import {MediaCard} from './Media'
+import {capture,pickColor} from './Tools'
 import {SoundPanel} from './Sound'
 import {Upcoming} from './Reminders'
 import {deviceIcon} from './Devices'
 import type {Widget} from './types'
 
-const names:Record<Widget,string>={metrics:'Performance cards',sound:'Sound',focus:'Focus timer',controls:'Quick controls',reminders:'Reminders',pins:'Pinned devices'}
+const names:Record<Widget,string>={metrics:'Performance cards',media:'Now playing',sound:'Sound',focus:'Focus timer',controls:'Quick controls',reminders:'Reminders',pins:'Pinned devices'}
 const defaults=['awake','quiet','bluetooth','display']
 type Tile={title:string;icon:LucideIcon;color:string;detail:string;action:()=>void;active?:boolean;disabled?:boolean}
 function tiles():Record<string,Tile>{
@@ -18,8 +20,8 @@ function tiles():Record<string,Tile>{
  const output=audio?.devices.find(d=>d.primary&&!d.input)
  const tool=(title:string,key:string,icon:LucideIcon,color:string):Tile=>({title,icon,color,action:()=>openTool(key),detail:'Open '+title})
  return {
-  awake:{title:'Keep awake',icon:Coffee,color:'peach',detail:'Keep the PC and display awake while Switchboard is running',active:runtime.awake,action:()=>act('awake',{value:!runtime.awake})},
-  quiet:{title:'Quiet mode',icon:BellOff,color:'iris',detail:'Silence Switchboard banners',active:state.settings.quiet,action:()=>settings({quiet:!state.settings.quiet})},
+  awake:{title:'Keep awake',icon:Coffee,color:'peach',detail:'Keep the PC and display awake while Deskori is running',active:runtime.awake,action:()=>act('awake',{value:!runtime.awake})},
+  quiet:{title:'Quiet mode',icon:BellOff,color:'iris',detail:'Silence Deskori banners',active:state.settings.quiet,action:()=>settings({quiet:!state.settings.quiet})},
   mic:{title:'Mute mic',icon:MicOff,color:'pink',detail:'Mute or unmute the default microphone',active:!!mic?.muted,disabled:!mic,action:()=>mic&&act('audio.set',{id:mic.id,target:'device',muted:!mic.muted})},
   output:{title:'Mute output',icon:VolumeX,color:'aqua',detail:'Mute or unmute the default output',active:!!output?.muted,disabled:!output,action:()=>output&&act('audio.set',{id:output.id,target:'device',muted:!output.muted})},
   bluetooth:tool('Bluetooth','bluetooth',Bluetooth,'blue'),display:tool('Display','display',Monitor,'aqua'),
@@ -28,6 +30,9 @@ function tiles():Record<string,Tile>{
   tasks:tool('Task Manager','tasks',Activity,'aqua'),files:tool('Files','files',FolderOpen,'peach'),
   gaming:tool('Game Mode','gaming',Gamepad2,'iris'),updates:tool('Updates','updates',RefreshCw,'blue'),
   power:tool('Power plans','plans',Power,'peach'),
+  capture:{title:'Screenshot',icon:Crop,color:'pink',detail:'Select an area to capture',action:()=>void capture(true).catch(report)},
+  color:{title:'Pick color',icon:Pipette,color:'aqua',detail:'Copy a color from the screen',action:()=>void pickColor().catch(report)},
+  clipboard:{title:'Clipboard',icon:ClipboardList,color:'blue',detail:'Open clipboard history',action:()=>go('clipboard')},
   note:{title:'New note',icon:NotebookPen,color:'iris',detail:'Create a note',action:()=>pop({kind:'note'})},
  }
 }
@@ -110,6 +115,7 @@ export function Home(){
    </PageTitle>
    <div className="stack homeStack">
     {widgets.includes('metrics')&&<Metrics/>}
+    {widgets.includes('media')&&<MediaCard compact/>}
     <div className="overviewGrid">
       {widgets.includes('sound')&&<SoundPanel home/>}
       {widgets.includes('focus')&&<FocusCard home/>}

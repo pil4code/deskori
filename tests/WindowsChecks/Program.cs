@@ -1,4 +1,4 @@
-using Switchboard.Windows;
+using Deskori.Windows;
 using NAudio.Wave;
 using System.Diagnostics;
 
@@ -36,6 +36,31 @@ Check(monitor.Processes().Any(p => p.Memory > 0), "process working set");
 watch.Restart();
 for (var index = 0; index < 5; index++) Check(Audio.Read(index % 2 == 0).Error == null, "audio refresh " + index);
 Console.WriteLine("Mean audio refresh: {0} ms", watch.ElapsedMilliseconds / 5);
+
+watch.Restart();
+var displays = Displays.Read();
+Console.WriteLine("Displays: {0} ({1} ms), brightness: {2}", displays.Length, watch.ElapsedMilliseconds, string.Join(", ", displays.Select(d => d.Brightness?.ToString() ?? "n/a")));
+Check(displays.Length > 0 && displays.Count(d => d.Primary) == 1 && displays.All(d => d.Modes.Contains(d.Current)), "display modes");
+watch.Restart();
+var startup = Care.Startup();
+Console.WriteLine("Startup apps: {0}, on: {1} ({2} ms)", startup.Length, startup.Count(s => s.Enabled), watch.ElapsedMilliseconds);
+Check(startup.Select(s => s.Id).Distinct().Count() == startup.Length, "unique startup IDs");
+watch.Restart();
+var junk = Care.Scan();
+Console.WriteLine("Cleanup scan: {0} MB ({1} ms)", junk.Sum(j => j.Bytes) / 1_000_000, watch.ElapsedMilliseconds);
+Check(junk.Length >= 4 && junk.All(j => j.Bytes >= 0), "cleanup sizes");
+watch.Restart();
+Check(Care.Installed().Length > 0, "installed apps");
+var drives = Care.Health();
+Console.WriteLine("Physical drives: {0} ({1} ms)", drives.Length, watch.ElapsedMilliseconds);
+watch.Restart();
+var apps = StartMenu.Read().Result;
+Console.WriteLine("Start menu apps: {0} ({1} ms)", apps.Length, watch.ElapsedMilliseconds);
+Check(apps.Length > 0 && apps.All(a => a.Name.Length > 0), "start menu apps");
+watch.Restart();
+var media = Media.Read().Result;
+Console.WriteLine("Media session: {0} ({1} ms)", media == null ? "none" : "found", watch.ElapsedMilliseconds);
+Check(media == null || media.Position <= media.Duration, "media session");
 
 // Only adjust this test process's own silent session. Never write to a device, microphone or other app.
 if (args.Contains("--silent-session") && audio.Output != null)

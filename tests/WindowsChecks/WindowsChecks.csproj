@@ -7,10 +7,15 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/Switchboard/Windows/Audio.cs" Link="Audio.cs" />
-    <Compile Include="../../src/Switchboard/Windows/Devices.cs" Link="Devices.cs" />
-    <Compile Include="../../src/Switchboard/Windows/Power.cs" Link="Power.cs" />
-    <Compile Include="../../src/Switchboard/Windows/Telemetry.cs" Link="Telemetry.cs" />
+    <Compile Include="../../src/Deskori/Windows/Audio.cs" Link="Audio.cs" />
+    <Compile Include="../../src/Deskori/Windows/Devices.cs" Link="Devices.cs" />
+    <Compile Include="../../src/Deskori/Windows/Power.cs" Link="Power.cs" />
+    <Compile Include="../../src/Deskori/Windows/Displays.cs" Link="Displays.cs" />
+    <Compile Include="../../src/Deskori/Windows/Care.cs" Link="Care.cs" />
+    <Compile Include="../../src/Deskori/Windows/Media.cs" Link="Media.cs" />
+    <Compile Include="../../src/Deskori/Windows/StartMenu.cs" Link="StartMenu.cs" />
+    <Compile Include="../../src/Deskori/Core/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Deskori/Windows/Telemetry.cs" Link="Telemetry.cs" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>

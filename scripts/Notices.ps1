@@ -16,7 +16,7 @@ function Find-NuGetFolder([string]$PackageName) {
     $location = Join-Path $packages $PackageName
     return (Get-ChildItem -LiteralPath $location -Directory | Sort-Object -Property { [version]$_.Name } -Descending | Select-Object -First 1).FullName
 }
-Write-LicenseBlock 'Switchboard third-party notices' 'The following notices cover the components redistributed with this build.'
+Write-LicenseBlock 'Deskori third-party notices' 'The following notices cover the components redistributed with this build.'
 foreach ($module in @('react','react-dom','scheduler','lucide-react','@fontsource-variable/inter')) {
     $folder = Join-Path $rootPath "ui\node_modules\$module"
     $package = Get-Content -Raw -LiteralPath (Join-Path $folder 'package.json') | ConvertFrom-Json

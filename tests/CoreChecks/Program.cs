@@ -1,4 +1,4 @@
-using Switchboard.Core;
+using Deskori.Core;
 using System.Text.Json;
 
 int passes = 0;
@@ -70,7 +70,7 @@ ws = Change(ws, "preset.delete", new { id = "play" });
 Check(ws.Shortcuts[0].ProfileId == null, "deleting profiles clears launcher links");
 for (int i = 0; i < 250; i++) ws = ws.Notify("system", i.ToString(), "", start);
 Check(ws.Alerts.Length == 200 && ws.Alerts[0].Title == "249", "notification history stays bounded");
-var directory = Path.Combine(Path.GetTempPath(), "switchboard-test-" + Guid.NewGuid().ToString("N"));
+var directory = Path.Combine(Path.GetTempPath(), "deskori-test-" + Guid.NewGuid().ToString("N"));
 var store = new LocalStore(directory);
 store.Commit(ws);
 store.Commit(ws with { Notes = [] });
@@ -90,4 +90,60 @@ File.WriteAllText(Path.Combine(steamApps, "appmanifest_228980.acf"), "\"appid\" 
 Check(SteamCatalog.Scan(steam).Single() == new SteamEntry(42, "Local Game"), "read secondary Steam library, reject mismatched entries and runtimes");
 Check(SteamCatalog.IsTarget(SteamCatalog.Target(123), out var gameId) && gameId == 123, "numeric Steam game links");
 Check(!SteamCatalog.IsTarget("steam://rungameid/123 -extra", out _) && !SteamCatalog.IsTarget("steam://install/3", out _), "reject unrecognized launcher actions");
+
+var clips = ClipHistory.Add([], "first", "notepad", start);
+clips = ClipHistory.Add(clips, "second", null, start);
+clips = ClipHistory.Pin(clips, clips[1].Id);
+Check(ReferenceEquals(clips, ClipHistory.Add(clips, "second", null, start)), "repeated copies do not rewrite history");
+clips = ClipHistory.Add(clips, "first", null, start.AddMinutes(1));
+Check(clips.Length == 2 && clips[0] is { Text: "first", Pinned: true, App: "notepad" }, "copying old text moves it to the top and keeps its pin");
+for (int i = 0; i < 150; i++) clips = ClipHistory.Add(clips, "item " + i, null, start);
+Check(clips.Length == ClipHistory.Limit + 1 && clips.Any(c => c.Pinned), "clipboard history stays bounded and keeps pins");
+Check(ReferenceEquals(clips, ClipHistory.Add(clips, "  \n", null, start)) && ReferenceEquals(clips, ClipHistory.Add(clips, new string('a', 100_001), null, start)), "skip blank and huge copies");
+Check(ClipHistory.Clear(clips).Single().Text == "first", "clearing keeps pinned clips");
+
+ws = new Workspace();
+object Timed(string time, int[] days) => new { name = "Evening", enabled = true, when = "time", value = time, @do = "quiet", target = "", days };
+Reject(() => Change(ws, "rule.save", Timed("25:00", [1])), "reject impossible rule times");
+Reject(() => Change(ws, "rule.save", Timed("20:00", [])), "reject schedules without days");
+Reject(() => Change(ws, "rule.save", new { name = "x", enabled = true, when = "app", value = "a.exe", @do = "profile", target = "gone" }), "reject rules for missing profiles");
+Reject(() => Change(ws, "rule.save", new { name = "x", enabled = true, when = "app", value = "a.exe", @do = "launch", target = "cmd" }), "reject unknown rule actions");
+ws = Change(ws, "rule.save", Timed("20:00", [5, 5, 9]));
+Check(ws.Rules.Single().Days!.SequenceEqual([5]), "tidy rule days");
+var friday = new DateTime(2026, 12, 18, 20, 0, 0);
+Check(Automation.DueTimes(ws.Rules, friday.AddSeconds(-1), friday).Length == 1, "run a scheduled rule on time");
+Check(Automation.DueTimes(ws.Rules, friday, friday.AddSeconds(1)).Length == 0, "run a scheduled rule once");
+Check(Automation.DueTimes(ws.Rules, friday.AddHours(-3), friday.AddHours(2)).Length == 0, "skip schedules missed while asleep");
+Check(Automation.DueTimes(ws.Rules, friday.AddDays(1).AddSeconds(-1), friday.AddDays(1)).Length == 0, "respect rule days");
+var late = ws.Rules[0] with { Value = "23:58" };
+Check(Automation.DueTimes([late], friday.Date.AddHours(23), friday.Date.AddDays(1).AddMinutes(2)).Length == 1, "a short sleep across midnight still runs the rule");
+ws = Change(ws, "rule.save", new { name = "Play", enabled = true, when = "app", value = "Game.exe", @do = "profile", target = "play", undo = true });
+Check(Automation.AppRules(ws.Rules, new HashSet<string>(["game"], StringComparer.OrdinalIgnoreCase)).Single().Name == "Play", "match apps by process name");
+ws = Change(ws, "preset.delete", new { id = "play" });
+Check(!ws.Rules[1].Enabled, "deleting a profile pauses its rules");
+Reject(() => Change(ws, "rule.toggle", new { id = ws.Rules[1].Id }), "a rule with a deleted profile cannot be turned on");
+Check(Change(ws, "rule.delete", new { id = ws.Rules[1].Id }).Rules.Length == 1, "delete a rule");
+
+var junk = Path.Combine(directory, "junk");
+var outside = Path.Combine(directory, "outside");
+Directory.CreateDirectory(Path.Combine(junk, "old", "deep"));
+Directory.CreateDirectory(outside);
+string oldFile = Path.Combine(junk, "old", "deep", "a.tmp"), newFile = Path.Combine(junk, "new.tmp"), locked = Path.Combine(junk, "locked.tmp"), safe = Path.Combine(outside, "keep.txt");
+foreach (var file in new[] { oldFile, newFile, locked, safe }) File.WriteAllText(file, "12345");
+foreach (var file in new[] { oldFile, locked, safe }) { File.SetCreationTimeUtc(file, DateTime.UtcNow.AddDays(-9)); File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-9)); }
+using (var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{Path.Combine(junk, "link")}\" \"{outside}\"") { CreateNoWindow = true })!) link.WaitForExit();
+Check(Directory.Exists(Path.Combine(junk, "link")), "link fixture exists");
+var cutoff = DateTime.UtcNow.AddDays(-2);
+Check(FileCare.Measure(junk, cutoff) == new Usage(10, 2), "measure only old files and never follow links");
+using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+    Check(FileCare.Clean(junk, cutoff) == new Usage(5, 1), "report only what was removed");
+Check(File.Exists(safe) && File.Exists(newFile) && File.Exists(locked) && !File.Exists(oldFile), "cleanup keeps linked, new and in-use files");
+Check(FileCare.Measure(@"C:\", cutoff) == new Usage(0, 0) && FileCare.Clean("relative", cutoff) == new Usage(0, 0), "never clean a drive root or relative path");
+File.WriteAllText(newFile, new string('x', 50));
+var largest = FileCare.Largest(directory, 1, 20, CancellationToken.None, outside);
+Check(largest.Length == 1 && largest[0].Size >= 50, "find the largest files");
+try { FileCare.Largest(directory, 1, 1, new CancellationToken(true)); throw new Exception("Scan ignored cancel"); }
+catch (OperationCanceledException) { Check(true, "stop a file scan"); }
+Directory.Delete(Path.Combine(junk, "link"));
+Directory.Delete(directory, true);
 Console.WriteLine($"{passes} checks passed.");

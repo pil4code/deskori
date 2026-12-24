@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {AudioLines,ChevronDown,Headphones,Mic,MicOff,Music2,Settings2,SlidersHorizontal,Volume,Volume1,Volume2,VolumeX} from 'lucide-react'
 import {act,go,openTool,report,rpc,snapshot,update,useHub} from './bridge'
 import {BadgeIcon,Button,Empty,IconButton,Loading,PageTitle,PanelTitle,Tool} from './shared'
+import {MediaCard} from './Media'
 import type {Endpoint,Channel} from './types'
 
 type Level=Endpoint|Channel
@@ -102,6 +103,7 @@ export function SoundPage(){
  return <>
    <PageTitle title="Sound" sub="Choose Windows defaults and balance individual apps."><Tool tool="sound" icon={Settings2}>Sound settings</Tool></PageTitle>
    <div className="stack">
+    <MediaCard/>
     <div className="twoColumns">
       <SoundPanel/>
       <section className="panel audioGuide">

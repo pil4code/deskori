@@ -3,7 +3,7 @@ import {mkdirSync} from 'node:fs'
 
 // The presentation fixture is test-only. It never ships with the native release.
 // Native data, storage and timer handling are tested in the Windows and Core checks.
-async function start(page: Page) {
+async function start(page: Page, hash='') {
  const errors:string[]=[]
  page.on('pageerror',err=>errors.push(err.message))
  await page.addInitScript(()=>{
@@ -16,9 +16,9 @@ async function start(page: Page) {
    const machine={computer:'Studio PC',os:'Windows 11',cpu:'Intel Core i7-14700K',threads:28,gpus:['NVIDIA GeForce RTX 4070'],
      disks:[{root:'C:\\',name:'System',total:1000e9,free:400e9,type:'Fixed',format:'NTFS'}],plans:[{id:'one',name:'Balanced',current:true},{id:'two',name:'High performance'}]}
    const workspace:any={
-     settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5},
+     settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,hotkeys:[]},
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
-     notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
+     rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
      presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
        {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},
        {id:'night',name:'Late night',color:'peach',scheme:null,volume:15,micMute:true,quiet:null,keepAwake:false}]
@@ -42,6 +42,8 @@ async function start(page: Page) {
          case 'init':
           send('state',workspace);send('info',machine);send('runtime',{awake:false,startup:false,version:'0.1.0',packaged:false})
           send('audio',audio)
+          send('clips',[{id:'c1',text:'https://example.com/a-long-link',length:31,at:now.toISOString(),pinned:false,app:'Browser'},{id:'c2',text:'#34C759',length:7,at:now.toISOString(),pinned:true,app:null}])
+          send('media',(win.withMedia||location.hash)?{app:'Player',title:'Evening drive',artist:'Sample artist',playing:true,canNext:true,canPrevious:false,position:61,duration:200,art:null}:null)
           send('devices',Array.from({length:60},(_,i)=>({id:'dev-'+i,name:i%2?'Display '+i:'USB audio '+i,group:i%2?'Displays':'Audio',driver:'2.0.1',className:'AudioEndpoint',maker:'Example',problem:i===7?39:0})))
           send('processes',[{name:'Audio player',instances:2,cpu:1.5,memory:400e6}])
           for(let i=0;i<32;i++){
@@ -53,6 +55,19 @@ async function start(page: Page) {
              at:new Date(now.getTime()-(31-i)*1500).toISOString()})
           }
           break
+         case 'display.list':result=[{id:'d1',name:'Studio display',primary:true,current:{width:2560,height:1440,hz:144},brightness:60,modes:[{width:2560,height:1440,hz:144},{width:2560,height:1440,hz:60},{width:1920,height:1080,hz:60}]},{id:'d2',name:'Side display',primary:false,current:{width:1920,height:1080,hz:60},brightness:null,modes:[{width:1920,height:1080,hz:60}]}];break
+         case 'display.mode':result=15;break
+         case 'apps.list':result=[{id:'calc',name:'Calculator'},{id:'paint',name:'Paint'}];break
+         case 'apps.running':result=['steam','game'];break
+         case 'care.scan':result=[{key:'temp',name:'Temporary files',detail:'Old files',bytes:2e9,files:300},{key:'crash',name:'Crash dumps',detail:'Dumps',bytes:0,files:0},{key:'bin',name:'Recycle Bin',detail:'Deleted files',bytes:5e8,files:4}];break
+         case 'care.clean':result={bytes:2e9,files:300};break
+         case 'care.health':result=[{name:'Example SSD',kind:'NVMe SSD',health:'Healthy',size:1e12}];break
+         case 'care.startup':case 'care.startup.set':result=[{id:'user|Run|Chat',name:'Chat',command:'chat.exe',enabled:data.value??true,editable:true,source:'Your account'},{id:'pc|Run|Driver',name:'Driver',command:'driver.exe',enabled:true,editable:false,source:'All users'}];break
+         case 'care.large':result=[{path:'C:\\Users\\Me\\Videos\\clip.mp4',size:4e9,modified:now.toISOString()}];break
+         case 'care.recycle':result=[];break
+         case 'care.installed':result=[{name:'Editor',version:'1.0',publisher:'Example',size:3e8,installed:''},{name:'Big game',version:'2.0',publisher:'Studio',size:9e10,installed:''}];break
+         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
+         case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break
          case 'settings':workspace.settings=data;send('state',{...workspace});break
          case 'inbox.read':result={status:'ask',items:[]};break
          case 'steam.list':result=[{appId:42,name:'Demo game'}];break
@@ -74,8 +89,8 @@ async function start(page: Page) {
    }
  })
  await page.clock.setFixedTime(new Date(2026, 8, 9, 14, 21, 0))
- await page.goto('/')
- await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible()
+ await page.goto('/'+hash)
+ await expect(hash?page.locator('.trayView'):page.getByRole('heading',{name:'Overview'})).toBeVisible()
  return errors
 }
 const nav=(page:Page,name:string)=>page.getByRole('button',{name,exact:true}).first().click()
@@ -100,7 +115,7 @@ test('overview at four supported window sizes and a clean public preview', async
 
 test('navigate every page, change appearance, compact nav, customize',async({page})=>{
  const errors=await start(page)
- for (const [name,key] of Object.entries({'Sound':'sound','Devices':'devices','Performance':'performance','Network & storage':'network','Game hub':'gaming','Reminders':'reminders','Focus timer':'focus','Notes':'notes','Notifications':'alerts','Settings':'settings'})){
+ for (const [name,key] of Object.entries({'Sound':'sound','Displays':'displays','PC care':'care','Automation':'automation','Clipboard':'clipboard','Tools':'tools','Devices':'devices','Performance':'performance','Network & storage':'network','Game hub':'gaming','Reminders':'reminders','Focus timer':'focus','Notes':'notes','Notifications':'alerts','Settings':'settings'})){
    await nav(page,name)
    await expect(page.locator('.'+key+'Page')).toBeVisible()
    for (const [width,height] of [[850,575],[1100,690],[1360,890]]){
@@ -214,5 +229,90 @@ test('profile editor, notification consent and quick access',async({page})=>{
  await nav(page,'Quick add')
  await page.getByRole('dialog').getByText('New reminder').click()
  await expect(page.getByRole('dialog')).toContainText('Set reminder')
+ expect(errors).toEqual([])
+})
+
+test('automation rules save the right trigger, action and undo choice',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Automation')
+ await nav(page,'Create a rule')
+ await page.getByPlaceholder('For example, Game time').fill('Game time')
+ await page.getByPlaceholder('steam.exe').fill('game.exe')
+ await page.screenshot({path:'../artifacts/previews/rule.png',animations:'disabled'})
+ await nav(page,'Save rule')
+ expect((await sent(page,'rule.save'))[0]).toMatchObject({name:'Game time',when:'app',value:'game.exe',do:'profile',target:'play',undo:true})
+ await expect(page.getByText('When game.exe opens, apply Gaming, then undo it when the app closes')).toBeVisible()
+ await page.getByRole('switch',{name:'Run Game time'}).click()
+ expect(await sent(page,'rule.toggle')).toEqual([{id:'r1'}])
+ await nav(page,'Edit Game time')
+ await page.getByRole('dialog').getByRole('button',{name:'Time of day'}).click()
+ await page.getByLabel('Do this').selectOption('quiet')
+ await nav(page,'Save rule')
+ expect((await sent(page,'rule.save'))[1]).toMatchObject({when:'time',value:'20:00',do:'quiet',days:[1,2,3,4,5]})
+ await expect(page.getByText('on weekdays, turn on quiet mode')).toBeVisible()
+ expect(errors).toEqual([])
+})
+
+test('PC care confirms before deleting and leaves unselected items alone',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'PC care')
+ await nav(page,'Clean 1.9 GB')
+ await expect(page.getByRole('dialog')).toContainText('permanently deleted')
+ expect(await sent(page,'care.clean')).toHaveLength(0)
+ await page.getByRole('dialog').getByRole('button',{name:'Clean up'}).click()
+ await expect.poll(()=>sent(page,'care.clean')).toEqual([{keys:['temp']}])
+ await page.getByRole('button',{name:'Startup',exact:true}).click()
+ await expect(page.getByRole('switch',{name:'Start Driver with Windows'})).toBeDisabled()
+ await page.getByRole('switch',{name:'Start Chat with Windows'}).click()
+ expect(await sent(page,'care.startup.set')).toEqual([{id:'user|Run|Chat',value:false}])
+ await page.getByRole('button',{name:'Large files',exact:true}).click()
+ expect(await sent(page,'care.large')).toHaveLength(0)
+ await nav(page,'Scan')
+ await nav(page,'Move clip.mp4 to Recycle Bin')
+ await page.getByRole('dialog').getByRole('button',{name:'Move to Recycle Bin'}).click()
+ await expect(page.getByText('No files over 50 MB here')).toBeVisible()
+ await page.getByRole('button',{name:'Apps',exact:true}).click()
+ await expect(page.locator('.listRow h3').first()).toHaveText('Big game')
+ expect(errors).toEqual([])
+})
+
+test('display changes ask to be kept, brightness and clipboard send the right item',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Displays')
+ await page.getByLabel('Refresh rate').first().selectOption('60')
+ expect(await sent(page,'display.mode')).toEqual([{id:'d1',mode:{width:2560,height:1440,hz:60}}])
+ await expect(page.getByRole('dialog')).toContainText('Keep this display mode?')
+ await page.keyboard.press('Escape')
+ await expect.poll(async()=>(await sent(page,'display.revert')).length).toBe(1)
+ await page.getByRole('slider',{name:'Studio display brightness'}).press('ArrowRight')
+ expect(await sent(page,'display.brightness')).toEqual([{id:'d1',level:61}])
+ await expect(page.getByText('does not share its brightness')).toBeVisible()
+ await nav(page,'Clipboard')
+ await expect(page.locator('.clipRow').first()).toContainText('#34C759')
+ await page.getByLabel('Find copied text').fill('example')
+ await expect(page.locator('.clipRow')).toHaveCount(1)
+ await page.locator('.clipText').click()
+ expect(await sent(page,'clip.copy')).toEqual([{id:'c1'}])
+ await nav(page,'Tools')
+ await page.getByLabel('Find an app').fill('calc')
+ await page.locator('.appGrid button').click()
+ expect(await sent(page,'apps.launch')).toEqual([{id:'calc'}])
+ expect(errors).toEqual([])
+})
+
+test('tray panel fits, controls media and opens pages in the main window',async({page})=>{
+ await page.setViewportSize({width:384,height:604})
+ const errors=await start(page,'#panel')
+ await expect(page.locator('aside')).toHaveCount(0)
+ expect(await page.locator('.trayView').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0)
+ await page.screenshot({path:'../artifacts/previews/panel.png',animations:'disabled'})
+ await nav(page,'Pause media')
+ await expect(page.getByRole('button',{name:'Previous track'})).toBeDisabled()
+ expect(await sent(page,'media.control')).toEqual([{action:'toggle'}])
+ await nav(page,'Quiet')
+ expect((await sent(page,'settings'))[0]).toMatchObject({quiet:true})
+ await nav(page,'See all')
+ expect(await sent(page,'panel.open')).toEqual([{page:'clipboard'}])
+ expect(await sent(page,'visit')).toHaveLength(0)
  expect(errors).toEqual([])
 })

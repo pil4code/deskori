@@ -39,7 +39,7 @@ function New-MarkBytes([int]$size) {
 $sizes = @(16,20,24,32,40,48,64,128,256)
 $pngs = @{}
 foreach ($s in $sizes) { $pngs[$s] = New-MarkBytes $s }
-$writer = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $assets 'Switchboard.ico')))
+$writer = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $assets 'Deskori.ico')))
 $writer.Write([int16]0)
 $writer.Write([int16]1)
 $writer.Write([int16]$sizes.Count)

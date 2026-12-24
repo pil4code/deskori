@@ -3,11 +3,11 @@
 Push-Location $Root
 try {
     $out = Join-Path $Root 'artifacts\diagnostics'
-    dotnet publish src\Switchboard --no-restore -c Debug -r win-x64 --self-contained true -o $out
+    dotnet publish src\Deskori --no-restore -c Debug -r win-x64 --self-contained true -o $out
     Assert-BuildStep 'Diagnostic publish'
-    $env:SWITCHBOARD_CHECKS = Join-Path $Root 'artifacts\checks'
-    [IO.Directory]::CreateDirectory($env:SWITCHBOARD_CHECKS) | Out-Null
-    $program = Start-Process -FilePath (Join-Path $out 'Switchboard.exe') -ArgumentList '--verify-ui' -PassThru -WindowStyle Hidden
+    $env:DESKORI_CHECKS = Join-Path $Root 'artifacts\checks'
+    [IO.Directory]::CreateDirectory($env:DESKORI_CHECKS) | Out-Null
+    $program = Start-Process -FilePath (Join-Path $out 'Deskori.exe') -ArgumentList '--verify-ui' -PassThru -WindowStyle Hidden
     $null = $program.Handle
     if (!$program.WaitForExit(90000)) {
         $program.Kill()
@@ -17,5 +17,5 @@ try {
         Get-Content -LiteralPath (Join-Path $out 'check-error.txt') -ErrorAction SilentlyContinue
         throw "Desktop UI checks failed ($($program.ExitCode))."
     }
-    Get-Content -LiteralPath (Join-Path $env:SWITCHBOARD_CHECKS 'checks.txt')
+    Get-Content -LiteralPath (Join-Path $env:DESKORI_CHECKS 'checks.txt')
 } finally { Pop-Location }

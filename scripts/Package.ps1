@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$ReleasePath,
-    [string]$Publisher = 'CN=Switchboard'
+    [string]$Publisher = 'CN=Deskori'
 )
 . "$PSScriptRoot\Environment.ps1"
 $toolsProject = Join-Path $Root 'scripts\WindowsTools'
@@ -17,10 +17,10 @@ $manifest.Save((Join-Path $stage 'AppxManifest.xml'))
 foreach ($size in @(44,50,150)) {
     Copy-Item -LiteralPath (Join-Path $Root "assets\Logo$size.png") -Destination (Join-Path $stage 'Assets') -Force
 }
-foreach ($item in @('Switchboard.exe','THIRD-PARTY-NOTICES.txt')) {
+foreach ($item in @('Deskori.exe','THIRD-PARTY-NOTICES.txt')) {
     Copy-Item -LiteralPath (Join-Path $ReleasePath $item) -Destination $stage -Force
 }
-$msix = Join-Path $Root 'artifacts\Switchboard-x64-unsigned.msix'
+$msix = Join-Path $Root 'artifacts\Deskori-x64-unsigned.msix'
 & $makeAppx.FullName pack /o /d $stage /p $msix
 Assert-BuildStep 'Build MSIX'
 Write-Host "Created $msix. Sign using your own matching publisher certificate before installing."

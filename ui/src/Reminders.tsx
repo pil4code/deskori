@@ -41,7 +41,7 @@ export function ReminderDialog({item,title:prefill}:{item?:Reminder;title?:strin
        <Button small onClick={()=>change(future(10))}>In 10 min</Button><Button small onClick={()=>change(future(60))}>In 1 hour</Button><Button small onClick={()=>change(tomorrow())}>Tomorrow at {use24?'09:00':'9 AM'}</Button>
      </div>
      <label className="field">Repeat<select value={repeat} onChange={e=>setRepeat(e.target.value as Reminder['repeat'])}>{Object.entries(intervals).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
-     <p className="hint">Keep Switchboard open or in the tray for on-time alerts. Missed reminders appear when you reopen it.</p>
+     <p className="hint">Keep Deskori open or in the tray for on-time alerts. Missed reminders appear when you reopen it.</p>
    </Form>
  </Modal>
 }

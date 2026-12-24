@@ -1,10 +1,22 @@
-export type Page = 'home'|'sound'|'devices'|'performance'|'network'|'gaming'|'reminders'|'focus'|'notes'|'alerts'|'settings'
+export type Page = 'home'|'sound'|'devices'|'performance'|'network'|'gaming'|'displays'|'care'|'automation'|'clipboard'|'tools'|'reminders'|'focus'|'notes'|'alerts'|'settings'
 export type Accent = 'iris'|'aqua'|'blue'|'peach'|'pink'
 export type Preferences = {
   closeToTray:boolean; banners:boolean; deviceAlerts:boolean; quiet:boolean; hotkey:boolean
   use24Hour:boolean; reducedMotion:boolean; accent:Accent; theme:'dark'|'light'|'system'
-  focusMinutes:number; breakMinutes:number
+  focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; hotkeys:HotkeyName[]|null
 }
+export type HotkeyName='clipboard'|'capture'|'color'|'mic'
+export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device';value:string;do:'profile'|'quiet'|'awake'|'mic'|'focus'|'notify';target:string;undo:boolean;days:number[]|null}
+export type Clip={id:string;text:string;length:number;at:string;pinned:boolean;app:string|null}
+export type NowPlaying={app:string;title:string;artist:string;playing:boolean;canNext:boolean;canPrevious:boolean;position:number;duration:number;art:string|null}
+export type DisplayMode={width:number;height:number;hz:number}
+export type Display={id:string;name:string;primary:boolean;current:DisplayMode;modes:DisplayMode[];brightness:number|null}
+export type StartApp={id:string;name:string}
+export type StartupApp={id:string;name:string;command:string;enabled:boolean;editable:boolean;source:string}
+export type CleanupItem={key:string;name:string;detail:string;bytes:number;files:number}
+export type InstalledApp={name:string;version:string;publisher:string;size:number;installed:string}
+export type DriveHealth={name:string;kind:string;health:string;size:number}
+export type BigFile={path:string;size:number;modified:string}
 export type Reminder = {id:string;title:string;due:string;repeat:'none'|'daily'|'weekdays'|'weekly';done:boolean;fired:boolean;snoozeUntil:string|null}
 export type Note = {id:string; title:string;body:string;pinned:boolean;updated:string}
 export type AppAlert = {id:string;kind:string;title:string;body:string;at:string;related?:string;read:boolean}
@@ -15,7 +27,7 @@ export type RestorePoint = {profileId:string;scheme:string|null;volume:number|nu
 export type Workspace = {
   settings:Preferences; reminders:Reminder[]; notes:Note[]; alerts:AppAlert[]; clock:Clock|null
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
-  presets:Preset[]; active:RestorePoint|null
+  rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null
 }
 export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;version:string}
 export type Disk = {root:string;name:string;total:number;free:number;format:string;type:string}
@@ -30,10 +42,12 @@ export type Hardware = {id:string;name:string;className:string;group:string;make
 export type Inbox = {status:'allowed'|'portable'|'ask'|'denied'|'unavailable';items:{id:number;app:string;title:string;body:string;at:string}[]}
 export type Dialog =
   | {kind:'search'|'add'|'customize'|'restore'|'steam'|'licenses'}
+  | {kind:'rule'; item?:Rule}
+  | {kind:'keepMode'; seconds:number}
   | {kind:'reminder'; item?:Reminder; title?:string}
   | {kind:'note'; item?:Note}
   | {kind:'device';item:Hardware}
   | {kind:'preset';item?:Preset}
   | {kind:'shortcut';item:Shortcut}
   | {kind:'confirm'; title:string;body:string;action:string;ok:()=>Promise<unknown>;destructive?:boolean}
-export type Widget = 'metrics'|'sound'|'focus'|'controls'|'reminders'|'pins'
+export type Widget = 'metrics'|'media'|'sound'|'focus'|'controls'|'reminders'|'pins'

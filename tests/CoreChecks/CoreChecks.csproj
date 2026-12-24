@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/Switchboard/Core/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Deskori/Core/*.cs" Link="Core/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

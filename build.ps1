@@ -3,7 +3,7 @@ param(
     [switch]$Check,
     [switch]$SkipWindows,
     [switch]$Msix,
-    [string]$Publisher = 'CN=Switchboard',
+    [string]$Publisher = 'CN=Deskori',
     [switch]$Run
 )
 . "$PSScriptRoot\scripts\Environment.ps1"
@@ -20,7 +20,7 @@ try {
         Assert-BuildStep 'UI build'
     } finally { Pop-Location }
 
-    dotnet restore src\Switchboard --locked-mode --runtime win-x64
+    dotnet restore src\Deskori --locked-mode --runtime win-x64
     Assert-BuildStep 'Windows host restore'
     $release = Join-Path $Root 'artifacts\release'
     $notices = Join-Path $release 'THIRD-PARTY-NOTICES.txt'
@@ -28,12 +28,12 @@ try {
     if ($Check) { & "$PSScriptRoot\scripts\Check.ps1" -SkipWindows:$SkipWindows }
 
     $publish = Join-Path $Root 'artifacts\publish'
-    dotnet publish src\Switchboard --no-restore --configuration Release --runtime win-x64 --self-contained true -o $publish
-    Assert-BuildStep 'Publish Switchboard'
-    $executable = Join-Path $release 'Switchboard.exe'
-    Copy-Item -LiteralPath (Join-Path $publish 'Switchboard.exe') -Destination $executable -Force
+    dotnet publish src\Deskori --no-restore --configuration Release --runtime win-x64 --self-contained true -o $publish
+    Assert-BuildStep 'Publish Deskori'
+    $executable = Join-Path $release 'Deskori.exe'
+    Copy-Item -LiteralPath (Join-Path $publish 'Deskori.exe') -Destination $executable -Force
     Copy-Item -LiteralPath (Join-Path $Root 'docs\Getting started.txt') -Destination $release -Force
-    $archive = Join-Path $Root 'artifacts\Switchboard-win-x64.zip'
+    $archive = Join-Path $Root 'artifacts\Deskori-win-x64.zip'
     Compress-Archive -LiteralPath $executable,$notices,(Join-Path $release 'Getting started.txt') -DestinationPath $archive -Force
     if ($Msix) { & "$PSScriptRoot\scripts\Package.ps1" -ReleasePath $release -Publisher $Publisher }
     Write-Host "Ready at $executable"

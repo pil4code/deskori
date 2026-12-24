@@ -26,8 +26,8 @@ function SystemInbox(){
  if(inbox.status!=='allowed'){
    const portable=inbox.status==='portable',ask=inbox.status==='ask'
    return <section className="panel"><Empty icon={ShieldCheck} title={portable?'Windows inbox unavailable in this build':ask?'Connect your Windows inbox':'Notification access unavailable'}
-     sub={portable?'This PC requires the MSIX edition for inbox access. Switchboard alerts will still work. You can also use Win + N on Windows 11.':
-     ask?'Allow Switchboard to show notifications from other apps for this session. They are never saved. Some Windows versions require the MSIX edition.':
+     sub={portable?'This PC requires the MSIX edition for inbox access. Deskori alerts will still work. You can also use Win + N on Windows 11.':
+     ask?'Allow Deskori to show notifications from other apps for this session. They are never saved. Some Windows versions require the MSIX edition.':
      'Check notification access in Windows privacy settings, then retry. Some PCs require the MSIX edition.'}>
       <div className="wrap">{!portable&&<Button tone="primary" onClick={()=>load('inbox.request')}>{ask?'Request access':'Try again'}</Button>}<Tool tool={ask||portable?'notification':'listener'}>Windows settings</Tool></div>
    </Empty></section>
@@ -47,11 +47,11 @@ export function NotificationsPage(){
  const unread=state.alerts.filter(a=>!a.read)
  const items=tab==='unread'?unread:state.alerts
  return <>
-  <PageTitle title="Notifications" sub={state.settings.quiet?'Switchboard banners are paused.':'Reminders, completed timers and device changes.'}>
+  <PageTitle title="Notifications" sub={state.settings.quiet?'Deskori banners are paused.':'Reminders, completed timers and device changes.'}>
     <Button icon={state.settings.quiet?Bell:BellOff} onClick={()=>settings({quiet:!state.settings.quiet})}>{state.settings.quiet?'Resume alerts':'Quiet mode'}</Button>
   </PageTitle>
   <div className="toolbar">
-    <Segments label="Notification filters" value={tab} set={setTab} items={[['all','Switchboard'],['unread','Unread ('+unread.length+')'],['system','Windows']]}/>
+    <Segments label="Notification filters" value={tab} set={setTab} items={[['all','Deskori'],['unread','Unread ('+unread.length+')'],['system','Windows']]}/>
     {tab!=='system'&&!!unread.length&&<Button small icon={CheckCheck} onClick={()=>act('alert.read')}>Mark all read</Button>}
   </div>
   {tab==='system'?<SystemInbox/>:

@@ -3,6 +3,7 @@ import {Bell,Clock3,FolderCog,Keyboard,Palette,Power,ShieldCheck,Timer} from 'lu
 import {act,confirmAction,pop,rpc,settings,useHub} from './bridge'
 import {Button,Modal,PageTitle,PanelTitle,Segments,Setting,Toggle,Tool} from './shared'
 import {Colors} from './Gaming'
+import {HotkeySettings} from './Tools'
 
 export function Notices(){
  const [content,set]=useState('Loading notices…')
@@ -20,9 +21,9 @@ function Minutes({label,minutes,save}:{label:string;minutes:number;save:(v:numbe
 }
 export function SettingsPage(){
  const {state:{settings:p,active},runtime}=useHub()
- const quit=()=>confirmAction('Quit Switchboard?', 'Reminders will wait until the next launch.'+(active?' Windows power and audio changes will stay in place until you restore your profile.':''),'Quit',()=>rpc('window',{action:'quit'}))
+ const quit=()=>confirmAction('Quit Deskori?', 'Reminders will wait until the next launch.'+(active?' Windows power and audio changes will stay in place until you restore your profile.':''),'Quit',()=>rpc('window',{action:'quit'}))
  return <>
-   <PageTitle title="Settings" sub={'Switchboard '+runtime.version+' · '+(runtime.packaged?'MSIX':'Portable')+' · Windows x64'}><Button icon={Power} onClick={quit}>Quit app</Button></PageTitle>
+   <PageTitle title="Settings" sub={'Deskori '+runtime.version+' · '+(runtime.packaged?'MSIX':'Portable')+' · Windows x64'}><Button icon={Power} onClick={quit}>Quit app</Button></PageTitle>
    <div className="stack settingsStack">
     <section className="panel">
       <PanelTitle title="Appearance" icon={Palette}/>
@@ -37,12 +38,13 @@ export function SettingsPage(){
       <Toggle label="Close to system tray" sub="Keeps reminders and timers active after closing the window." value={p.closeToTray} onChange={closeToTray=>settings({closeToTray})}/>
       {!runtime.packaged?<Toggle label="Start with Windows" sub="Launch quietly in the tray when you sign in." value={runtime.startup} onChange={value=>act('startup',{value})}/>:<Setting label="Windows startup apps"><Tool tool="startup">Startup settings</Tool></Setting>}
       <Toggle label="Global shortcut" icon={Keyboard} sub="Open search from anywhere with Ctrl + Alt + Space." value={p.hotkey} onChange={hotkey=>settings({hotkey})}/>
+      <HotkeySettings/>
       <Setting label="In-app search"><kbd>Ctrl K</kbd></Setting>
     </section>
     <section className="panel">
       <PanelTitle title="Notifications" icon={Bell}><Button small onClick={()=>act('banner.test')}>Send test alert</Button></PanelTitle>
       <Toggle label="Show banners" sub="In-app while focused, Windows tray alerts in the background." value={p.banners} onChange={banners=>settings({banners})}/>
-      <Toggle label="Quiet mode" sub="Keep alerts in the Switchboard inbox without banners." value={p.quiet} onChange={quiet=>settings({quiet})}/>
+      <Toggle label="Quiet mode" sub="Keep alerts in the Deskori inbox without banners." value={p.quiet} onChange={quiet=>settings({quiet})}/>
       <Toggle label="Device changes" sub="Notify when hardware is added or removed." value={p.deviceAlerts} onChange={deviceAlerts=>settings({deviceAlerts})}/>
       <Setting label="Other Windows alerts"><Tool tool="notification">Notifications</Tool></Setting>
     </section>
@@ -53,7 +55,7 @@ export function SettingsPage(){
     </section>
     <section className="panel">
       <PanelTitle title="Local data" icon={ShieldCheck}/>
-      <p>Notes, reminders, preferences and recent Switchboard alerts are saved for your Windows account. Other apps’ notifications are never saved in your workspace. Live PC readings are held in memory.</p>
+      <p>Notes, reminders, rules, preferences and recent Deskori alerts are saved for your Windows account. Clipboard history is encrypted. Nothing is sent online. Other apps’ notifications are never saved in your workspace. Live PC readings are held in memory.</p>
       <Button tone="quiet" small onClick={()=>pop({kind:'licenses'})}>Third-party notices</Button>
     </section>
    </div>

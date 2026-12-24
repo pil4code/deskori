@@ -4,10 +4,10 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 rescap">
-  <Identity Name="Switchboard.Desktop" Publisher="CN=Switchboard" Version="0.1.0.0" ProcessorArchitecture="x64"/>
+  <Identity Name="Deskori.Desktop" Publisher="CN=Deskori" Version="0.1.0.0" ProcessorArchitecture="x64"/>
   <Properties>
-    <DisplayName>Switchboard</DisplayName>
-    <PublisherDisplayName>Switchboard</PublisherDisplayName>
+    <DisplayName>Deskori</DisplayName>
+    <PublisherDisplayName>Deskori</PublisherDisplayName>
     <Logo>Assets\Logo50.png</Logo>
   </Properties>
   <Resources><Resource Language="en-us"/></Resources>
@@ -15,8 +15,8 @@
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
   </Dependencies>
   <Applications>
-    <Application Id="Switchboard" Executable="Switchboard.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Switchboard" Description="Personal control center for Windows"
+    <Application Id="Deskori" Executable="Deskori.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Deskori" Description="Personal control center for Windows"
         BackgroundColor="transparent" Square150x150Logo="Assets\Logo150.png" Square44x44Logo="Assets\Logo44.png"/>
     </Application>
   </Applications>
