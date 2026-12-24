@@ -71,13 +71,13 @@ internal sealed partial class MainWindow
     private StringBuilder longText = new();
 
     /// <summary>The checks must never touch the real clipboard, so they read what would have been copied here.</summary>
-    private DataObject? checkedCopy;
+    private DataObject? checkedQr;
     private void PutOnClipboard(DataObject data)
     {
         if (verify)
         {
             if (data.GetData(DataFormats.Bitmap) is Bitmap picture) data.SetImage(new Bitmap(picture)); // the caller disposes its own
-            checkedCopy = data;
+            checkedQr = data;
             return;
         }
         try { Clipboard.SetDataObject(data, true, 5, 60); }
@@ -98,7 +98,7 @@ internal sealed partial class MainWindow
             {
                 try
                 {
-                    var data = verify ? checkedCopy : Clipboard.GetDataObject();
+                    var data = verify ? checkedQr : Clipboard.GetDataObject();
                     copied = data?.GetData(DataFormats.UnicodeText) as string ?? "";
                     hidden = data != null && Clipboards.Private(data);
                 }

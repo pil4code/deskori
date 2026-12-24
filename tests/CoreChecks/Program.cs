@@ -223,6 +223,7 @@ WindowsChecks.Run(Check, Reject);
 HabitsChecks.Run(Check, Reject);
 ClockChecks.Run(Check, Reject);
 TextToolsChecks.Run(Check, Reject);
+FilesChecks.Run(Check, Reject);
 Console.WriteLine($"{passes} checks passed.");
 
 /// <summary>Also sets the hidden "changed" time, which normal file calls cannot.</summary>

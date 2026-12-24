@@ -95,6 +95,8 @@ export async function start(page: Page, hash='') {
            {id:'13',app:'music',name:'Music player',title:'音楽 - Music player',icon:'',screen:'s2',state:'max',top:false,admin:false,bounds:{x:2560,y:180,width:1920,height:1032}},
            {id:'14',app:'monitor',name:'System monitor',title:'System monitor',icon:'',screen:'s1',state:'min',top:false,admin:true,bounds:{x:300,y:300,width:900,height:700}}]};break
          case 'shots.list':result={items:[2,5,29,31].map((h,i)=>({name:'Capture 2026-09-0'+(h<24?9:8)+' 10-00-00-00'+i+(i===1?' edited':'')+'.png',at:new Date(now.getTime()-h*36e5).toISOString(),size:4e5*(i+1),online:i===3,width:1920,height:1080})),total:4,pins:0};break
+         case 'files.state':result={busy:null,renames:3,undo:{count:4,at:now.toISOString(),from:'Hike 01.jpg',to:'IMG_2041.jpg'},pictures:[{id:'p1',name:'Lake.png',folder:'C:\\Pictures\\Trip',size:8e6},{id:'p2',name:'Forest.heic',folder:'C:\\Pictures\\Trip',size:3e6}],check:{id:'k',name:'setup.iso',folder:'C:\\Downloads',size:5e9},formats:['jpeg','png'],folder:'C:\\Pictures',scan:null,converted:false};break
+         case 'files.rename.plan':result={plan:'plan1',rows:[['r1','IMG_1.jpg'],['r2','IMG_2.jpg'],['r3','Notes.txt']].map(([id,from])=>({id,folder:'C:\\Pictures\\Trip',from,to:data.rules.before+from,problem:data.rules.before.includes('?')?'Windows does not allow ? in a name.':null}))};break
          case 'capture.text':result='Room 204';break
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break

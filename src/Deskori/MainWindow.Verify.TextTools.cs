@@ -20,7 +20,7 @@ internal sealed partial class MainWindow
             for (int i = 0; i < 100 && !done(); i++) await Task.Delay(50);
             t.Check(done(), what);
         }
-        string? Copied() => checkedCopy?.GetData(DataFormats.UnicodeText) as string;
+        string? Copied() => checkedQr?.GetData(DataFormats.UnicodeText) as string;
 
         await t.Open("text");
         await t.WaitFor("document.querySelector('.empty')");
@@ -31,13 +31,13 @@ internal sealed partial class MainWindow
         await Press("Save snippet");
         await Until(() => store.Current.Snippets.Length == 1, "the page saves a snippet");
         t.Check(new LocalStore(directory).Current.Snippets.Single() is { Name: "Greeting", Text: "Grüße, İpek 👋 {clipboard}" }, "a snippet is still there after a restart");
-        checkedCopy = new DataObject(DataFormats.UnicodeText, "{date}");
+        checkedQr = new DataObject(DataFormats.UnicodeText, "{date}");
         await t.WaitFor("!document.querySelector('dialog')&&document.querySelector('.snippetGrid')");
         await Press("Copy Greeting");
         await Until(() => Copied() == "Grüße, İpek 👋 {date}", "a snippet is copied with its blank filled in");
-        checkedCopy = PrivateClipboard.Mark(new DataObject(DataFormats.UnicodeText, "private"));
+        checkedQr = PrivateClipboard.Mark(new DataObject(DataFormats.UnicodeText, "private"));
         await t.Api("text.snippet", new { id = store.Current.Snippets[0].Id });
-        t.Check(Copied()!.EndsWith("private") && Clipboards.Private(checkedCopy!), "private text stays private inside a snippet");
+        t.Check(Copied()!.EndsWith("private") && Clipboards.Private(checkedQr!), "private text stays private inside a snippet");
         await t.Capture("text");
 
         await Press("Text workshop");
@@ -51,10 +51,10 @@ internal sealed partial class MainWindow
         await Press("Passwords");
         await t.WaitFor("document.querySelector('.secretText')");
         var secret = JsonSerializer.Deserialize<string>(await t.Js("document.querySelector('.secretText').textContent"))!;
-        checkedCopy = null;
+        checkedQr = null;
         await Press("Copy password");
         await Until(() => checkedSecret == secret, "a password takes the private way to the clipboard");
-        t.Check(checkedCopy == null && !File.ReadAllText(Path.Combine(directory, "workspace.json")).Contains(secret), "a password is never saved");
+        t.Check(checkedQr == null && !File.ReadAllText(Path.Combine(directory, "workspace.json")).Contains(secret), "a password is never saved");
         checkedSecret = null;
         await t.Capture("text-passwords");
 
@@ -62,8 +62,8 @@ internal sealed partial class MainWindow
         await Type("textarea", "https://example.com/ü");
         await t.WaitFor("document.querySelector('.qrCode')");
         await Press("Copy picture");
-        await Until(() => checkedCopy?.GetData(DataFormats.Bitmap) is Bitmap, "the page copies a QR code");
-        using (var picture = (Bitmap)checkedCopy!.GetData(DataFormats.Bitmap)!)
+        await Until(() => checkedQr?.GetData(DataFormats.Bitmap) is Bitmap, "the page copies a QR code");
+        using (var picture = (Bitmap)checkedQr!.GetData(DataFormats.Bitmap)!)
         {
             // The picture must show the same squares as the page.
             var path = JsonSerializer.Deserialize<string>(await t.Js("document.querySelector('.qrCode path').getAttribute('d')"))!;
@@ -78,7 +78,7 @@ internal sealed partial class MainWindow
             t.Check(same && size >= 21, "the copied QR picture matches the code on the page");
             if (Environment.GetEnvironmentVariable("DESKORI_CHECKS") is { } output) picture.Save(Path.Combine(output, "qr.png"), ImageFormat.Png);
         }
-        checkedCopy = null;
+        checkedQr = null;
         await t.Capture("text-qr");
     }
 }

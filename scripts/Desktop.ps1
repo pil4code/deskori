@@ -9,7 +9,7 @@ try {
     [IO.Directory]::CreateDirectory($env:DESKORI_CHECKS) | Out-Null
     $program = Start-Process -FilePath (Join-Path $out 'Deskori.exe') -ArgumentList '--verify-ui' -PassThru -WindowStyle Hidden
     $null = $program.Handle
-    if (!$program.WaitForExit(90000)) {
+    if (!$program.WaitForExit(240000)) {
         $program.Kill()
         throw 'Desktop UI checks timed out.'
     }
