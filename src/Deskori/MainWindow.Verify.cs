@@ -158,6 +158,31 @@ internal sealed partial class MainWindow
         Check(store.Current.Settings.Quiet, "a low battery runs its rule");
         battery = 101; CheckPresence(0);
         Check(!store.Current.Settings.Quiet && store.Current.Holds.Length == 0, "plugging in undoes it");
+        battery = 20; CheckPresence(0);
+        for (int i = 0; i < 30 && !store.Current.Settings.Quiet; i++) await Task.Delay(50);
+        battery = 21; CheckPresence(0);
+        Check(store.Current.Settings.Quiet, "a reading that is a little higher is not charging");
+        battery = 90; CheckPresence(0);
+        Check(!store.Current.Settings.Quiet && store.Current.Holds.Length == 0, "charging while the PC slept undoes it too");
+        Commit(store.Current with { Settings = store.Current.Settings with { Quiet = true }, Holds = [new("away", "Away", "away", "1", "quiet", Failed: true)] });
+        gone = 1; CheckPresence(0);
+        Check(!store.Current.Settings.Quiet && store.Current.Holds.Length == 0, "an undo that failed is tried again");
+        async Task Leave()
+        {
+            gone = 58; CheckPresence(0);
+            gone = 61; CheckPresence(0);
+            for (int i = 0; i < 30 && awayTimer == null; i++) await Task.Delay(50);
+        }
+        await Leave();
+        (gone, nextPresence) = (0, long.MaxValue);
+        AutomationStep(Environment.TickCount64);
+        Check(bedtime == null, "coming back in the last second still cancels the sleep timer");
+        nextPresence = 0;
+        await Leave();
+        await Api("sleep.start", new { action = "sleep", minutes = 30 });
+        gone = 0; CheckPresence(0);
+        Check(bedtime?.At > DateTimeOffset.Now.AddMinutes(20), "a sleep timer the person starts is not cancelled by coming back");
+        CancelBedtime();
         (secondsAway, batteryLevel) = (Windows.Integration.SecondsAway, Windows.Power.BatteryLevel);
         Check(secondsAway() >= 0 && batteryLevel() is >= 0 and <= 101, "input and battery are readable");
         Commit(new Workspace());

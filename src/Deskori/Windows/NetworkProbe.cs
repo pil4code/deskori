@@ -9,21 +9,49 @@ namespace Deskori.Windows;
 /// <summary>Runs only when the person asks. Uses the same Microsoft address Windows itself uses to see whether it is online, and sends nothing about the PC.</summary>
 internal static class NetworkProbe
 {
-    private const string Host = "www.msftconnecttest.com", Expected = "Microsoft Connect Test";
+    private const string Host = "www.msftconnecttest.com", Address = "http://" + Host + "/connecttest.txt", Expected = "Microsoft Connect Test";
 
     public static async Task<NetworkReading> Run(CancellationToken stop)
     {
-        var up = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(a => a.OperationalStatus == OperationalStatus.Up && a.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)).ToArray();
-        var router = up.SelectMany(a => a.GetIPProperties().GatewayAddresses).Select(g => g.Address)
-            .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any));
-        if (!up.Any(a => a.GetIPProperties().GatewayAddresses.Count > 0)) return new(false, false, null, 0, null, null, 0, false);
+        IPAddress?[] own = [Own("192.0.2.1"), Own("2001:db8::1")];
+        var ways = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(a => a.OperationalStatus == OperationalStatus.Up && a.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
+            .Select(a =>
+            {
+                var ip = a.GetIPProperties();
+                return new NetworkWay([.. ip.GatewayAddresses.Select(g => g.Address)], a.NetworkInterfaceType is not (NetworkInterfaceType.Ppp or (NetworkInterfaceType)53), // 53: virtual
+                    ip.UnicastAddresses.Any(u => own.Contains(u.Address)));
+            }).ToArray();
+        // Mobile and VPN connections can work without a gateway.
+        if (!ways.Any(w => w.Used || w.Gateways.Length > 0)) return new(false, false, null, 0, null, null, 0, false);
+        var router = NetworkCheck.Router(ways);
         var near = PingRouter(router, stop);
         var (lookup, addresses) = await Lookup(stop);
-        var (internet, jitter) = await Connect(addresses, stop);
-        bool signIn = internet != null && await SignIn(stop);
+        var (internet, jitter) = await NetworkCheck.Connect(addresses, 80, stop);
+        using var web = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        var page = await NetworkCheck.Page(web, Address, Expected, stop);
+        if (internet == null && page != null)
+        {
+            // Some offices only let a proxy out. The web works there, although this PC cannot connect by itself.
+            var watch = Stopwatch.StartNew();
+            await NetworkCheck.Page(web, Address, Expected, stop);
+            internet = (int)watch.ElapsedMilliseconds;
+        }
         var (average, lost) = await near;
-        return new(true, router != null, average, lost, lookup, internet, jitter, signIn);
+        return new(true, router != null, average, lost, lookup, internet, jitter, page == false);
+    }
+
+    /// <summary>The address this PC would use to reach another one. Only asks Windows, nothing is sent: the examples given belong to nobody.</summary>
+    private static IPAddress? Own(string example)
+    {
+        var target = IPAddress.Parse(example);
+        try
+        {
+            using var socket = new Socket(target.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+            socket.Connect(target, 9);
+            return (socket.LocalEndPoint as IPEndPoint)?.Address;
+        }
+        catch (SocketException) { return null; }
     }
 
     private static async Task<(int? Average, int Lost)> PingRouter(IPAddress? router, CancellationToken stop)
@@ -52,31 +80,5 @@ internal static class NetworkProbe
             return found.Length == 0 ? (null, []) : ((int)watch.ElapsedMilliseconds, found);
         }
         catch (Exception e) when (e is SocketException or TimeoutException) { return (null, []); }
-    }
-
-    private static async Task<(int? Average, int Jitter)> Connect(IPAddress[] addresses, CancellationToken stop)
-    {
-        List<long> times = [];
-        for (int i = 0; i < 5 && addresses.Length > 0; i++)
-        {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            limit.CancelAfter(2500);
-            using var client = new TcpClient();
-            var watch = Stopwatch.StartNew();
-            try { await client.ConnectAsync(addresses, 80, limit.Token); times.Add(watch.ElapsedMilliseconds); }
-            catch (Exception e) when (e is SocketException || e is OperationCanceledException && !stop.IsCancellationRequested) { if (i == 1 && times.Count == 0) break; }
-        }
-        return times.Count == 0 ? (null, 0) : ((int)Math.Round(times.Average()), (int)(times.Max() - times.Min()));
-    }
-
-    private static async Task<bool> SignIn(CancellationToken stop)
-    {
-        using var web = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 64 * 1024 };
-        try
-        {
-            using var reply = await web.GetAsync("http://" + Host + "/connecttest.txt", stop);
-            return !reply.IsSuccessStatusCode ? (int)reply.StatusCode is >= 300 and < 400 or 511 : (await reply.Content.ReadAsStringAsync(stop)).Trim() != Expected;
-        }
-        catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException && !stop.IsCancellationRequested) { return false; }
     }
 }

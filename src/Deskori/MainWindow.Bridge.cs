@@ -293,7 +293,7 @@ internal sealed partial class MainWindow
                 break;
             }
             case "net.check":
-                using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+                using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(18)))
                 {
                     try
                     {

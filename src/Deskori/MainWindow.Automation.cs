@@ -27,7 +27,7 @@ internal sealed partial class MainWindow
             nextProcessCheck = time + 3000;
             _ = CheckProcesses();
         }
-        if (time >= nextPresence) CheckPresence(time);
+        if (time >= nextPresence || awayTimer != null) CheckPresence(time); // a PC about to sleep must notice someone at once
         if (!started)
         {
             started = true;
@@ -35,7 +35,7 @@ internal sealed partial class MainWindow
         }
     }
 
-    private long nextPresence;
+    private long nextPresence, nextPresenceRetry;
     private bool started;
     private double lastAway;
     private int lastCharge = -1; // unknown, so the first reading is only a baseline
@@ -46,6 +46,12 @@ internal sealed partial class MainWindow
     {
         nextPresence = time + 3000;
         var state = store.Current;
+        bool retry = Environment.TickCount64 >= nextPresenceRetry && state.Holds.Any(h => h.Failed && h.When is "away" or "battery");
+        if (retry) nextPresenceRetry = Environment.TickCount64 + 60000;
+        void End(string when, Func<Hold, bool> over)
+        {
+            foreach (var hold in state.Holds.Reverse()) if (hold.When == when && (retry || !hold.Failed) && over(hold)) UndoRule(hold);
+        }
         bool Watching(string when) => state.Holds.Any(h => h.When == when) || state.Rules.Any(r => r.Enabled && r.When == when);
         if (awayTimer != null || Watching("away"))
         {
@@ -58,7 +64,7 @@ internal sealed partial class MainWindow
             {
                 if (awayTimer != null && bedtime != null && bedtime.Action == awayTimer.Action) CancelBedtime();
                 awayTimer = null;
-                foreach (var hold in state.Holds.Reverse()) if (hold.When == "away" && !hold.Failed) UndoRule(hold);
+                End("away", _ => true);
             }
             else if (due.Length > 0) _ = RunRules(due);
         }
@@ -67,8 +73,8 @@ internal sealed partial class MainWindow
         int charge = batteryLevel();
         var low = Automation.BatteryRules(state.Rules, lastCharge, charge);
         lastCharge = charge;
-        if (charge > 100) foreach (var hold in state.Holds.Reverse()) { if (hold.When == "battery" && !hold.Failed) UndoRule(hold); }
-        else if (low.Length > 0) _ = RunRules(low);
+        End("battery", h => Automation.Charged(h.Value, charge));
+        if (low.Length > 0) _ = RunRules(low);
     }
     private Func<double> secondsAway = Integration.SecondsAway;
     private Func<int> batteryLevel = Power.BatteryLevel;
@@ -104,7 +110,7 @@ internal sealed partial class MainWindow
 
     private async Task DevicesChanged(Hardware[] added, Hardware[] removed, Hardware[] present)
     {
-        nextUndoRetry = 0; // a missing device may be back
+        nextUndoRetry = nextPresenceRetry = 0; // a missing device may be back
         ReleaseDeviceHolds(present); // first, so a device that moved to another port starts its rule again
         foreach (var rule in Automation.DeviceRules(store.Current.Rules, [.. added.Select(d => d.Name)]))
             await RunRule(rule, added.First(d => d.Name.Contains(rule.Value, StringComparison.OrdinalIgnoreCase)).Id);

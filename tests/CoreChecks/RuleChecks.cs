@@ -38,6 +38,8 @@ static class RuleChecks
         check(Automation.BatteryRules(away, 21, 20).Single().Id == "c" && Automation.BatteryRules(away, 20, 19).Length == 0, "a low battery runs the rule once");
         check(Automation.BatteryRules(away, 101, 15).Length == 1 && Automation.BatteryRules(away, -1, 15).Length == 0, "unplugging at a low level counts, starting Deskori does not");
 
+        check(!Automation.Charged("20", 25) && Automation.Charged("20", 26) && Automation.Charged("20", 101) && Automation.Charged("95", 100) && !Automation.Charged("95", 96), "charging counts, also when it was not seen");
+
         string file = Path.Combine(Path.GetTempPath(), "deskori-rules-" + Workspace.Id() + ".json");
         try
         {
