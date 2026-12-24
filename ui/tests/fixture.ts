@@ -72,6 +72,8 @@ export async function start(page: Page, hash='') {
          case 'care.large':result=[{path:'C:\\Users\\Me\\Videos\\clip.mp4',size:4e9,modified:now.toISOString()}];break
          case 'care.recycle':result=[];break
          case 'care.installed':result=[{name:'Editor',version:'1.0',publisher:'Example',size:3e8,installed:''},{name:'Big game',version:'2.0',publisher:'Studio',size:9e10,installed:''}];break
+         case 'files.state':result={busy:null,renames:3,undo:{count:4,at:now.toISOString(),from:'Hike 01.jpg',to:'IMG_2041.jpg'},pictures:[{id:'p1',name:'Lake.png',folder:'C:\\Pictures\\Trip',size:8e6},{id:'p2',name:'Forest.heic',folder:'C:\\Pictures\\Trip',size:3e6}],check:{id:'k',name:'setup.iso',folder:'C:\\Downloads',size:5e9},formats:['jpeg','png'],folder:'C:\\Pictures',scan:null,converted:false};break
+         case 'files.rename.plan':result={plan:'plan1',rows:[['r1','IMG_1.jpg'],['r2','IMG_2.jpg'],['r3','Notes.txt']].map(([id,from])=>({id,folder:'C:\\Pictures\\Trip',from,to:data.rules.before+from,problem:data.rules.before.includes('?')?'Windows does not allow ? in a name.':null}))};break
          case 'capture.text':result='Room 204';break
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break

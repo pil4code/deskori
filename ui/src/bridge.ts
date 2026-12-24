@@ -15,7 +15,7 @@ export function rpc<T = unknown>(command:string, data:object={}):Promise<T> {
     const timeout = window.setTimeout(()=>{
       callbacks.delete(id)
       reject(new Error('Windows is taking longer than expected. Try refreshing.'))
-    }, ['shortcut.add','backup.save','backup.load','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle'].includes(command) ? 600000 : 20000)
+    }, /^files\.(rename|same|pictures|check)\./.test(command) ? 86400000 : ['shortcut.add','backup.save','backup.load','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle'].includes(command) ? 600000 : 20000)
     callbacks.set(id, {resolve:v=>{clearTimeout(timeout);resolve(v as T)}, reject:e=>{clearTimeout(timeout);reject(e)}})
     bridge.postMessage({id,command,data})
   })
@@ -125,6 +125,7 @@ export function init(){
       case 'mediaTime':if(current.media)update({media:{...current.media,position:data}});break
       case 'displays':if(data==='refresh')update({displayRevision:current.displayRevision+1});else update({displayRevision:current.displayRevision+1,dialog:current.dialog?.kind==='keepMode'?null:current.dialog});break
       case 'banner':{ if(isPanel)break; const a=data as AppAlert;toast(a.title,a.body,false,'alerts');break }
+      case 'files':window.dispatchEvent(new CustomEvent('files',{detail:data}));break
       case 'error':toast(data,undefined,true);break
       case 'navigate':
         if(isPanel||current.dialog?.kind==='keepMode')break
