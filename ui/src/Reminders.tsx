@@ -5,6 +5,7 @@ import {parseReminder} from './smart'
 import {dateKey,due,sorted,timeKey,when} from './format'
 import {Button,CheckCircle,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,SearchBox,Segments,TimeField} from './shared'
 import type {Reminder} from './types'
+import {CalendarView} from './Calendar'
 
 const intervals={none:'Does not repeat',daily:'Every day',weekdays:'Weekdays',weekly:'Every week'}
 const add=()=>pop({kind:'reminder'})
@@ -78,7 +79,7 @@ export function Upcoming(){
 
 export function RemindersPage(){
  const {state:{reminders}}=useHub()
- const [tab,setTab]=useState<'upcoming'|'done'>('upcoming'),[query,setQuery]=useState('')
+ const [tab,setTab]=useState<'upcoming'|'calendar'|'done'>('upcoming'),[query,setQuery]=useState('')
  const total=reminders.filter(r=>!r.done).length
  const list=sorted(reminders.filter(r=>r.done===(tab==='done')&&r.title.toLowerCase().includes(query.trim().toLowerCase())))
  const now=new Date()
@@ -90,10 +91,10 @@ export function RemindersPage(){
  return <>
   <PageTitle title="Reminders" sub={total===0?'Your schedule is clear.':total+' active reminder'+(total===1?'':'s')}><Button tone="primary" icon={Plus} onClick={add}>New reminder</Button></PageTitle>
   <div className="toolbar">
-    <Segments value={tab} set={setTab} label="Reminder status" items={[['upcoming','Upcoming'],['done','Completed']]}/>
-    <SearchBox placeholder="Search reminders" value={query} set={setQuery}/>
+    <Segments value={tab} set={setTab} label="Reminder status" items={[['upcoming','Upcoming'],['calendar','Calendar'],['done','Completed']]}/>
+    {tab!=='calendar'&&<SearchBox placeholder="Search reminders" value={query} set={setQuery}/>}
   </div>
-  <div className="stack">
+  {tab==='calendar'?<CalendarView/>:<div className="stack">
    {groups.map(([label,items])=>items.length>0&&<section className="panel" key={label}>
      <PanelTitle title={label} icon={label==='Overdue'?AlarmClock:label==='Completed'?Check:CalendarDays}><span className="count">{items.length}</span></PanelTitle>
      {items.map(item=><ReminderRow key={item.id} item={item}/>)}
@@ -102,6 +103,6 @@ export function RemindersPage(){
      sub={query?'Try another search.':tab==='done'?'Checked reminders appear here.':'Set a time for a task or make it a routine.'}>
        {!query&&tab!=='done'&&<Button icon={Plus} onClick={add}>Add reminder</Button>}
    </Empty></section>}
-  </div>
+  </div>}
  </>
 }

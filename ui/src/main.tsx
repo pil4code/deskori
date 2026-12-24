@@ -61,7 +61,7 @@ const groups:{name:string;routes:Route[]}[]=[
  {name:'Workspace',routes:[
   {key:'gaming',label:'Game hub',icon:Gamepad2,view:GamingPage,keywords:'gaming profile apps shortcuts power plan'},
   {key:'automation',label:'Automation',icon:Workflow,view:AutomationPage,keywords:'rules schedule automatic when app opens'},
-  {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks'},
+  {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks calendar month'},
   {key:'habits',label:'Habits',icon:Flame,view:HabitsPage,keywords:'streak daily routine goals track'},
   {key:'clock',label:'Clock',icon:Clock3,view:ClockPage,keywords:'stopwatch countdown timer world clock time zone'},
   {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},

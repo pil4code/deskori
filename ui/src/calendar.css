@@ -1,0 +1,14 @@
+.calendarColumns{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:var(--gap);align-items:start}
+.monthGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.monthGrid .weekday{text-align:center;font-size:11.5px;color:var(--secondary);padding:4px 0}
+.monthGrid button{display:flex;flex-direction:column;gap:5px;min-height:76px;padding:7px;border-radius:12px;border:1px solid transparent;background:var(--wash);text-align:left;overflow:hidden}
+.monthGrid button:hover{border-color:var(--lineBold)}
+.monthGrid button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.dayNumber{font-size:12.5px;font-weight:560;width:23px;height:23px;display:grid;place-items:center;border-radius:50%}
+.outside .dayNumber{color:var(--secondary);font-weight:450}
+.monthGrid button.outside{background:transparent}
+[aria-current=date] .dayNumber{background:var(--accent);color:var(--onAccent)}
+.dayItems{display:grid;gap:3px;min-width:0}
+.dayItems small{font-size:10.5px;line-height:1.35;color:var(--text);padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--accent) 17%,transparent)}
+.dayItems em{font-style:normal;font-size:10.5px;color:var(--secondary);padding-left:5px}
+@media (max-width:1050px){.calendarColumns{grid-template-columns:minmax(0,1fr)}.monthGrid button{min-height:58px}}
