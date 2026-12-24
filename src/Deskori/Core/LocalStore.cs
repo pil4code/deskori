@@ -27,7 +27,7 @@ public sealed class LocalStore
         if (state is null || state.Settings is null || state.Alerts is null || state.Reminders is null ||
             state.Notes is null || state.Presets is null || state.Shortcuts is null ||
             state.Pins is null || state.Sessions is null ||
-            state.Rules is null || state.Holds is null || state.Colors is null) throw new JsonException("Invalid workspace.");
+            state.Rules is null || state.Holds is null || state.Colors is null || state.Layouts is null) throw new JsonException("Invalid workspace.");
         if (state.Version != 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
         return state;
     }
@@ -64,6 +64,7 @@ public sealed class LocalStore
             Sessions = Clean(saved.Sessions, s => s.Mode is "focus" or "break"),
             Pins = Clean(saved.Pins, _ => true),
             Colors = Clean(saved.Colors, c => c.Length == 7 && c[0] == '#' && c[1..].All(char.IsAsciiHexDigit)),
+            Layouts = WindowLayouts.Clean(saved.Layouts),
             PinNames = saved.PinNames ?? [],
             Active = now.Active, Holds = now.Holds, Clock = now.Clock, Dimmed = now.Dimmed
         };

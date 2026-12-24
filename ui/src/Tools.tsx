@@ -30,7 +30,14 @@ export function HotkeySettings(){
  const {state:{settings:p}}=useHub()
  const active=p.hotkeys??[]
  return <>{keys.map(([key,label,letter])=><Toggle key={key} label={label} sub={'Ctrl + Alt + Shift + '+letter} value={active.includes(key)}
-   onChange={on=>settings({hotkeys:on?[...active,key]:active.filter(k=>k!==key)})}/>)}</>
+   onChange={on=>settings({hotkeys:on?[...active,key]:active.filter(k=>k!==key)})}/>)}<WindowKeys/></>
+}
+const arrows:HotkeyName[]=['winLeft','winRight','winFull','winCenter']
+export function WindowKeys(){
+ const {state:{settings:p}}=useHub()
+ const active=p.hotkeys??[]
+ return <Toggle label="Place the window in use" sub="Ctrl + Alt + Shift + arrow keys. Left and right half, up for full size, down for the center." value={arrows.some(k=>active.includes(k))}
+   onChange={on=>settings({hotkeys:[...active.filter(k=>!arrows.includes(k)),...(on?arrows:[])]})}/>
 }
 const icons=new Map<string,string|null>()
 /** Real icons for the apps on screen. A letter stands in until they arrive. */
