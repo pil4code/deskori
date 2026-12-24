@@ -13,7 +13,8 @@ internal static class LocalContent
 
     public static bool IsHome(string? location) => location is Start or Panel;
 
-    public static void Install(CoreWebView2 web)
+    /// <param name="pictures">Finds the capture behind /shots/kind/name, or null when the page may not have it.</param>
+    public static void Install(CoreWebView2 web, Func<string, Task<(byte[] Data, string Kind)?>>? pictures = null)
     {
         var settings = web.Settings;
         settings.IsNonClientRegionSupportEnabled = true;
@@ -39,7 +40,13 @@ internal static class LocalContent
             var uri = new Uri(e.Request.Uri);
             var key = "ui/" + uri.AbsolutePath.TrimStart('/');
             Stream? file = null;
-            if (uri.Scheme == "https" && uri.Authority == "deskori.invalid" && e.Request.Method == "GET")
+            bool own = uri.Scheme == "https" && uri.Authority == "deskori.invalid" && e.Request.Method == "GET";
+            if (own && pictures != null && uri.AbsolutePath.StartsWith("/shots/", StringComparison.Ordinal))
+            {
+                _ = Send(web, e, pictures(uri.AbsolutePath[7..]));
+                return;
+            }
+            if (own)
                 file = Assembly.GetExecutingAssembly().GetManifestResourceStream(key);
             var mime = Path.GetExtension(key) switch
             {
@@ -55,5 +62,19 @@ internal static class LocalContent
                 : web.Environment.CreateWebResourceResponse(file, 200, "OK",
                     $"Content-Type: {mime}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nContent-Security-Policy: {Policy}");
         };
+    }
+
+    private static async Task Send(CoreWebView2 web, CoreWebView2WebResourceRequestedEventArgs e, Task<(byte[] Data, string Kind)?> reading)
+    {
+        var wait = e.GetDeferral();
+        try
+        {
+            var found = await reading;
+            e.Response = found is not { } picture ? web.Environment.CreateWebResourceResponse(null, 404, "Missing", "")
+                : web.Environment.CreateWebResourceResponse(new MemoryStream(picture.Data), 200, "OK",
+                    $"Content-Type: {picture.Kind}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nContent-Security-Policy: {Policy}");
+            wait.Complete();
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException) { System.Diagnostics.Debug.WriteLine(error); } // the page closed meanwhile
     }
 }

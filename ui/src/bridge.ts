@@ -15,17 +15,17 @@ export function rpc<T = unknown>(command:string, data:object={}):Promise<T> {
     const timeout = window.setTimeout(()=>{
       callbacks.delete(id)
       reject(new Error('Windows is taking longer than expected. Try refreshing.'))
-    }, ['shortcut.add','backup.save','backup.load','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle'].includes(command) ? 600000 : 20000)
+    }, ['shortcut.add','backup.save','backup.load','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle','shots.take','shots.pin.area','shots.recycle','shots.text'].includes(command) ? 600000 : 20000)
     callbacks.set(id, {resolve:v=>{clearTimeout(timeout);resolve(v as T)}, reject:e=>{clearTimeout(timeout);reject(e)}})
     bridge.postMessage({id,command,data})
   })
 }
 
-type Toast = {id:number;message:string;detail?:string;error?:boolean;target?:Page}
+type Toast = {id:number;message:string;detail?:string;error?:boolean;target?:Page;action?:{label:string;run:()=>void}}
 type Store = {
   state:Workspace;runtime:Runtime;page:Page;dialog:Dialog|null; dialogId:number; toast:Toast|null
   info:Host|null;audio:Audio|null;devices:Hardware[]|null;sample:Sample|null;history:Sample[]
-  clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number;asking:boolean
+  clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number;shotsRevision:number;asking:boolean
   processes:Task[]|null;collapsed:boolean;widgets:Widget[];loaded:boolean;problem:string
 }
 export const allWidgets:Widget[] = ['metrics','media','sound','focus','controls','reminders','pins']
@@ -39,7 +39,7 @@ function visibleWidgets(saved?:string[]|null){
 }
 let current:Store = {
   state:{} as Workspace, runtime:{awake:false,startup:false,maximized:false,packaged:false,version:'0.1.0'},
-  page:'home',dialog:null,dialogId:0,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,asking:false,
+  page:'home',dialog:null,dialogId:0,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,shotsRevision:0,asking:false,
   collapsed:localStorage.getItem('compact')==='yes',widgets:visibleWidgets(),loaded:false,problem:''
 }
 
@@ -89,9 +89,9 @@ export function go(page:Page){
   void act('visit',{page})
   document.querySelector('main')?.scrollTo(0,0)
 }
-export function toast(message:string,detail?:string,error=false,target?:Page) {
+export function toast(message:string,detail?:string,error=false,target?:Page,action?:Toast['action']) {
   const id=++serial
-  update({toast:{message,detail,error,target,id}})
+  update({toast:{message,detail,error,target,action,id}})
   window.setTimeout(()=>{if(current.toast?.id===id) update({toast:null})},error||detail ? 5600:2700)
 }
 export function report(error:unknown){toast(error instanceof Error ? error.message:'Action failed. Try again.',undefined,true)}
@@ -124,6 +124,7 @@ export function init(){
       case 'info':case 'devices':case 'audio':case 'runtime':case 'processes':case 'clips':case 'media':update({[type]:data});break
       case 'mediaTime':if(current.media)update({media:{...current.media,position:data}});break
       case 'displays':if(data==='refresh')update({displayRevision:current.displayRevision+1});else update({displayRevision:current.displayRevision+1,dialog:current.dialog?.kind==='keepMode'?null:current.dialog});break
+      case 'shots':update({shotsRevision:current.shotsRevision+1});break
       case 'banner':{ if(isPanel)break; const a=data as AppAlert;toast(a.title,a.body,false,'alerts');break }
       case 'error':toast(data,undefined,true);break
       case 'navigate':

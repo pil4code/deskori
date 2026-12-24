@@ -42,11 +42,16 @@ internal sealed class ScreenPicker : Form
         return await form.Run() is { } spot ? picture.GetPixel(spot.X, spot.Y) : null;
     }
 
-    public static async Task<Bitmap?> PickArea()
+    public static async Task<Bitmap?> PickArea() => (await PickSpot())?.Picture;
+
+    /// <summary>The picture and where on the screen it was.</summary>
+    public static async Task<(Bitmap Picture, Rectangle Spot)?> PickSpot()
     {
+        var screen = SystemInformation.VirtualScreen.Location;
         using var picture = Grab(SystemInformation.VirtualScreen);
         using var form = new ScreenPicker(picture, SystemInformation.VirtualScreen, false);
-        return await form.Run() is { } area ? picture.Clone(area, picture.PixelFormat) : null;
+        if (await form.Run() is not { } area) return null;
+        return (picture.Clone(area, picture.PixelFormat), new(area.X + screen.X, area.Y + screen.Y, area.Width, area.Height));
     }
 
     private async Task<Rectangle?> Run()

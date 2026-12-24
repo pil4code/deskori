@@ -77,6 +77,7 @@ export async function start(page: Page, hash='') {
            {id:'12',app:'browser',name:'Browser',title:'A very long page title about gardening in small spaces with many useful tips - Browser',icon:'',screen:'s1',state:'normal',top:true,admin:false,bounds:{x:1100,y:240,width:1300,height:1000}},
            {id:'13',app:'music',name:'Music player',title:'音楽 - Music player',icon:'',screen:'s2',state:'max',top:false,admin:false,bounds:{x:2560,y:180,width:1920,height:1032}},
            {id:'14',app:'monitor',name:'System monitor',title:'System monitor',icon:'',screen:'s1',state:'min',top:false,admin:true,bounds:{x:300,y:300,width:900,height:700}}]};break
+         case 'shots.list':result={items:[2,5,29,31].map((h,i)=>({name:'Capture 2026-09-0'+(h<24?9:8)+' 10-00-00-00'+i+(i===1?' edited':'')+'.png',at:new Date(now.getTime()-h*36e5).toISOString(),size:4e5*(i+1),online:i===3,width:1920,height:1080})),total:4,pins:0};break
          case 'capture.text':result='Room 204';break
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break

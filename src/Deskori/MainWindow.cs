@@ -163,7 +163,7 @@ internal sealed partial class MainWindow : Form
         environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(directory, "WebView"));
         await view.EnsureCoreWebView2Async(environment);
         var browser = view.CoreWebView2;
-        LocalContent.Install(browser);
+        LocalContent.Install(browser, ShotPicture);
         browser.WebMessageReceived += Receive;
         var owner = view;
         browser.ProcessFailed += (_, e) =>
@@ -328,6 +328,7 @@ internal sealed partial class MainWindow : Form
         if (hotkey) Integration.SetHotkey(Handle, false);
         SyncHotkeys([], []);
         WatchClipboard(false);
+        EndCaptures();
         notice?.Dispose();
         panel?.Dispose();
         tray.Visible = false;

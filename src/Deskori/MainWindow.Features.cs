@@ -193,8 +193,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    private static string CaptureFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Deskori");
-
     private async Task<T> WhileHidden<T>(Func<Task<T>> action)
     {
         if (picking) throw new InvalidOperationException("Finish the current screen selection first.");
@@ -222,12 +220,12 @@ internal sealed partial class MainWindow
     private bool byShortcut;
 
     /// <summary>Hotkeys and the tray panel can finish with no window in front, so confirm with a Windows banner.</summary>
-    private void TellIfHidden(string title, string body)
+    private void TellIfHidden(string title, string body, string page = "tools")
     {
         if (verify || store.Current.Settings.Quiet || PanelOpen && !byShortcut) return;
         // The page confirms its own buttons, but it does not know about shortcuts.
         if (!byShortcut && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) return;
-        Balloon(3000, title, body, "tools");
+        Balloon(3000, title, body, page);
     }
 
     private async Task<object?> CaptureScreen(bool whole)
@@ -237,13 +235,14 @@ internal sealed partial class MainWindow
         Directory.CreateDirectory(CaptureFolder);
         string file = Path.Combine(CaptureFolder, $"Capture {DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.png");
         picture.Save(file, ImageFormat.Png);
-        try { Clipboard.SetImage(picture); }
-        catch (System.Runtime.InteropServices.ExternalException)
+        Push("shots", null);
+        try { CopyPicture(picture); }
+        catch (InvalidOperationException)
         {
-            TellIfHidden("Screenshot saved", Path.GetFileName(file));
+            TellIfHidden("Screenshot saved", Path.GetFileName(file), "captures");
             return new { name = Path.GetFileName(file), copied = false };
         }
-        TellIfHidden("Screenshot copied and saved", Path.GetFileName(file));
+        TellIfHidden("Screenshot copied and saved", Path.GetFileName(file), "captures");
         return new { name = Path.GetFileName(file), copied = true };
     }
 
