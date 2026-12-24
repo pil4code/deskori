@@ -72,6 +72,7 @@ export async function start(page: Page, hash='') {
          case 'care.large':result=[{path:'C:\\Users\\Me\\Videos\\clip.mp4',size:4e9,modified:now.toISOString()}];break
          case 'care.recycle':result=[];break
          case 'care.installed':result=[{name:'Editor',version:'1.0',publisher:'Example',size:3e8,installed:''},{name:'Big game',version:'2.0',publisher:'Studio',size:9e10,installed:''}];break
+         case 'shots.list':result={items:[2,5,29,31].map((h,i)=>({name:'Capture 2026-09-0'+(h<24?9:8)+' 10-00-00-00'+i+(i===1?' edited':'')+'.png',at:new Date(now.getTime()-h*36e5).toISOString(),size:4e5*(i+1),online:i===3,width:1920,height:1080})),total:4,pins:0};break
          case 'capture.text':result='Room 204';break
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break

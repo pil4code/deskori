@@ -72,6 +72,7 @@ export function Message(){
    <button type="button" className="grow" onClick={()=>{if(toast.target&&mayLeave())go(toast.target);update({toast:null})}}>
      <strong>{toast.message}</strong>{toast.detail&&<small>{toast.detail}</small>}
    </button>
+   {toast.action&&<Button small onClick={()=>{const {run}=toast.action!;update({toast:null});if(mayLeave())run()}}>{toast.action.label}</Button>}
    <IconButton icon={X} label="Dismiss message" size={14} onClick={()=>update({toast:null})}/></>}
   </div>
  </>

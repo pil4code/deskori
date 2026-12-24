@@ -43,6 +43,7 @@ export type Hardware = {id:string;name:string;className:string;group:string;make
 export type Inbox = {status:'allowed'|'portable'|'ask'|'denied'|'unavailable';items:{id:number;app:string;title:string;body:string;at:string}[]}
 export type Dialog =
   | {kind:'search'|'add'|'customize'|'restore'|'steam'|'licenses'}
+  | {kind:'shot'; name:string}
   | {kind:'rule'; item?:Rule}
   | {kind:'keepMode'; seconds:number}
   | {kind:'welcome'}

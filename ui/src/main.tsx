@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
+import {Activity,Pin,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
 import {act,close,copy,go,init,isPanel,openTool,report,pop,rpc,settings,snapshot,toast,toggleSidebar,useHub} from './bridge'
@@ -27,7 +27,8 @@ import {capture,loadApps,pickColor,ToolsPage,copyText} from './Tools'
 import {WindowsPage} from './Windows'
 import {FilesPage} from './Files'
 import {TextPage} from './TextTools'
-import {CapturesPage} from './Captures'
+import {CapturesPage,pinArea} from './Captures'
+import {ShotEditor} from './ShotEditor'
 import {HabitsPage} from './Habits'
 import {ClockPage} from './Clock'
 import {calculate,convert,parseReminder} from './smart'
@@ -158,6 +159,7 @@ function Finder({add=false}:{add?:boolean}){
    {name:runtime.awake?'Turn off keep awake':'Keep PC awake',keywords:'keep pc awake allow sleep caffeine',icon:Coffee,run:()=>{close();void act('awake',{value:!runtime.awake})},hint:'Toggle'},
    {name:state.settings.quiet?'Turn off quiet mode':'Quiet mode',keywords:'quiet mode resume alerts mute banners do not disturb',icon:BellOff,run:()=>{close();void settings({quiet:!state.settings.quiet})},hint:'Toggle'},
    {name:'Screenshot an area',icon:Crop,run:()=>{close();capture(true).catch(report)},hint:'Tool'},
+   {name:'Pin an area of the screen',icon:Pin,keywords:'pin screenshot keep on top',run:()=>{close();pinArea().catch(report)},hint:'Tool'},
    {name:'Copy text from the screen',icon:ScanText,keywords:'ocr read recognize words image',run:()=>{close();copyText().catch(report)},hint:'Tool'},
    {name:'Pick a color',icon:Pipette,run:()=>{close();pickColor().catch(report)},hint:'Tool'},
    ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
@@ -204,6 +206,7 @@ function Overlay(){
  switch(dialog?.kind){
   case 'search':return <Finder/>
   case 'add':return <Finder add/>
+  case 'shot':return <ShotEditor name={dialog.name}/>
   case 'rule':return <RuleDialog item={dialog.item}/>
   case 'keepMode':return <KeepModeDialog seconds={dialog.seconds}/>
   case 'confirm':return <ConfirmDialog/>

@@ -1,14 +1,15 @@
 import {useEffect,useState} from 'react'
 import {AppWindow,Crop,FolderOpen,Keyboard,Monitor,Moon,Pipette,ScanText,Search} from 'lucide-react'
-import {snapshot,act,copy,rpc,settings,toast,update,useHub} from './bridge'
+import {snapshot,act,copy,go,pop,rpc,settings,toast,update,useHub} from './bridge'
 import {AsyncButton,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Segments,Toggle,useNow} from './shared'
 import {countdown} from './format'
 import type {HotkeyName,StartApp} from './types'
 
-export async function capture(area:boolean){
- const saved=await rpc<{name:string;copied:boolean}|null>(area?'capture.area':'capture.screen')
- if(saved)toast(saved.copied?'Screenshot copied and saved':'Screenshot saved',saved.name)
+export type Saved={name:string;copied:boolean}|null
+export function tellSaved(saved:Saved){
+ if(saved)toast(saved.copied?'Screenshot copied and saved':'Screenshot saved',saved.name,false,'captures',{label:'Edit',run:()=>pop({kind:'shot',name:saved.name})})
 }
+export async function capture(area:boolean){tellSaved(await rpc<Saved>(area?'capture.area':'capture.screen'))}
 export async function copyText(){
  const text=await rpc<string|null>('capture.text')
  if(text)toast('Text copied',text.length>90?text.slice(0,90)+'…':text)
@@ -84,7 +85,7 @@ export function ToolsPage(){
   <div className="stack">
    <div className="twoColumns">
     <section className="panel toolPanel">
-      <PanelTitle title="Screenshots" icon={Crop}><IconButton icon={FolderOpen} label="Open screenshots folder" onClick={()=>act('capture.folder')}/></PanelTitle>
+      <PanelTitle title="Screenshots" icon={Crop}><Button small tone="quiet" onClick={()=>go('captures')}>See all</Button><IconButton icon={FolderOpen} label="Open screenshots folder" onClick={()=>act('capture.folder')}/></PanelTitle>
       <p>Saved to Pictures, in the Deskori folder, and copied to your clipboard. Copy text reads the words in an area instead, right on this PC.</p>
       <div className="wrap"><AsyncButton tone="primary" icon={Crop} run={()=>capture(true)}>Select an area</AsyncButton><AsyncButton icon={Monitor} run={()=>capture(false)}>Whole screen</AsyncButton><AsyncButton icon={ScanText} run={copyText}>Copy text</AsyncButton></div>
     </section>
