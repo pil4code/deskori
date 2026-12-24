@@ -54,8 +54,8 @@ internal sealed partial class MainWindow
             case "wins.delete": Commit(WindowLayouts.Delete(store.Current, id)); return null;
             case "wins.restore":
             {
-                var layout = WindowLayouts.Find(store.Current, id);
-                var (result, missing) = await Alone(() => OpenWindows.Restore(layout));
+                var (layout, self) = (WindowLayouts.Find(store.Current, id), Handle);
+                var (result, missing) = await Alone(() => OpenWindows.Restore(layout, self));
                 if (result.Before.Length > 0) windowsBefore = result.Before;
                 return new { placed = result.Before.Length, total = layout.Windows.Length, problems = result.Problems, missing = missing.Select(m => new { m.Name, m.Title }) };
             }

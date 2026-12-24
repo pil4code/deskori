@@ -48,12 +48,12 @@ const groups:{name:string;routes:Route[]}[]=[
   {key:'devices',label:'Devices',icon:Usb,view:DevicesPage,keywords:'drivers hardware keyboard mouse printer'},
   {key:'performance',label:'Performance',icon:Activity,view:PerformancePage,keywords:'cpu ram memory gpu processor power processes task'},
   {key:'network',label:'Network & storage',icon:HardDrive,view:NetworkPage,keywords:'internet wi-fi speed drives disk capacity ip'},
-  {key:'care',label:'PC care',icon:Sparkles,view:CarePage,keywords:'clean up temp files startup apps large files installed uninstall recycle bin drive health'},
+  {key:'care',label:'PC care',icon:Sparkles,view:CarePage,keywords:'clean up temp-files startup apps large-files installed uninstall recycle bin drive health'},
  ]},
  {name:'Toolbox',routes:[
   {key:'tools',label:'Tools',icon:Wrench,view:ToolsPage,keywords:'screenshot capture color picker app launcher shortcuts sleep timer shut down turn off'},
   {key:'windows',label:'Window layout',icon:Columns2,view:WindowsPage,keywords:'snap layout arrange always on top side by side tile move open windows'},
-  {key:'files',label:'File tools',icon:Files,view:FilesPage,keywords:'rename batch duplicates convert resize image checksum hash'},
+  {key:'files',label:'File tools',icon:Files,view:FilesPage,keywords:'files rename batch duplicates convert resize images pictures checksum hash'},
   {key:'text',label:'Text tools',icon:Type,view:TextPage,keywords:'snippets password generator qr code case json base64 uuid count'},
   {key:'captures',label:'Captures',icon:Images,view:CapturesPage,keywords:'screenshots gallery annotate arrow blur crop edit pin'},
   {key:'clipboard',label:'Clipboard',icon:ClipboardList,view:ClipboardPage,keywords:'copy paste history text'},
@@ -139,11 +139,12 @@ const createItems:Command[]=[
  {name:'New rule',icon:Workflow,run:()=>pop({kind:'rule'}),hint:'Automation'},
 ]
 /** "Wi-Fi" and "wifi" should find the same things. */
-const plain=(text:string)=>text.toLowerCase().replace(/[-_’']/g,'')
+const plain=(text:string)=>text.toLowerCase().replace(/[-_’'\u0307]/g,'') // İ becomes i and a separate dot
 /** Names beat hidden keywords, and beginnings beat middles, so Enter opens what was typed. */
 function rank(name:string,keywords:string,q:string){
  if(!q)return 0
- if(name.startsWith(q))return 0
+ if(name===q)return -1
+ if(name.startsWith(q)||q.length>3&&q.endsWith('s')&&name.startsWith(q.slice(0,-1)+' '))return 0
  if(name.includes(' '+q))return 1
  if((' '+keywords).includes(' '+q))return 2
  return name.includes(q)?3:4
@@ -168,7 +169,7 @@ function Finder({add=false}:{add?:boolean}){
    {name:'Pin an area of the screen',icon:Pin,keywords:'pin screenshot keep on top',run:()=>{close();pinArea().catch(report)},hint:'Tool'},
    {name:'Copy text from the screen',icon:ScanText,keywords:'ocr read recognize words image',run:()=>{close();copyText().catch(report)},hint:'Tool'},
    {name:'Pick a color',icon:Pipette,run:()=>{close();pickColor().catch(report)},hint:'Tool'},
-   ...[['Left half','left'],['Right half','right'],['Full size','full']].map(([name,zone])=>({name:'Last window: '+name.toLowerCase(),icon:Columns2,keywords:'snap move arrange maximize',run:()=>{close();void placeLast(zone)},hint:'Tool'})),
+   ...[['Left half','left','snap'],['Right half','right','snap'],['Full size','full','maximize']].map(([name,zone,words])=>({name:'Last window: '+name.toLowerCase(),icon:Columns2,keywords:words+' move arrange',run:()=>{close();void placeLast(zone)},hint:'Tool'})),
    {name:'Make a password',icon:KeyRound,keywords:'generate random secure passphrase pin',run:()=>openText('secrets'),hint:'Text tools'},
    {name:'Make a QR code',icon:QrCode,keywords:'barcode scan link wifi share',run:()=>openText('qr'),hint:'Text tools'},
    ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
@@ -196,9 +197,11 @@ function Finder({add=false}:{add?:boolean}){
  const reminder:Command[]=typed?[{name:(typed.exact?'Remind me: ':'New reminder: ')+typed.title,icon:AlarmClock,hint:when(typed.due.getTime(),state.settings.use24Hour),run:()=>{
    if(!typed.exact)return pop({kind:'reminder',title:typed.title,due:typed.due})
    close();rpc('reminder.save',{title:typed.title,due:typed.due.toISOString(),repeat:'none'}).then(()=>toast('Reminder set',when(typed.due.getTime(),state.settings.use24Hour)),report)}}]:[]
- const found=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>{const text=plain(i.name+' '+(i.keywords??''));return words.every(w=>text.includes(w))}).map((item,at)=>({item,at,rank:rank(plain(item.name),plain(item.keywords??''),q)})).sort((a,b)=>a.rank-b.rank||a.at-b.at).slice(0,40).map(r=>r.item)
+ const found=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>{const text=plain(i.name+' '+(i.keywords??''));return words.every(w=>text.includes(w))}).map((item,at)=>({item,at,rank:rank(plain(item.name),plain(item.keywords??''),q)})).sort((a,b)=>a.rank-b.rank||a.at-b.at).slice(0,40)
  // Someone who starts with "remind me" wants the reminder first. Otherwise real matches win.
- const entries=[...smart,...(/^remind/i.test(query)||!found.length?[...reminder,...found]:[...found,...reminder])]
+ // A long note or snippet that only has the same words somewhere is not a real match for a sentence with a time in it.
+ const items=found.map(r=>r.item),first=/^remind/i.test(query)||!found.length||typed?.exact&&found[0].rank>3
+ const entries=[...smart,...(first?[...reminder,...items]:[...items,...reminder])]
  useEffect(()=>{results.current?.children[active]?.scrollIntoView({block:'nearest'})},[active])
  return <Modal title={add?'Quick add':'Search Deskori'} wide={!add}>
    {!add&&<div className="commandInput"><Search size={18}/><input role="combobox" aria-expanded="true" aria-controls="finderList" aria-activedescendant={entries.length?'found'+active:undefined} aria-label="Search commands" placeholder="Search, calculate or type “Call Sam tomorrow at 5pm”" data-focus value={query} onChange={e=>{set(e.target.value);select(0)}} onKeyDown={e=>{

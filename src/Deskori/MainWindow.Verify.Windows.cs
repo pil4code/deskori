@@ -121,6 +121,7 @@ internal sealed partial class MainWindow
 
             await t.Api("wins.top", new { id = one.Id, value = true });
             bool on = (await Task.Run(OpenWindows.Read)).Single(w => w.Id == one.Id).Top;
+            t.Check(await Task.Run(OpenWindows.Last) != one.Id, "a window kept on top is not taken for the one used last");
             await t.Api("wins.top", new { id = one.Id, value = false });
             t.Check(on && !(await Task.Run(OpenWindows.Read)).Single(w => w.Id == one.Id).Top, "keep on top goes on and off");
             await t.Api("wins.arrange", new { ids = new[] { two.Id, one.Id }, way = "side", screen = main.Id });
@@ -138,6 +139,17 @@ internal sealed partial class MainWindow
             var result = await Ask("wins.restore", new { id = layout.Id });
             t.Check(Near(one.Seen(), first) && Near(two.Seen(), second) && result.GetProperty("placed").GetInt32() == 2, "a layout comes back, also after a title changed");
             t.Check(result.GetProperty("missing")[0].GetProperty("title").GetString() == "Needs room", "a closed window is reported");
+
+            // A maximized window comes back behind the one that was above it.
+            async Task<bool> Above() { var ids = (await Task.Run(OpenWindows.Read)).Select(w => w.Id).ToList(); return ids.IndexOf(one.Id) < ids.IndexOf(two.Id); }
+            await t.Api("wins.place", new { id = two.Id, zone = "full" });
+            await t.Api("wins.place", new { id = one.Id, zone = "left" });
+            bool ordered = await Above();
+            await t.Api("wins.save", new { name = "Order" });
+            await t.Api("wins.place", new { id = two.Id, zone = "right" });
+            await t.Api("wins.restore", new { id = store.Current.Layouts.Single(l => l.Name == "Order").Id });
+            t.Check(ordered && await Above() && two.Ask(f => f.WindowState) == FormWindowState.Maximized, "a maximized window does not cover the ones above it in the layout");
+            await t.Api("wins.place", new { id = two.Id, zone = "left" });
 
             // An app that hangs must not take Deskori with it.
             two.Hang(2500);

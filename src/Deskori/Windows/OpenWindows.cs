@@ -408,14 +408,27 @@ internal static class OpenWindows
         if (state == "max") Maximize(window);
     }
 
-    public static Outcome Undo(WindowSpot[] spots) => Each(spots, spot =>
+    /// <summary>Several windows that maximize at the same moment each take one of the others for the window in use, so give the focus back at the end.</summary>
+    private static void KeepFront(nint front, IEnumerable<nint> moved)
     {
-        GetWindowThreadProcessId(spot.Window, out uint process);
-        if (process != spot.Process) throw Gone(); // closed meanwhile
-        var (window, _) = Target(spot.Window.ToString(CultureInfo.InvariantCulture), true);
-        Apply(window, spot.State, spot.Bounds);
-        return (null, null);
-    });
+        nint now = Integration.Foreground();
+        if (now != front && moved.Contains(now)) Integration.Foreground(front);
+    }
+
+    public static Outcome Undo(WindowSpot[] spots)
+    {
+        nint front = Integration.Foreground();
+        var result = Each(spots, spot =>
+        {
+            GetWindowThreadProcessId(spot.Window, out uint process);
+            if (process != spot.Process) throw Gone(); // closed meanwhile
+            var (window, _) = Target(spot.Window.ToString(CultureInfo.InvariantCulture), true);
+            Apply(window, spot.State, spot.Bounds);
+            return (null, null);
+        });
+        KeepFront(front, spots.Select(s => s.Window));
+        return result;
+    }
 
     // ---- Saved layouts ----
 
@@ -437,8 +450,10 @@ internal static class OpenWindows
     }
 
     /// <summary>Moves what is open. Never starts an app.</summary>
-    public static (Outcome Result, SavedWindow[] Missing) Restore(WindowLayout layout)
+    /// <param name="behind">Deskori, which stays in front.</param>
+    public static (Outcome Result, SavedWindow[] Missing) Restore(WindowLayout layout, nint behind)
     {
+        nint front = Integration.Foreground();
         var open = Read();
         var screens = Screens();
         var main = screens.FirstOrDefault(s => s.Primary) ?? throw new InvalidOperationException("No screen is connected.");
@@ -453,6 +468,18 @@ internal static class OpenWindows
             Apply(window, pair.Saved.State, WindowLayouts.Map(pair.Saved.Bounds, pair.Saved.Work, screen.Work));
             return (before, null);
         });
+        // Maximizing brings a window to the top, where it would hide the ones that were above it. Layouts are saved from top to bottom.
+        if (pairs.Any(p => p.At >= 0 && p.Saved.State == "max"))
+        {
+            var moved = result.Before.Select(b => b.Window).ToHashSet();
+            KeepFront(front, moved);
+            foreach (var pair in pairs.Where(p => p.At >= 0 && p.Saved.State != "min").Reverse())
+            {
+                nint window = (nint)long.Parse(open[pair.At].Id, CultureInfo.InvariantCulture);
+                if (!moved.Contains(window) || (Long(window, ExStyle) & Topmost) != 0) continue;
+                if (SetWindowPos(window, behind, 0, 0, 0, 0, NoMove | NoSize | Quietly)) Wait(() => GetWindow(window, 3) == behind, 100);
+            }
+        }
         return (result, [.. pairs.Where(p => p.At < 0).Select(p => p.Saved)]);
     }
 
@@ -479,6 +506,6 @@ internal static class OpenWindows
         SetForegroundWindow(window);
     }
 
-    /// <summary>The window used last, not counting Deskori.</summary>
-    public static string Last() => Read().FirstOrDefault(w => w.State != "min")?.Id ?? throw new InvalidOperationException("No other window is open.");
+    /// <summary>The window used last, not counting Deskori. Windows kept on top always come first in the list, so they only count when there is no other.</summary>
+    public static string Last() => Read().Where(w => w.State != "min").OrderBy(w => w.Top).FirstOrDefault()?.Id ?? throw new InvalidOperationException("No other window is open.");
 }
