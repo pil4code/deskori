@@ -40,6 +40,8 @@ static class TextToolsChecks
         check(Fill("<{clipboard}> {name} {", "{date} $1 👋") == "<{date} $1 👋> {name} {", "copied text is never filled in again");
         check(Snippets.NeedsClipboard("a {Clipboard}") && !Snippets.NeedsClipboard("{date} clipboard"), "know when copied text is needed");
 
+        check(Snippets.ForClipboard("a\nb\r\nc\n") == "a\r\nb\r\nc\r\n", "copied lines end the way Windows expects");
+
         string folder = Path.Combine(Path.GetTempPath(), "deskori-snippets-" + Workspace.Id()), file = Path.Combine(folder, "backup.json");
         Directory.CreateDirectory(folder);
         try

@@ -70,6 +70,7 @@ test('Base64 and URL text survive a round trip in any language',()=>{
  expect(whole('ok 👋 \udc00')).toBe('ok 👋 \ufffd')
  expect(()=>work('from64','not base64!')).toThrow('This is not Base64 text.')
  expect(()=>work('from64','/9j/4AAQ')).toThrow('holds a file')
+ expect(()=>work('from64','aABpAA==')).toThrow('holds a file') // copying would stop at the first zero
  expect(()=>work('fromUrl','100%')).toThrow('A % sign must be followed')
  expect(()=>work('fromUrl','%ff')).toThrow('do not form readable letters')
 })
@@ -140,6 +141,17 @@ test('QR building blocks match published values',()=>{
    const {rows}=encode('x',level,{mask,exact:true})
    expect([0,1,2,3,4,5,7,8].map(x=>rows[8][x]).join('')+[7,5,4,3,2,1,0].map(y=>rows[y][8]).join('')).toBe(formats[level][mask])
  }
+ // Version numbers and small squares as printed in the standard, read from the drawn codes.
+ const numbers='07C94 085BC 09A99 0A4D3 0BBF6 0C762 0D847 0E60D 0F928 10B78 1145D 12A17 13532 149A6 15683 168C9 177EC 18EC4 191E1 1AFAB 1B08E 1CC1A 1D33F 1ED75 1F250 209D5 216F0 228BA 2379F 24B0B 2542E 26A64 27541 28C69'.split(' ')
+ numbers.forEach((number,i)=>{
+   const {rows,size}=encode('x','L',{version:i+7,mask:0,exact:true}),bits=Array.from({length:18},(_,b)=>17-b)
+   expect(parseInt(bits.map(b=>rows[Math.floor(b/3)][size-11+b%3]).join(''),2).toString(16).toUpperCase().padStart(5,'0')).toBe(number)
+   expect(parseInt(bits.map(b=>rows[size-11+b%3][Math.floor(b/3)]).join(''),2).toString(16).toUpperCase().padStart(5,'0')).toBe(number)
+ })
+ for(const [version,places] of [[7,[22,38]],[14,[26,46,66]],[22,[26,50,74,98]],[32,[34,60,86,112,138]],[36,[24,50,76,102,128,154]],[40,[30,58,86,114,142,170]]] as [number,number[]][]){
+   const {rows}=encode('x','L',{version,exact:true})
+   for(const y of places)for(const x of places)expect([-2,-1,0,1,2].map(d=>rows[y+d].slice(x-2,x+3)),version+' '+x+' '+y).toEqual(['11111','10001','10101','10001','11111'])
+ }
  // Every rule once: runs, blocks, corner look-alikes and balance.
  expect(penalty(Array.from({length:21},()=>Array<boolean>(21).fill(true)))).toBe(21*2*(3+16)+20*20*3+100)
  expect(penalty(Array.from({length:22},(_,y)=>Array.from({length:22},(_,x)=>(x+y)%2===0)))).toBe(0)
@@ -178,6 +190,8 @@ test('a separate reader gets the text back from every version, level and mask',(
  expect(()=>encode('x'.repeat(2954),'L')).toThrow('too long for a QR code')
  expect(wifiText({name:'Guest',password:'ignored',security:'nopass',hidden:false})).toBe('WIFI:T:nopass;S:Guest;;')
  expect(wifiText({name:'My;Net',password:'p:1',security:'WPA',hidden:true})).toBe('WIFI:T:WPA;S:My\\;Net;P:p\\:1;H:true;;')
+ // Each of the five special characters gets exactly one backslash, and nothing else changes.
+ expect(wifiText({name:'\\;,":',password:'ü !$&\'()=~',security:'WPA',hidden:false})).toBe('WIFI:T:WPA;S:\\\\\\;\\,\\"\\:;P:ü !$&\'()=~;;')
  expect(outline(['101','000','111'])).toBe('M0 0h1v1h-1zM2 0h1v1h-1zM0 2h3v1h-3z')
 })
 
@@ -228,6 +242,32 @@ test('snippets can be found, copied, saved and deleted',async({page})=>{
  await expect(page.locator('.toast.error')).toContainText('Copy some text first')
  await page.evaluate(()=>{const w=(window as any).testWorkspace;w.snippets=[];(window as any).send('state',{...w})})
  await expect(page.getByRole('button',{name:'Create a snippet'})).toBeVisible()
+ expect(errors).toEqual([])
+})
+test('private text inside a snippet says that it leaves the clipboard',async({page})=>{
+ await page.addInitScript(()=>{(window as any).replies={'text.snippet':true}})
+ await open(page)
+ await nav(page,'Copy Support reply')
+ await expect(page.locator('.toast')).toContainText('leaves the clipboard after 60 seconds')
+})
+test('search opens what was typed, also with many long items',async({page})=>{
+ const errors=await start(page)
+ await page.evaluate(()=>{const w=(window as any).testWorkspace,text='Please call the office or sam before 5pm if you are late. Tomorrow we meet at noon. '
+   w.snippets=[{id:'mail',name:'Mail',text:'sam@example.com',group:'',pinned:false},...Array.from({length:199},(_,i)=>({id:'q'+i,name:'Reply '+i,group:'Work',pinned:false,text:text.repeat(23)}))]
+   w.notes=[{id:'n',title:'Mailing list',body:text,pinned:false,updated:w.layouts[0].saved},{id:'city',title:'İstanbul',body:'x',pinned:false,updated:w.layouts[0].saved},...Array.from({length:300},(_,i)=>({id:'n'+i,title:'Note '+i,body:text.repeat(40),pinned:false,updated:w.layouts[0].saved}))]
+   ;(window as any).send('state',{...w})})
+ await page.keyboard.press('Control+k')
+ const input=page.getByLabel('Search commands'),first=page.getByRole('dialog').getByRole('option').first()
+ for(const [query,answer] of [['files','File tools'],['maximize','Last window: full size'],['snap left','Last window: left half'],['mail','MailCopy snippet'],['istanbul','İstanbul'],['convert images','File tools'],['large files','PC care'],['clock','Clock'],['settings','Settings'],['qr','Make a QR code'],['Call Sam tomorrow at 5pm','Remind me: Call Sam']]){
+   await input.fill(query)
+   await expect(first,query).toContainText(answer)
+ }
+ const slowest=await input.evaluate(async e=>{
+   let most=0
+   for(const text of ['l','la','lat','late','late z']){const from=performance.now();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(e,text);e.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r));most=Math.max(most,performance.now()-from)}
+   return most})
+ console.log('slowest key '+Math.round(slowest)+' ms')
+ expect(slowest).toBeLessThan(400)
  expect(errors).toEqual([])
 })
 test('the workshop changes text, explains problems and can go back',async({page})=>{

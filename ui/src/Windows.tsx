@@ -162,7 +162,7 @@ export function WindowsPage(){
  usePictures(rows.map(w=>w.icon))
  // Until the person chooses, the window used last is ready to be placed.
  const first=useRef('')
- if(!first.current&&view)first.current=view.windows.find(w=>!w.admin)?.id??''
+ if(!first.current&&view){const usable=view.windows.filter(w=>!w.admin);first.current=(usable.find(w=>!w.top&&w.state!=='min')??usable[0])?.id??''} // windows kept on top always come first in the list
  const picked=(picks??[first.current]).map(id=>rows.find(w=>w.id===id)).filter(w=>!!w)
  const ids=picked.map(w=>w.id)
  async function run(command:string,data:object={}){

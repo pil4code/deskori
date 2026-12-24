@@ -27,7 +27,7 @@ async function copyLong(text:string,message:string){
 
 /* Snippets */
 const blank=/(\{(?:date|time|clipboard)\})/i
-export async function copySnippet(s:Snippet){await rpc('text.snippet',{id:s.id});toast('Snippet copied',s.name)}
+export async function copySnippet(s:Snippet){const hidden=await rpc<boolean|null>('text.snippet',{id:s.id});toast('Snippet copied',hidden?'It holds private text, so it leaves the clipboard after 60 seconds.':s.name)}
 function Marked({text}:{text:string}){return <>{text.split(blank).map((part,i)=>i%2?<mark key={i}>{part.slice(1,-1).toLowerCase()}</mark>:part)}</>}
 export function SnippetDialog({item}:{item?:Snippet}){
  const {state:{snippets}}=useHub(),groups=useId()

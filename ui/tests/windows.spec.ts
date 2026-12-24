@@ -30,6 +30,16 @@ test('the last used window is ready, and tiles place it on the chosen screen',as
  expect(errors).toEqual([])
 })
 
+test('a window kept on top is not taken for the one used last',async({page})=>{
+ await page.addInitScript(()=>{
+   const area={x:0,y:0,width:800,height:600},item=(id:string,top:boolean)=>({id,app:id,name:'App '+id,title:'Window '+id,icon:'',screen:'s1',state:'normal',top,admin:false,bounds:area})
+   ;(window as any).replies={'wins.list':{screens:[{id:'s1',name:'Screen 1',primary:true,bounds:area,work:area}],undo:false,windows:[item('1',true),item('2',false)]}}
+ })
+ await start(page)
+ await nav(page,'Window layout')
+ await expect(page.locator('.placeHead h2')).toHaveText('Window 2')
+})
+
 test('several windows are arranged in the order they were selected',async({page})=>{
  const errors=await start(page)
  await nav(page,'Window layout')

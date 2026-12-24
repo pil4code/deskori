@@ -49,6 +49,9 @@ public static partial class Snippets
             .Where(Valid).DistinctBy(s => s.Id).Take(Most).TakeWhile(s => (total += s.Text.Length) <= Together)];
     }
 
+    /// <summary>Windows ends lines with two characters. Older text fields show everything on one line without them.</summary>
+    public static string ForClipboard(string text) => text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+
     public static bool NeedsClipboard(string text) => Blank().Matches(text).Any(m => m.Value.Equals("{clipboard}", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Fills every blank in one pass, so copied text that contains {date} stays as it is.</summary>

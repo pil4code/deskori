@@ -45,7 +45,7 @@ internal sealed partial class MainWindow
         await Press("UPPER");
         await t.WaitFor("document.querySelector('textarea[readonly]').value.length>70000");
         await Press("Copy");
-        await Until(() => Copied() is { Length: 72000 } text && text.StartsWith("SATIR 👋\n") && !text.Contains('\ufffd'), "a long result arrives whole");
+        await Until(() => Copied() is { Length: 80000 } text && text.StartsWith("SATIR 👋\r\n") && !text.Contains('\ufffd'), "a long result arrives whole");
         await t.Capture("text-workshop");
 
         await Press("Passwords");

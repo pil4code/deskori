@@ -127,8 +127,9 @@ function fromBase64(text:string){
  const clean=text.replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/').replace(/=+$/,'')
  if(!/^[A-Za-z\d+/]*$/.test(clean)||clean.length%4===1)throw new Error('This is not Base64 text.')
  const bytes=Uint8Array.from(atob(clean),c=>c.charCodeAt(0))
- try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
- catch{throw new Error('This Base64 holds a file or other data, not text.')}
+ // The clipboard ends a text at the character 0, so the rest would be lost without a word.
+ try{if(!bytes.includes(0))return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}catch{/* told below */}
+ throw new Error('This Base64 holds a file or other data, not text.')
 }
 function fromUrl(text:string){
  try{return decodeURIComponent(text)}
