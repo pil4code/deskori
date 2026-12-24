@@ -1,0 +1,218 @@
+import {test,expect,type Page} from '@playwright/test'
+import {mkdirSync} from 'node:fs'
+
+// The presentation fixture is test-only. It never ships with the native release.
+// Native data, storage and timer handling are tested in the Windows and Core checks.
+async function start(page: Page) {
+ const errors:string[]=[]
+ page.on('pageerror',err=>errors.push(err.message))
+ await page.addInitScript(()=>{
+   let notify:(message:{data:unknown})=>void
+   function send(type:string,data:unknown){notify({data:{type,data}})}
+   const now=new Date()
+   const today=new Date(now);today.setHours(15,30,0,0)
+   if(today<now)today.setDate(today.getDate()+1)
+   const later=new Date(today);later.setHours(18,0,0,0)
+   const machine={computer:'Studio PC',os:'Windows 11',cpu:'Intel Core i7-14700K',threads:28,gpus:['NVIDIA GeForce RTX 4070'],
+     disks:[{root:'C:\\',name:'System',total:1000e9,free:400e9,type:'Fixed',format:'NTFS'}],plans:[{id:'one',name:'Balanced',current:true},{id:'two',name:'High performance'}]}
+   const workspace:any={
+     settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5},
+     reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
+     notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
+     presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
+       {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},
+       {id:'night',name:'Late night',color:'peach',scheme:null,volume:15,micMute:true,quiet:null,keepAwake:false}]
+   }
+   const audio={
+     devices:[{id:'headset',name:'Wireless headphones',primary:true,input:false,volume:64,muted:false},
+       {id:'speakers',name:'Desktop speakers',primary:false,input:false,volume:45,muted:false},
+       {id:'mic',name:'USB microphone',primary:true,input:true,volume:82,muted:false}],
+     sessions:[{id:'m',name:'Music',active:true,volume:72,muted:false},{id:'s',name:'System sounds',active:false,volume:45,muted:false}]
+   }
+   const calls:unknown[]=[]
+   const win=window as any
+   win.calls=calls
+   win.chrome=win.chrome||{}
+   win.chrome.webview={
+     addEventListener(_key:string,cb:typeof notify){notify=cb},
+     postMessage({id,command,data}:any){
+       calls.push({command,data})
+       let result=null
+       switch(command){
+         case 'init':
+          send('state',workspace);send('info',machine);send('runtime',{awake:false,startup:false,version:'0.1.0',packaged:false})
+          send('audio',audio)
+          send('devices',Array.from({length:60},(_,i)=>({id:'dev-'+i,name:i%2?'Display '+i:'USB audio '+i,group:i%2?'Displays':'Audio',driver:'2.0.1',className:'AudioEndpoint',maker:'Example',problem:i===7?39:0})))
+          send('processes',[{name:'Audio player',instances:2,cpu:1.5,memory:400e6}])
+          for(let i=0;i<32;i++){
+            const seq=[18,25,27,19,23,20,45,56,52,42,38,44,35,39,30,22,32,28,44,42,52,49,32,39,35,40,47,38,39,34,29,32]
+            const m=[13,14,13,16,17,17,15,16]
+            send('sample',{cpu:seq[i],gpu:seq[(i+7)%32]*.9,ram:34359738368,available:m[i%8]*1073741824,
+             uplink:120,down:seq[(i+14)%32]*260000,up:2400000,uptime:5000,scheme:'one',battery:null,plugged:true,
+             adapters:[{name:'Ethernet',description:'Wired adapter',kind:'Ethernet',speed:1000000000,addresses:['192.0.2.1'],dns:[],gateway:null,sent:4555124,received:8123345}],
+             at:new Date(now.getTime()-(31-i)*1500).toISOString()})
+          }
+          break
+         case 'settings':workspace.settings=data;send('state',{...workspace});break
+         case 'inbox.read':result={status:'ask',items:[]};break
+         case 'steam.list':result=[{appId:42,name:'Demo game'}];break
+         case 'timer':
+          if(data.action==='start') workspace.clock={mode:data.mode,seconds:data.minutes*60,remaining:data.minutes*60,end:new Date(Date.now()+data.minutes*60000).toISOString()}
+          if(data.action==='pause') workspace.clock={...workspace.clock,end:null}
+          if(data.action==='resume') workspace.clock={...workspace.clock,end:new Date(Date.now()+workspace.clock.remaining*1000).toISOString()}
+          if(data.action==='stop') workspace.clock=null
+          send('state',{...workspace});break
+         case 'device.pin':
+          workspace.pins=workspace.pins.includes(data.id)?[]:[data.id];send('state',{...workspace});break
+         case 'note.save':
+          workspace.notes=[{...data,id:'note',updated:now.toISOString()}];send('state',{...workspace});break
+         case 'reminder.save':
+          workspace.reminders=[{...data,id:'3',done:false},...workspace.reminders];send('state',{...workspace});break
+       }
+       notify({data:{type:'reply',id,result}})
+     }
+   }
+ })
+ await page.clock.setFixedTime(new Date(2026, 8, 9, 14, 21, 0))
+ await page.goto('/')
+ await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible()
+ return errors
+}
+const nav=(page:Page,name:string)=>page.getByRole('button',{name,exact:true}).first().click()
+const sent=(page:Page,cmd:string)=>page.evaluate(name=>(window as any).calls.filter((c:any)=>c.command===name).map((c:any)=>c.data),cmd)
+
+test('overview at four supported window sizes and a clean public preview', async({page})=>{
+ const errors=await start(page)
+ await page.evaluate(()=>document.fonts.ready)
+ for(const [width,height] of [[1340,875],[1180,752],[900,645],[850,575]]){
+   await page.setViewportSize({width,height})
+   await expect(page.locator('.overviewGrid')).toBeVisible()
+   const layout=await page.locator('main').evaluate(el=>({h:el.scrollWidth-el.clientWidth,v:el.scrollHeight-el.clientHeight}))
+   expect(layout.h).toBe(0)
+   if(height>=750)expect(layout.v).toBe(0)
+   if(width===1340){
+     mkdirSync('../artifacts/previews',{recursive:true})
+     await page.screenshot({path:'../artifacts/previews/overview.png',animations:'disabled'})
+   }
+ }
+ expect(errors).toEqual([])
+})
+
+test('navigate every page, change appearance, compact nav, customize',async({page})=>{
+ const errors=await start(page)
+ for (const [name,key] of Object.entries({'Sound':'sound','Devices':'devices','Performance':'performance','Network & storage':'network','Game hub':'gaming','Reminders':'reminders','Focus timer':'focus','Notes':'notes','Notifications':'alerts','Settings':'settings'})){
+   await nav(page,name)
+   await expect(page.locator('.'+key+'Page')).toBeVisible()
+   for (const [width,height] of [[850,575],[1100,690],[1360,890]]){
+     await page.setViewportSize({width,height})
+     expect(await page.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0)
+   }
+ }
+ await nav(page,'Light')
+ await expect(page.locator('html')).toHaveAttribute('data-theme','light')
+ await nav(page,'Mint')
+ await expect(page.locator('html')).toHaveAttribute('data-accent','aqua')
+ await nav(page,'Collapse sidebar')
+ await expect(page.locator('.shell')).toHaveClass(/collapsed/)
+ await nav(page,'Overview')
+ await nav(page,'Customize')
+ await page.getByRole('switch',{name:'Sound'}).click()
+ await page.getByLabel('Position 1').selectOption('mic')
+ await nav(page,'Apply layout')
+ await expect(page.getByRole('button',{name:'Mute mic',exact:true})).toBeVisible()
+ await expect(page.locator('.soundPanel')).toHaveCount(0)
+ expect(errors).toEqual([])
+})
+
+test('keyboard search opens matching devices, pinning and category filters work',async({page})=>{
+ const errors=await start(page)
+ await page.keyboard.press('Control+k')
+ await page.getByLabel('Search commands').fill('Display 7')
+ await page.keyboard.press('Enter')
+ await expect(page.getByRole('dialog')).toContainText('Code 39')
+ await nav(page,'Pin device')
+ await page.keyboard.press('Escape')
+ await nav(page,'Devices')
+ await nav(page,'Overview')
+ await expect(page.locator('.homePage')).toContainText('Display 7')
+ await nav(page,'Devices')
+ await nav(page,'Pinned 1')
+ await expect(page.locator('.deviceRow')).toHaveCount(1)
+ await page.getByLabel('Device category').selectOption('All')
+ await page.getByLabel('Find devices and drivers').fill('USB audio')
+ await expect(page.locator('.deviceRow')).toHaveCount(30)
+ expect(errors).toEqual([])
+})
+
+test('notes to reminders and repeat interval payload',async({page})=>{
+ const errors=await start(page)
+ await page.keyboard.press('Control+n')
+ await page.getByLabel('Note title').fill('Call the team')
+ await page.getByLabel('Note text').fill('Check in')
+ await page.getByRole('switch',{name:'Pin to top'}).click()
+ await nav(page,'Save note')
+ await nav(page,'Notes')
+ await expect(page.locator('.noteCard')).toHaveClass(/pinned/)
+ await nav(page,'Turn into a reminder')
+ await expect(page.getByPlaceholder('What should I remind you about?')).toHaveValue('Call the team')
+ await nav(page,'In 1 hour')
+ await page.getByLabel('Repeat').selectOption('weekly')
+ await nav(page,'Set reminder')
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ const data=await sent(page,'reminder.save')
+ expect(data[0]).toMatchObject({title:'Call the team',repeat:'weekly'})
+ expect(Date.parse(data[0].due)-await page.evaluate(()=>Date.now())).toBe(60*60*1000)
+ expect(errors).toEqual([])
+})
+
+test('timer pause, navigation, resume and explicit stop',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Start focus')
+ await nav(page,'Pause')
+ await nav(page,'Focus timer')
+ await nav(page,'Resume')
+ await nav(page,'End timer')
+ await page.getByRole('dialog').getByRole('button',{name:'End timer'}).click()
+ await expect(page.getByRole('button',{name:'Start focus'})).toBeVisible()
+ await nav(page,'Break')
+ await nav(page,'Start break')
+ expect((await sent(page,'timer')).map((d:any)=>d.action)).toEqual(['start','pause','resume','stop','start'])
+ expect(errors).toEqual([])
+})
+
+test('mixer controls send correct IDs and no Windows mutations run on load',async({page})=>{
+ const errors=await start(page)
+ expect(await sent(page,'audio.set')).toHaveLength(0)
+ await nav(page,'Mute microphone')
+ await page.locator('select[aria-label="Default output"]').selectOption('speakers')
+ await nav(page,'Sound')
+ await nav(page,'Mute Music')
+ await page.getByRole('slider',{name:'Music volume'}).press('ArrowRight')
+ expect(await sent(page,'audio.set')).toEqual(expect.arrayContaining([
+   {target:'device',id:'mic',muted:true},{target:'session',id:'m',muted:true},{target:'session',id:'m',volume:73}
+ ]))
+ expect(await sent(page,'audio.default')).toEqual([{id:'speakers'}])
+ expect(errors).toEqual([])
+})
+
+test('profile editor, notification consent and quick access',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Game hub')
+ await nav(page,'Steam')
+ await page.getByLabel('Demo game').check()
+ await nav(page,'Add selected (1)')
+ expect((await sent(page,'steam.add'))[0]).toEqual({ids:[42]})
+ await nav(page,'New profile')
+ await page.getByPlaceholder('For example, Game night').fill('Test')
+ await page.getByRole('switch',{name:'Mute default microphone'}).click()
+ await nav(page,'Save profile')
+ expect((await sent(page,'preset.save'))[0]).toMatchObject({name:'Test',micMute:true,keepAwake:true})
+ await nav(page,'Notifications')
+ await nav(page,'Windows')
+ await expect(page.getByRole('button',{name:'Request access'})).toBeVisible()
+ expect(await sent(page,'inbox.request')).toHaveLength(0)
+ await nav(page,'Quick add')
+ await page.getByRole('dialog').getByText('New reminder').click()
+ await expect(page.getByRole('dialog')).toContainText('Set reminder')
+ expect(errors).toEqual([])
+})

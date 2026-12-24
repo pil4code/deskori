@@ -1,0 +1,36 @@
+SWITCHBOARD
+Personal control center for Windows x64
+
+Run Switchboard.exe. It includes the .NET runtime and uses the Microsoft Edge WebView2 Runtime.
+The first launch may take a few seconds. There is no account or separate server.
+
+Start on Overview
+  Customize selects the panels and four quick controls. Arrows open Windows tools.
+  Click a sound device name to choose the default. Click a speaker or microphone to mute.
+  Pin a connected device to put it on the overview. Open Windows properties for driver actions.
+
+Everyday shortcuts
+  Ctrl + K      Find controls, hardware, notes and reminders
+  Ctrl + N      Write a note
+  Ctrl + R      Schedule a reminder
+  Ctrl + Alt + Space opens search globally only when enabled in Settings.
+
+Timers and alerts
+  Closing the window keeps the app in the system tray by default. Click its tray icon to reopen.
+  Keep the app running for on-time reminders. Missed alerts appear on the next launch.
+  Right-click the tray icon and choose Quit Switchboard to stop. Start with Windows is optional.
+  Quiet mode affects Switchboard banners only. Windows can also suppress background banners.
+  Notifications > Windows asks separately before reading other apps' notifications.
+  Some PCs require a signed MSIX build for this feature. Win + N opens the Windows 11 inbox.
+
+Game hub
+  Add a local .exe or select a game from Steam. Link a profile using the shortcut edit menu.
+  A profile can change power, volume, microphone mute and Switchboard preferences.
+  Choose Restore when finished. Power and audio changes can persist after exiting a game or the app.
+  Keep awake ends when the app quits. Restoring a previously live microphone can unmute it.
+
+Your data
+  Local files include private notes, schedules, launcher paths and recent Switchboard alerts.
+  The portable version uses %LOCALAPPDATA%\Switchboard. Keep this folder out of GitHub.
+  Quit before copying workspace.json and workspace.json.bak for a backup.
+  Switchboard has no cloud sync or analytics.

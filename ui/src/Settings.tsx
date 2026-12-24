@@ -1,0 +1,61 @@
+import {useEffect,useState} from 'react'
+import {Bell,Clock3,FolderCog,Keyboard,Palette,Power,ShieldCheck,Timer} from 'lucide-react'
+import {act,confirmAction,pop,rpc,settings,useHub} from './bridge'
+import {Button,Modal,PageTitle,PanelTitle,Segments,Setting,Toggle,Tool} from './shared'
+import {Colors} from './Gaming'
+
+export function Notices(){
+ const [content,set]=useState('Loading notices…')
+ useEffect(()=>{void rpc<string>('licences').then(set).catch(e=>set(e.message))},[])
+ return <Modal title="Third-party notices" wide><pre className="notices">{content}</pre></Modal>
+}
+
+function Minutes({label,minutes,save}:{label:string;minutes:number;save:(v:number)=>void}){
+ const [value,setValue]=useState(String(minutes))
+ const commit=()=>{
+   const next=Math.max(1,Math.min(240,Math.trunc(+value)||minutes))
+   setValue(String(next));if(next!==minutes)save(next)
+ }
+ return <label className="minuteSetting"><input aria-label={label} type="number" value={value} min={1} max={240} onChange={e=>setValue(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>min</label>
+}
+export function SettingsPage(){
+ const {state:{settings:p,active},runtime}=useHub()
+ const quit=()=>confirmAction('Quit Switchboard?', 'Reminders will wait until the next launch.'+(active?' Windows power and audio changes will stay in place until you restore your profile.':''),'Quit',()=>rpc('window',{action:'quit'}))
+ return <>
+   <PageTitle title="Settings" sub={'Switchboard '+runtime.version+' · '+(runtime.packaged?'MSIX':'Portable')+' · Windows x64'}><Button icon={Power} onClick={quit}>Quit app</Button></PageTitle>
+   <div className="stack settingsStack">
+    <section className="panel">
+      <PanelTitle title="Appearance" icon={Palette}/>
+      <Setting label="Theme"><Segments label="Theme" items={[['dark','Dark'],['light','Light'],['system','System']]} value={p.theme} set={theme=>settings({theme})}/></Setting>
+      <Setting label="Accent color"><Colors value={p.accent} set={accent=>settings({accent})}/></Setting>
+      <Setting label="Overview"><Button small onClick={()=>pop({kind:'customize'})}>Customize layout</Button></Setting>
+      <Toggle label="Use 24-hour time" value={p.use24Hour} onChange={use24Hour=>settings({use24Hour})}/>
+      <Toggle label="Reduce motion" value={p.reducedMotion} onChange={reducedMotion=>settings({reducedMotion})}/>
+    </section>
+    <section className="panel">
+      <PanelTitle title="Startup & shortcuts" icon={FolderCog}/>
+      <Toggle label="Close to system tray" sub="Keeps reminders and timers active after closing the window." value={p.closeToTray} onChange={closeToTray=>settings({closeToTray})}/>
+      {!runtime.packaged?<Toggle label="Start with Windows" sub="Launch quietly in the tray when you sign in." value={runtime.startup} onChange={value=>act('startup',{value})}/>:<Setting label="Windows startup apps"><Tool tool="startup">Startup settings</Tool></Setting>}
+      <Toggle label="Global shortcut" icon={Keyboard} sub="Open search from anywhere with Ctrl + Alt + Space." value={p.hotkey} onChange={hotkey=>settings({hotkey})}/>
+      <Setting label="In-app search"><kbd>Ctrl K</kbd></Setting>
+    </section>
+    <section className="panel">
+      <PanelTitle title="Notifications" icon={Bell}><Button small onClick={()=>act('banner.test')}>Send test alert</Button></PanelTitle>
+      <Toggle label="Show banners" sub="In-app while focused, Windows tray alerts in the background." value={p.banners} onChange={banners=>settings({banners})}/>
+      <Toggle label="Quiet mode" sub="Keep alerts in the Switchboard inbox without banners." value={p.quiet} onChange={quiet=>settings({quiet})}/>
+      <Toggle label="Device changes" sub="Notify when hardware is added or removed." value={p.deviceAlerts} onChange={deviceAlerts=>settings({deviceAlerts})}/>
+      <Setting label="Other Windows alerts"><Tool tool="notification">Notifications</Tool></Setting>
+    </section>
+    <section className="panel">
+      <PanelTitle title="Timer defaults" icon={Timer}/>
+      <Setting icon={Clock3} label="Focus"><Minutes label="Default focus length" minutes={p.focusMinutes} save={focusMinutes=>settings({focusMinutes})}/></Setting>
+      <Setting label="Break"><Minutes label="Default break length" minutes={p.breakMinutes} save={breakMinutes=>settings({breakMinutes})}/></Setting>
+    </section>
+    <section className="panel">
+      <PanelTitle title="Local data" icon={ShieldCheck}/>
+      <p>Notes, reminders, preferences and recent Switchboard alerts are saved for your Windows account. Other apps’ notifications are never saved in your workspace. Live PC readings are held in memory.</p>
+      <Button tone="quiet" small onClick={()=>pop({kind:'licenses'})}>Third-party notices</Button>
+    </section>
+   </div>
+ </>
+}

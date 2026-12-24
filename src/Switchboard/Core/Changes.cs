@@ -1,0 +1,123 @@
+using System.Text.Json;
+
+namespace Switchboard.Core;
+
+public static class Changes
+{
+    public static string Text(this JsonElement input, string key, int limit = 128, bool required = true)
+    {
+        var value = input.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.String
+            ? item.GetString()!.Trim() : "";
+        if ((required && value.Length == 0) || value.Length > limit || value.Contains('\0'))
+            throw new ArgumentException($"Check the {key} field (up to {limit} characters).");
+        return value;
+    }
+
+    public static T Read<T>(this JsonElement input) where T : class =>
+        input.Deserialize<T>(Workspace.Json) ?? throw new ArgumentException("Missing item.");
+
+    private static void Exists(bool ok)
+    {
+        if (!ok) throw new InvalidOperationException("The selected item is no longer available.");
+    }
+
+    public static Preferences Validate(Preferences p)
+    {
+        if (p.Accent is not ("iris" or "aqua" or "peach" or "pink" or "blue") ||
+            p.Theme is not ("dark" or "light" or "system") ||
+            p.FocusMinutes is < 1 or > 240 || p.BreakMinutes is < 1 or > 240)
+            throw new ArgumentException("Check your appearance and timer settings.");
+        return p;
+    }
+
+    public static Workspace Apply(Workspace s, string command, JsonElement p, DateTimeOffset now)
+    {
+        var id = p.Text("id", 512, false);
+        switch (command)
+        {
+            case "reminder.save":
+            {
+                var title = p.Text("title", 160);
+                var due = p.GetProperty("due").GetDateTimeOffset();
+                var repeat = p.Text("repeat");
+                if (due <= now || due > now.AddYears(20)) throw new ArgumentException("Choose a future time within the next 20 years.");
+                if (repeat is not ("none" or "daily" or "weekly" or "weekdays")) throw new ArgumentException("Invalid interval.");
+                if (repeat == "weekdays" && due.LocalDateTime.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                    throw new ArgumentException("Pick a weekday for the first reminder.");
+                Exists(id.Length == 0 || s.Reminders.Any(r => r.Id == id));
+                Reminder item = new(id.Length == 0 ? Workspace.Id() : id, title, due, repeat);
+                return s with { Reminders = [item, .. s.Reminders.Where(r => r.Id != id)] };
+            }
+            case "reminder.done":
+            case "reminder.snooze":
+            case "reminder.delete":
+            {
+                var item = s.Reminders.SingleOrDefault(r => r.Id == id) ?? throw new InvalidOperationException("Reminder no longer available.");
+                var alerts = s.Alerts.Select(a => a.Related == id ? a with { Read = true } : a).ToArray();
+                if (command == "reminder.delete")
+                    return s with { Reminders = s.Reminders.Where(r => r.Id != id).ToArray(), Alerts = alerts };
+                if (command == "reminder.snooze")
+                {
+                    var minutes = p.GetProperty("minutes").GetInt32();
+                    if (minutes is < 1 or > 1440 || item.Done) throw new ArgumentException("Choose a valid snooze time.");
+                    item = item with { SnoozeUntil = now.AddMinutes(minutes), Fired = item.Repeat == "none" };
+                }
+                else item = item with { Done = !item.Done, SnoozeUntil = null, Fired = item.Repeat == "none" && item.Due <= now };
+                return s with { Alerts = alerts, Reminders = s.Reminders.Select(r => r.Id == id ? item : r).ToArray() };
+            }
+            case "alert.read": return s with { Alerts = s.Alerts.Select(a => id == "" || a.Id == id ? a with { Read = true } : a).ToArray() };
+            case "alert.clear": return s with { Alerts = s.Alerts.Where(a => id == "" ? !a.Read : a.Id != id).ToArray() };
+            case "timer": return Scheduler.Timer(s, p.Text("action"), p.Text("mode", 20, false),
+                p.TryGetProperty("minutes", out var m) ? m.GetInt32() : 0, now);
+            case "note.save":
+            {
+                Exists(id == "" || s.Notes.Any(n => n.Id == id));
+                var title = p.Text("title", 120, false);
+                var body = p.GetProperty("body").GetString() ?? "";
+                if (body.Length > 30000 || (title == "" && string.IsNullOrWhiteSpace(body)))
+                    throw new ArgumentException("Add some text and keep your note under 30,001 characters.");
+                Note note = new(id == "" ? Workspace.Id() : id, title, body, p.GetProperty("pinned").GetBoolean(), now);
+                return s with { Notes = [note, .. s.Notes.Where(n => n.Id != id)] };
+            }
+            case "note.pin": return s with { Notes = s.Notes.Select(n => n.Id == id ? n with { Pinned = !n.Pinned } : n).ToArray() };
+            case "note.delete": return s with { Notes = s.Notes.Where(n => n.Id != id).ToArray() };
+            case "device.pin":
+                if (id.Length == 0) throw new ArgumentException("Choose a device.");
+                var names = new Dictionary<string, string>(s.PinNames);
+                if (s.Pins.Contains(id)) names.Remove(id);
+                else names[id] = p.Text("name", 2048, false);
+                return s with { PinNames = names, Pins = s.Pins.Contains(id) ? s.Pins.Where(v => v != id).ToArray() : [id, ..s.Pins] };
+            case "preset.save":
+            case "preset.delete":
+            {
+                if (s.Active != null && id == s.Active.ProfileId)
+                    throw new InvalidOperationException("Restore your previous settings before editing this profile.");
+                Exists(id == "" || s.Presets.Any(t => t.Id == id));
+                if (command == "preset.delete")
+                    return s with
+                    {
+                        Presets = s.Presets.Where(t => t.Id != id).ToArray(),
+                        Shortcuts = s.Shortcuts.Select(t => t.ProfileId == id ? t with { ProfileId = null } : t).ToArray()
+                    };
+                var preset = p.Read<Preset>() with { Id = id.Length == 0 ? Workspace.Id() : id, Name = p.Text("name", 50) };
+                if (preset.Color is not ("iris" or "aqua" or "peach" or "pink" or "blue") ||
+                    preset.Volume is < 0 or > 100 || preset.MicMute == false)
+                    throw new ArgumentException("Check the profile settings.");
+                if (preset is { Scheme: null, Volume: null, MicMute: null, Quiet: null, KeepAwake: false })
+                    throw new ArgumentException("Select at least one profile action.");
+                return s with { Presets = [preset, ..s.Presets.Where(t => t.Id != id)] };
+            }
+            case "shortcut.edit":
+            {
+                Exists(s.Shortcuts.Any(t => t.Id == id));
+                var name = p.Text("name", 64);
+                var profile = p.Text("profileId", 64, false);
+                Exists(profile == "" || s.Presets.Any(t => t.Id == profile));
+                return s with { Shortcuts = s.Shortcuts.Select(t => t.Id == id ?
+                    t with { Name = name, ProfileId = profile.Length == 0 ? null : profile } : t).ToArray() };
+            }
+            case "shortcut.delete": return s with { Shortcuts = s.Shortcuts.Where(t => t.Id != id).ToArray() };
+            default: throw new ArgumentException("Unknown command.");
+        }
+    }
+}

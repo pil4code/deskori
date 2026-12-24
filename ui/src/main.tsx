@@ -1,0 +1,198 @@
+import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Activity,AlarmClock,ArrowUpRight,AudioLines,Bell,BellOff,Bluetooth,ChevronRight,CircleCheck,CircleAlert,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
+import '@fontsource-variable/inter'
+import logo from '../../assets/Logo150.png'
+import {act,close,go,init,openTool,pop,settings,snapshot,toggleSidebar,update,useHub} from './bridge'
+import {countdown,remaining,time} from './format'
+import {Button,ConfirmDialog,IconButton,Loading,Modal,useNow} from './shared'
+import type {Page} from './types'
+import {Customize,Home} from './Home'
+import {SoundPage} from './Sound'
+import {DeviceDialog,DevicesPage,deviceIcon} from './Devices'
+import {NetworkPage,PerformancePage} from './Performance'
+import {GamingPage,PresetDialog,RestoreDialog,ShortcutDialog} from './Gaming'
+import {ReminderDialog,RemindersPage} from './Reminders'
+import {FocusPage} from './Focus'
+import {NoteDialog,NotesPage} from './Notes'
+import {NotificationsPage} from './Notifications'
+import {Notices,SettingsPage} from './Settings'
+import {SteamDialog} from './Steam'
+import './styles.css'
+import './dashboard.css'
+import './views.css'
+
+type Route={key:Page;label:string;icon:LucideIcon;view:ComponentType;keywords?:string}
+const routes:Route[]=[
+ {key:'home',label:'Overview',icon:LayoutDashboard,view:Home,keywords:'dashboard main'},
+ {key:'sound',label:'Sound',icon:AudioLines,view:SoundPage,keywords:'volume mixer mute microphone audio headphones'},
+ {key:'devices',label:'Devices',icon:Usb,view:DevicesPage,keywords:'drivers hardware keyboard mouse printer'},
+ {key:'performance',label:'Performance',icon:Activity,view:PerformancePage,keywords:'cpu ram memory gpu processor power processes task'},
+ {key:'network',label:'Network & storage',icon:HardDrive,view:NetworkPage,keywords:'internet wi-fi speed drives disk capacity ip'},
+ {key:'gaming',label:'Game hub',icon:Gamepad2,view:GamingPage,keywords:'gaming profile apps shortcuts power plan'},
+ {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks'},
+ {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
+ {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook'},
+ {key:'alerts',label:'Notifications',icon:Bell,view:NotificationsPage,keywords:'alerts inbox windows'},
+ {key:'settings',label:'Settings',icon:Settings,view:SettingsPage,keywords:'appearance dark mode theme startup preferences hotkey'},
+]
+
+function NavLink({route}:{route:Route}){
+ const {state,page}=useHub()
+ const {key,label,icon:Icon}=route
+ const badge=key==='alerts'?state.alerts.filter(x=>!x.read).length:key==='reminders'?state.reminders.filter(x=>!x.done).length:0
+ return <button aria-current={page===key?'page':undefined} className="navLink" title={label} aria-label={label} onClick={()=>go(key)}>
+   <Icon size={18}/><span className="navLabel">{label}</span>{!!badge&&<span className="navCount">{badge>99?'99+':badge}</span>}
+ </button>
+}
+function Sidebar(){
+ const {info}=useHub()
+ return <aside>
+   <div className="brand drag"><img src={logo} alt="" draggable={false}/><strong>Switchboard</strong></div>
+   <nav aria-label="Main navigation">
+     <div className="navGroup"><small>System</small>{routes.slice(0,5).map(r=><NavLink key={r.key} route={r}/>)}</div>
+     <div className="navGroup"><small>Workspace</small>{routes.slice(5,10).map(r=><NavLink key={r.key} route={r}/>)}</div>
+   </nav>
+   <div className="sidebarEnd">
+     <NavLink route={routes[10]}/>
+     <button className="host" onClick={()=>go('performance')} title={info?.computer||'This PC'}>
+       <span className="pcIcon"><Monitor size={18}/><i/></span>
+       <span className="grow"><strong className="ellipsis">{info?.computer||'This PC'}</strong><small>{info?.os??'Windows'}</small></span>
+     </button>
+   </div>
+ </aside>
+}
+function TitleBar(){
+ const {state,runtime,collapsed}=useHub(),now=useNow()
+ const clock=state.clock
+ const unread=state.alerts.some(a=>!a.read)
+ const windowAction=(action:string)=>act('window',{action})
+ return <header className="titlebar drag">
+   <IconButton label={collapsed?'Expand sidebar':'Collapse sidebar'} className="sideToggle" icon={PanelLeft} onClick={toggleSidebar}/>
+   <button className="searchButton" onClick={()=>pop({kind:'search'})} aria-label="Search Switchboard"><Search size={16}/> <span>Search Switchboard</span><kbd>Ctrl K</kbd></button>
+   <span className="grow"/>
+   {clock&&<button className="miniTimer" onClick={()=>go('focus')}><Timer size={15}/>{countdown(remaining(clock,25,now))}</button>}
+   {runtime.awake&&<IconButton className="marked" icon={Coffee} label="Turn off keep awake" onClick={()=>act('awake',{value:false})}/>}
+   <time>{time(now,state.settings.use24Hour)}</time>
+   <IconButton icon={state.settings.quiet?BellOff:Bell} size={18} label="View notifications" className={'bell'+(unread?' unread':'')} onClick={()=>go('alerts')}/>
+   <div className="separator"/>
+   <IconButton label="Quick add" icon={Plus} size={19} className="quickAdd" onClick={()=>pop({kind:'add'})}/>
+   <div className="windowControls">
+    <IconButton label="Minimize" icon={Minus} size={15} onClick={()=>windowAction('minimize')}/>
+    <IconButton label={runtime.maximized?'Restore window':'Maximize'} icon={runtime.maximized?Copy:Square} size={12} onClick={()=>windowAction('maximize')}/>
+    <IconButton label="Close" icon={X} size={16} onClick={()=>windowAction('close')}/>
+   </div>
+ </header>
+}
+type Command={name:string;icon:LucideIcon;run:()=>void;hint?:string;keywords?:string}
+const createItems:Command[]=[
+ {name:'New reminder',icon:AlarmClock,run:()=>pop({kind:'reminder'}),hint:'Ctrl R'},
+ {name:'New note',icon:SquarePen,run:()=>pop({kind:'note'}),hint:'Ctrl N'},
+ {name:'New profile',icon:Gamepad2,run:()=>pop({kind:'preset'}),hint:'Game hub'},
+]
+function Finder({add=false}:{add?:boolean}){
+ const {devices,state,runtime}=useHub()
+ const [query,set]=useState(''),[active,select]=useState(0)
+ const results=useRef<HTMLDivElement>(null)
+ const q=query.toLowerCase().trim()
+ const tools:[string,string,LucideIcon][]=[
+   ['Bluetooth & pairing','bluetooth',Bluetooth],['Display settings','display',Monitor],['Night light','night',Moon],
+   ['Windows sound mixer','mixer',Volume2],['Task Manager','tasks',Activity],['Device Manager','manager',Usb],
+   ['Windows Update','updates',PanelsTopLeft],['Storage settings','storage',HardDrive],['File Explorer','files',FolderOpen],
+   ['Game Mode','gaming',Gamepad2],['Startup apps','startup',Keyboard],['Graphics settings','graphics',Monitor],
+ ]
+ const actions:Command[]=[
+   {name:runtime.awake?'Allow sleep':'Keep PC awake',icon:Coffee,run:()=>{close();void act('awake',{value:!runtime.awake})},hint:'Toggle'},
+   {name:state.settings.quiet?'Resume alerts':'Quiet mode',icon:BellOff,run:()=>{close();void settings({quiet:!state.settings.quiet})},hint:'Toggle'},
+   ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
+ ]
+ const destinations:Command[]=routes.map(r=>({name:r.label,icon:r.icon,run:()=>go(r.key),hint:'Open',keywords:r.keywords}))
+ const personal:Command[]=q?[
+   ...state.notes.map(n=>({name:n.title||n.body.slice(0,80),icon:NotebookPen,run:()=>pop({kind:'note',item:n}),hint:'Note',keywords:n.body})),
+   ...state.reminders.map(r=>({name:r.title,icon:AlarmClock,run:()=>pop({kind:'reminder',item:r}),hint:'Reminder'})),
+   ...(devices??[]).map(d=>({name:d.name,icon:deviceIcon(d),run:()=>pop({kind:'device',item:d}),hint:d.group,keywords:d.className})),
+ ]:[]
+ const entries=(add?createItems:[...createItems,...destinations,...actions,...personal]).filter(i=>(i.name+' '+(i.keywords??'')).toLowerCase().includes(q)).slice(0,40)
+ useEffect(()=>{results.current?.children[active]?.scrollIntoView({block:'nearest'})},[active])
+ return <Modal title={add?'Quick add':'Search Switchboard'} wide={!add}>
+   {!add&&<div className="commandInput"><Search size={18}/><input aria-label="Search commands" placeholder="Find a control, device, note or reminder" data-focus value={query} onChange={e=>{set(e.target.value);select(0)}} onKeyDown={e=>{
+     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();select(i=>(i+(e.key==='ArrowDown'?1:-1)+entries.length)%Math.max(1,entries.length))}
+     if(e.key==='Enter'){e.preventDefault();entries[active]?.run()}
+   }}/></div>}
+   <div className="commandList" ref={results}>
+     {entries.map(({name,icon:Icon,run,hint},i)=><button type="button" key={name+i} onClick={run} onMouseMove={()=>select(i)} className={i===active&&!add?'highlighted':''}>
+        <Icon size={18}/><span className="grow ellipsis">{name}</span><small>{hint}</small>{hint==='Windows'?<ArrowUpRight size={14}/>:<ChevronRight size={14}/>}
+     </button>)}
+     {!entries.length&&<p>No results for “{query}”</p>}
+   </div>
+ </Modal>
+}
+
+function Overlay(){
+ const {dialog}=useHub()
+ switch(dialog?.kind){
+  case 'search':return <Finder/>
+  case 'add':return <Finder add/>
+  case 'confirm':return <ConfirmDialog/>
+  case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title}/>
+  case 'note':return <NoteDialog item={dialog.item}/>
+  case 'preset':return <PresetDialog item={dialog.item}/>
+  case 'restore':return <RestoreDialog/>
+  case 'steam':return <SteamDialog/>
+  case 'licenses':return <Notices/>
+  case 'shortcut':return <ShortcutDialog item={dialog.item}/>
+  case 'customize':return <Customize/>
+  case 'device':return <DeviceDialog item={dialog.item}/>
+  default:return null
+ }
+}
+function Message(){
+ const {toast}=useHub()
+ if(!toast)return null
+ return <div className={'toast'+(toast.error?' error':'')} role="status">
+   {toast.error?<CircleAlert size={19}/>:<CircleCheck size={19}/>}
+   <button className="grow" onClick={()=>{if(toast.target)go(toast.target);update({toast:null})}}>
+     <strong>{toast.message}</strong>{toast.detail&&<small>{toast.detail}</small>}
+   </button>
+   <IconButton icon={X} label="Dismiss message" size={14} onClick={()=>update({toast:null})}/>
+ </div>
+}
+
+function App(){
+ const {page,collapsed,state,loaded,problem}=useHub()
+ const prefs=state.settings
+ useLayoutEffect(()=>{
+   if(!prefs)return
+   const system=matchMedia('(prefers-color-scheme: light)')
+   function apply(){
+     const light=prefs.theme==='light'||prefs.theme==='system'&&system.matches
+     const root=document.documentElement
+     root.dataset.theme=light?'light':'dark'
+     root.dataset.accent=prefs.accent
+     root.dataset.motion=prefs.reducedMotion?'reduce':'full'
+     const color=light?'#f4f5f9':'#111218'
+     document.body.style.background=color
+     void act('appearance',{color})
+   }
+   apply();system.addEventListener('change',apply)
+   return ()=>system.removeEventListener('change',apply)
+ },[prefs?.accent,prefs?.theme,prefs?.reducedMotion])
+ useEffect(()=>{
+   function key(e:KeyboardEvent){
+     if(!e.ctrlKey||e.altKey||snapshot().dialog)return
+     const k=e.key.toLowerCase()
+     if(!['k','n','r'].includes(k))return
+     e.preventDefault();pop({kind:k==='k'?'search':k==='n'?'note':'reminder'})
+   }
+   window.addEventListener('keydown',key)
+   return ()=>window.removeEventListener('keydown',key)
+ },[])
+ if(!loaded)return <div className="splash"><img src={logo} alt="Switchboard"/>{problem?<><p>{problem}</p><Button onClick={()=>location.reload()}>Retry</Button></>:<Loading label="Opening Switchboard"/>}</div>
+ const View=routes.find(r=>r.key===page)?.view??Home
+ return <div className={'shell'+(collapsed?' collapsed':'')}>
+    <Sidebar/><div className="workspace"><TitleBar/><main><div key={page} className={'content '+page+'Page'}><View/></div></main></div>
+    <Overlay/><Message/>
+ </div>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
+init()

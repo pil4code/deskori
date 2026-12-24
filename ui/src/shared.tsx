@@ -1,0 +1,114 @@
+import {useEffect,useId,useRef,useState, type CSSProperties,type ReactNode,type ButtonHTMLAttributes} from 'react'
+import {ArrowUpRight, Check, ChevronRight, LoaderCircle, RefreshCw, Search, X, type LucideIcon} from 'lucide-react'
+import {act,close,go,openTool,report,snapshot,useHub} from './bridge'
+import type {Page} from './types'
+
+export type ButtonProps=ButtonHTMLAttributes<HTMLButtonElement>&{icon?:LucideIcon;tone?:'primary'|'normal'|'quiet'|'danger'|'glass'|'white';small?:boolean}
+export function Button({icon:Icon,tone='normal',small,className='',children,...props}:ButtonProps){
+ return <button type="button" className={'button '+tone+(small?' small ':' ')+className} {...props}>{Icon&&<Icon size={small?15:17}/>}{children}</button>
+}
+export function IconButton({label,icon:Icon,size=17,className='',...props}:ButtonHTMLAttributes<HTMLButtonElement>&{label:string;icon:LucideIcon;size?:number}){
+ return <button type="button" className={'iconButton '+className} title={label} aria-label={label} {...props}><Icon size={size}/></button>
+}
+export function BadgeIcon({icon:Icon,color='iris',size=19}:{icon:LucideIcon;color?:string;size?:number}){
+ return <span className={'badgeIcon ink-'+color}><Icon size={size}/></span>
+}
+export function PageTitle({title,sub,children}:{title:string;sub?:ReactNode;children?:ReactNode}){
+ return <div className="pageTitle"><div><h1>{title}</h1>{sub&&<div className="pageSub">{sub}</div>}</div><div className="row titleActions">{children}</div></div>
+}
+export function PanelTitle({title,icon:Icon,page,children}:{title:string;icon?:LucideIcon;page?:Page;children?:ReactNode}){
+ const content=<>{Icon&&<Icon size={19}/>}<h2>{title}</h2>{page&&<ChevronRight className="muted" size={16}/>}</>
+ return <div className="panelTitle">{page?<button className="heading" onClick={()=>go(page)}>{content}</button>:<div className="heading">{content}</div>}<div className="row">{children}</div></div>
+}
+export function Tool({icon:Icon,tool,children}:{icon?:LucideIcon;tool:string;children:ReactNode}){
+ return <Button icon={Icon} onClick={()=>openTool(tool)}>{children}<ArrowUpRight size={14} className="muted"/></Button>
+}
+export function SearchBox({value,set,placeholder}:{value:string;set:(v:string)=>void;placeholder:string}){
+ return <div className="searchBox"><Search size={16}/><input aria-label={placeholder} placeholder={placeholder} value={value} onChange={e=>set(e.target.value)}/>{value&&<IconButton label="Clear search" icon={X} size={15} onClick={()=>set('')}/>}</div>
+}
+export function Switch({value,label,onChange,disabled=false}:{value:boolean;label:string;onChange:(v:boolean)=>void;disabled?:boolean}){
+ return <button type="button" role="switch" aria-label={label} aria-checked={value} disabled={disabled} className="switch" onClick={()=>onChange(!value)}><i/></button>
+}
+export function Setting({label,sub,children,icon:Icon}:{label:string;sub?:string;children:ReactNode;icon?:LucideIcon}){
+ return <div className="setting">{Icon&&<Icon size={19}/>}<div className="grow"><h3>{label}</h3>{sub&&<p>{sub}</p>}</div>{children}</div>
+}
+export function Toggle({label,sub,icon,value,onChange,disabled}:{label:string;sub?:string;icon?:LucideIcon;value:boolean;onChange:(v:boolean)=>void;disabled?:boolean}){
+ return <Setting label={label} sub={sub} icon={icon}><Switch value={value} label={label} onChange={onChange} disabled={disabled}/></Setting>
+}
+export function Empty({icon:Icon,title,sub,children,compact}:{icon:LucideIcon;title:string;sub?:string;children?:ReactNode;compact?:boolean}){
+ return <div className={'empty'+(compact?' compact':'')}><div className="emptyIcon"><Icon size={compact?20:27}/></div><h3>{title}</h3>{sub&&<p>{sub}</p>}{children}</div>
+}
+export function Loading({label='Loading'}:{label?:string}){
+ return <div className="loading"><LoaderCircle size={18}/>{label}…</div>
+}
+export function Segments<T extends string>({items,value,set,label}:{items:readonly (readonly [T,string])[];value:T;set:(next:T)=>void;label:string}){
+ return <div className="segments" role="group" aria-label={label}>{items.map(([id,text])=><button type="button" key={id} onClick={()=>set(id)} aria-pressed={id===value}>{text}</button>)}</div>
+}
+export function useNow(){
+ const [now,set]=useState(Date.now)
+ useEffect(()=>{const timer=window.setInterval(()=>set(Date.now()),1000);return ()=>clearInterval(timer)},[])
+ return now
+}
+export function Refresh(){
+ const [busy,set]=useState(false)
+ return <IconButton label="Refresh PC data" disabled={busy} className={busy?'refresh busy':'refresh'} icon={RefreshCw} onClick={async()=>{set(true);await act('refresh',{},'PC data refreshed');set(false)}}/>
+}
+export function Modal({title,children,wide=false,onClose=close}:{title:string;children:ReactNode;wide?:boolean;onClose?:()=>void}){
+ const ref=useRef<HTMLDialogElement>(null)
+ const id=useId()
+ useEffect(()=>{
+   const element=ref.current!
+   element.showModal()
+   element.querySelector<HTMLElement>('[data-focus]')?.focus()
+   return ()=>element.close()
+ },[])
+ return <dialog ref={ref} className={wide?'modal wide':'modal'} aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{
+    if(e.target===ref.current){
+      const r=ref.current!.getBoundingClientRect()
+      if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)onClose()
+    }
+ }}><div className="modalHead"><h2 id={id}>{title}</h2><IconButton icon={X} label="Close dialog" onClick={onClose}/></div>{children}</dialog>
+}
+export function Form({children,onSave,submit='Save',danger=false,footer}:{children:ReactNode;onSave:()=>Promise<unknown>;submit?:string;danger?:boolean;footer?:ReactNode}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const dialog=useHub().dialog
+ return <form onSubmit={async e=>{
+   e.preventDefault();if(busy)return;setBusy(true);setError('')
+   try{await onSave();if(dialog===snapshot().dialog)close()}
+   catch(err){setError(err instanceof Error?err.message:'Could not save your changes.');setBusy(false)}
+ }}>
+   <div className="formBody">{children}{error&&<div className="formError" role="alert">{error}</div>}</div>
+   <div className="formFoot">{footer}<span className="grow"/><Button onClick={close}>Cancel</Button><Button disabled={busy} type="submit" tone={danger?'danger':'primary'} icon={busy?LoaderCircle:undefined}>{submit}</Button></div>
+ </form>
+}
+export function ConfirmDialog(){
+ const {dialog}=useHub()
+ if(dialog?.kind!=='confirm')return null
+ return <Modal title={dialog.title}><Form submit={dialog.action} danger={dialog.destructive} onSave={dialog.ok}><p className="description">{dialog.body}</p></Form></Modal>
+}
+export function AsyncButton({run,children,...rest}:ButtonProps & {run:()=>Promise<unknown>}){
+ const [busy,set]=useState(false)
+ return <Button {...rest} disabled={busy||rest.disabled} onClick={async()=>{set(true);try{await run()}catch(e){report(e)}finally{set(false)}}}>{children}</Button>
+}
+export function Chart({series,color,large=false,max=100}:{series:number[];color:string;large?:boolean;max?:number}){
+ const id=useId().replaceAll(':','')
+ const w=large?580:150,h=large?120:55
+ const pts=series.filter(n=>Number.isFinite(n)).map((v,i)=>[i*w/Math.max(1,series.length-1), h-4-Math.min(1,Math.max(0,v/max))*(h-9)])
+ const line=pts.map(([x,y],i)=>{
+    if(!i) return 'M0 '+y
+    const [prev,py]=pts[i-1]
+    const mid=(prev+x)/2
+    return 'C'+mid+' '+py+','+mid+' '+y+','+x+' '+y
+ }).join(' ')
+ if(pts.length<2)return <div className="chart warmup" style={{'--ink':color} as CSSProperties}/>
+ return <svg viewBox={'0 0 '+w+' '+h} preserveAspectRatio="none" className="chart" aria-hidden="true">
+   <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+     <stop offset="0%" stopColor={color} stopOpacity=".33"/><stop offset="100%" stopColor={color} stopOpacity=".01"/>
+   </linearGradient></defs>
+   <path d={line+' L'+w+' '+h+' L0 '+h+' Z'} fill={'url(#'+id+')'}/>
+   <path d={line} fill="none" stroke={color} strokeWidth={large?2.3:1.9} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+ </svg>
+}
+export function CheckCircle({done,label,onClick}:{done:boolean;label:string;onClick:()=>void}){
+ return <button type="button" role="checkbox" className="checkCircle" aria-checked={done} aria-label={label} title={label} onClick={onClick}>{done&&<Check size={13} strokeWidth={3}/>}</button>
+}

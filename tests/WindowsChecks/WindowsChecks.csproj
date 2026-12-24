@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Switchboard/Windows/Audio.cs" Link="Audio.cs" />
+    <Compile Include="../../src/Switchboard/Windows/Devices.cs" Link="Devices.cs" />
+    <Compile Include="../../src/Switchboard/Windows/Power.cs" Link="Power.cs" />
+    <Compile Include="../../src/Switchboard/Windows/Telemetry.cs" Link="Telemetry.cs" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
+  </ItemGroup>
+</Project>

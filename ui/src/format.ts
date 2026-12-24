@@ -1,0 +1,32 @@
+import type {Clock,Reminder,Sample} from './types'
+export function bytes(n:number, decimals=1, base=1024){
+  const level=n<=0?0:Math.min(Math.floor(Math.log(n)/Math.log(base)),4)
+  return [Number((Math.max(0,n)/base**level).toFixed(level?decimals:0)).toString(), ['B','KB','MB','GB','TB'][level]]
+}
+export const capacity=(n:number,d=1)=>bytes(n,d).join(' ')
+export const rate=(n:number)=>bytes(n,1,1000).join(' ')+'/s'
+export const pct=(s:Sample)=>s.ram?100*(s.ram-s.available)/s.ram:0
+export const pad=(n:number)=>String(n).padStart(2,'0')
+export const duration=(seconds:number)=>{
+ const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60)
+ return h ? h+'h '+m+'m' : m+' min'
+}
+export const uptime=(seconds:number)=>seconds>=86400 ? Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h' : duration(seconds)
+export const countdown=(s:number)=>pad(Math.floor(s/60))+':'+pad(s%60)
+export function remaining(clock:Clock|null,minutes:number,now:number) {
+  if(!clock)return minutes*60
+  return clock.end?Math.max(0,Math.ceil((Date.parse(clock.end)-now)/1000)):clock.remaining
+}
+export const dateKey=(t:Date)=>[t.getFullYear(),pad(t.getMonth()+1),pad(t.getDate())].join('-')
+export const timeKey=(t:Date)=>pad(t.getHours())+':'+pad(t.getMinutes())
+export const time=(v:string|number|Date,use24Hour:boolean)=>new Date(v).toLocaleTimeString('en-US',{hour:use24Hour?'2-digit':'numeric',minute:'2-digit',hour12:!use24Hour})
+export function when(value:string|number,use24Hour:boolean) {
+ const d=new Date(value),today=new Date(),tomorrow=new Date()
+ tomorrow.setDate(today.getDate()+1)
+ const day=dateKey(d)===dateKey(today)?'Today':dateKey(d)===dateKey(tomorrow)?'Tomorrow':
+   d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:d.getFullYear()!==today.getFullYear()?'numeric':undefined})
+ return day+' · '+time(d,use24Hour)
+}
+export const due=(r:Reminder)=>r.snoozeUntil && (r.fired||Date.parse(r.snoozeUntil)<Date.parse(r.due))?r.snoozeUntil:r.due
+export const sorted=(items:Reminder[])=>[...items].sort((a,b)=>Number(a.done)-Number(b.done)||Date.parse(due(a))-Date.parse(due(b)))
+export const trimModel=(name:string)=>name.replace(/\(R\)|\(TM\)|®|™/ig,'').replace(/\s+/g,' ').replace(/( Processor| with Radeon Graphics| \d+-Core| @ .*)/ig,'').trim()
