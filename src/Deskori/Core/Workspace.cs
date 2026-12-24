@@ -54,6 +54,7 @@ public record Workspace
     public Rule[] Rules { get; init; } = [];
     public Hold[] Holds { get; init; } = [];
     public string[] Colors { get; init; } = [];
+    public Snippet[] Snippets { get; init; } = [];
     public RestorePoint? Active { get; init; }
 
     public static string Id() => Guid.NewGuid().ToString("N");

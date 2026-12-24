@@ -15,6 +15,8 @@
     <Compile Include="../../src/Deskori/Windows/Displays.cs" Link="Displays.cs" />
     <Compile Include="../../src/Deskori/Windows/Care.cs" Link="Care.cs" />
     <Compile Include="../../src/Deskori/Windows/Clipboards.cs" Link="Clipboards.cs" />
+    <Compile Include="../../src/Deskori/Windows/PrivateClipboard.cs" Link="PrivateClipboard.cs" />
+    <Compile Include="../../src/Deskori/Windows/QrPicture.cs" Link="QrPicture.cs" />
     <Compile Include="../../src/Deskori/Windows/TextReader.cs" Link="TextReader.cs" />
     <Compile Include="../../src/Deskori/Windows/Media.cs" Link="Media.cs" />
     <Compile Include="../../src/Deskori/Windows/AppIcons.cs" Link="AppIcons.cs" />
