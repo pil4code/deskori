@@ -100,7 +100,7 @@ internal sealed partial class MainWindow
             t.Check(await Until(() => Near(one.Seen(), start)), "undo puts the window back");
             await t.Capture("windows");
 
-            foreach (var screen in screens)
+            foreach (var screen in screens.Where(s => !s.Primary)) // never where the person works
                 foreach (var zone in new[] { "right", "topLeft", "thirdMiddle", "twoThirdsRight", "bottom" })
                 {
                     await t.Api("wins.place", new { id = one.Id, zone, screen = screen.Id });
