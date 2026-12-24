@@ -269,6 +269,17 @@ internal sealed partial class MainWindow : Form
     }
 
     private bool unsaved; // the page has an open form with edits
+    private long askedAt; // zero once the page has answered
+
+    /// <summary>The page asks, then quits by itself once the form is saved or discarded. False when there is no need, or a frozen page cannot answer.</summary>
+    private bool AskBeforeQuit()
+    {
+        if (!unsaved || !ready || askedAt != 0 && Environment.TickCount64 - askedAt > 5000) return false;
+        if (askedAt == 0) askedAt = Environment.TickCount64;
+        Reply(view.CoreWebView2, new { type = "askClose", data = true }); // never the tray panel
+        return true;
+    }
+
     private void Quit()
     {
         quitting = true;
@@ -288,15 +299,15 @@ internal sealed partial class MainWindow : Form
             }
             return;
         }
-        if (unsaved && ready && !verify && e.CloseReason == CloseReason.UserClosing)
+        bool leaving = quitting;
+        quitting = false; // messages are not sent while quitting
+        if (!verify && e.CloseReason == CloseReason.UserClosing && AskBeforeQuit())
         {
-            // The page asks, then quits by itself once the form is saved or discarded.
             e.Cancel = true;
-            quitting = false;
             Reveal();
-            Push("askClose", true);
             return;
         }
+        quitting = leaving;
         // Windows can still cancel a shutdown after asking, so only save here and keep running.
         if (clips.Dirty && !verify) try { clips.Save(); } catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
         base.OnFormClosing(e);

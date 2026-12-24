@@ -201,6 +201,29 @@ internal sealed partial class MainWindow
             picture.Save(Path.Combine(output, "bedtime.png"));
         }
 
+        // Opening the tray panel must not answer for the main window or clear its unsaved text.
+        await Js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'n',ctrlKey:true,bubbles:true}))");
+        await WaitFor("document.querySelector('dialog form textarea, dialog form input')");
+        await Js("document.querySelector('dialog form textarea, dialog form input').dispatchEvent(new Event('input',{bubbles:true}))");
+        for (int i = 0; i < 50 && !unsaved; i++) await Task.Delay(50);
+        Check(unsaved, "unsaved text is known");
+        TogglePanel();
+        for (int i = 0; i < 100 && pages.Count < 2; i++) await Task.Delay(100);
+        await Task.Delay(500);
+        Check(unsaved && pages.Count == 2, "opening the tray panel does not clear unsaved text");
+        Check(AskBeforeQuit(), "quitting asks first");
+        await WaitFor("document.querySelector('[role=alertdialog]')");
+        await Task.Delay(400);
+        Check(!quitting && askedAt == 0, "the main page answers and nothing quits by itself");
+        await Js("[...document.querySelectorAll('[role=alertdialog] button')].find(b=>b.textContent==='Keep editing').click()");
+        await Js("document.querySelector('dialog [aria-label=\"Close dialog\"]').click()");
+        await WaitFor("document.querySelector('[role=alertdialog]')");
+        await Js("[...document.querySelectorAll('[role=alertdialog] button')].find(b=>b.textContent==='Discard').click()");
+        await WaitFor("!document.querySelector('dialog')");
+        await Task.Delay(300);
+        Check(!quitting && !unsaved, "discarding later only closes the form");
+        ClosePanel();
+
         // End our own browser process. The page must come back by itself.
         using (var process = System.Diagnostics.Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId)) process.Kill();
         for (int i = 0; i < 50 && ready; i++) await Task.Delay(100);

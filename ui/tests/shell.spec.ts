@@ -544,8 +544,25 @@ test('quitting with an open form asks first, then quits',async({page})=>{
  await page.evaluate(()=>(window as any).send('askClose',true))
  await expect(page.getByRole('alertdialog')).toContainText('Discard your changes?')
  expect(await quits()).toBe(0)
- await page.getByRole('alertdialog').getByRole('button').last().click()
+ // Keep editing calls the quit off, so discarding later only closes the form.
+ await nav(page,'Keep editing')
+ await page.keyboard.press('Escape')
+ await nav(page,'Discard')
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ await page.waitForTimeout(150)
+ expect(await quits()).toBe(0)
+ await page.keyboard.press('Control+n')
+ await page.getByRole('dialog').getByRole('textbox').first().fill('Another note')
+ await page.evaluate(()=>(window as any).send('askClose',true))
+ await nav(page,'Discard')
  await expect.poll(quits).toBe(1)
+})
+
+test('a layout from an older version moves into the saved settings',async({page})=>{
+ await page.addInitScript(()=>{if(!sessionStorage.getItem('once')){sessionStorage.setItem('once','1');localStorage.setItem('widgets','["sound","focus"]')}})
+ await start(page)
+ await expect.poll(async()=>(await sent(page,'settings')).map((s:any)=>s.widgets)).toEqual([['sound','focus']])
+ await expect.poll(()=>page.evaluate(()=>localStorage.getItem('widgets'))).toBe(null)
 })
 
 test('focus moves on when a button has nothing left to do',async({page})=>{

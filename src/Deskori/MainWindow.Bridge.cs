@@ -76,7 +76,11 @@ internal sealed partial class MainWindow
             var command = request.Text("command", 40);
             var data = request.GetProperty("data");
             if (data.ValueKind != JsonValueKind.Object) throw new ArgumentException("Invalid input.");
-            if (command == "init") pages.Add(origin);
+            if (command == "init")
+            {
+                pages.Add(origin);
+                if (origin == view.CoreWebView2) unsaved = false; // the tray panel has no forms
+            }
             var result = await Dispatch(command, data);
             Reply(origin, new { type = "reply", id, result });
         }
@@ -96,7 +100,6 @@ internal sealed partial class MainWindow
         {
             case "init":
                 ready = true;
-                unsaved = false;
                 nextSample = nextAudio = 0;
                 Push("state", state);
                 Push("runtime", Runtime());
@@ -116,6 +119,7 @@ internal sealed partial class MainWindow
                 if (page == "sound") _ = GetAudio();
                 break;
             case "unsaved": unsaved = p.GetProperty("value").GetBoolean(); break;
+            case "asked": askedAt = 0; break;
             case "window":
                 switch (p.Text("action"))
                 {

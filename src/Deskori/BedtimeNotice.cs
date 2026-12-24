@@ -41,12 +41,22 @@ internal sealed class BedtimeNotice : Form
         button.FlatAppearance.BorderSize = 0;
         button.Region = new Region(Rounded(new(Point.Empty, button.Size), S(17)));
         button.Click += (_, _) => cancel();
+        FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing) cancel(); }; // Alt + F4 means no as well
         Controls.AddRange([title, detail, button]);
         Region = new Region(Rounded(new(Point.Empty, Size), S(14)));
         Countdown(60);
     }
 
     protected override bool ShowWithoutActivation => true; // never steal typing
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        // It takes no focus, so tell screen readers about it.
+        AccessibilityNotifyClients(AccessibleEvents.SystemAlert, -1);
+        AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.Other,
+            System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantAll, title.Text + ". Cancel is available in the Deskori notice or tray menu.");
+    }
 
     public void Countdown(int seconds)
     {

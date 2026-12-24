@@ -51,6 +51,15 @@ export function update(values:Partial<Store>){current={...current,...values}; li
 export function toggleSidebar(){localStorage.setItem('compact',current.collapsed?'no':'yes');update({collapsed:!current.collapsed})}
 /** Set while an open form has edits that were not saved yet. */
 let unsaved=false
+/** Moves a layout kept by an older version into the saved settings, so backups include it. */
+function moveLayout(state:Workspace){
+  const saved=state.settings
+  if(!saved||saved.widgets||saved.tiles||!localStorage.getItem('widgets')&&!localStorage.getItem('tiles'))return
+  let tiles:unknown=null
+  try{tiles=JSON.parse(localStorage.getItem('tiles')||'null')}catch{ /* damaged, use the default */ }
+  rpc('settings',{...saved,widgets:visibleWidgets(),tiles:Array.isArray(tiles)&&tiles.every(t=>typeof t==='string')?tiles:null})
+    .then(()=>{localStorage.removeItem('widgets');localStorage.removeItem('tiles')}).catch(()=>{/* tried again next time */})
+}
 /** Deskori was asked to quit while a form was open. */
 let leaving=false
 export const markUnsaved=(value:boolean)=>{
@@ -66,6 +75,7 @@ export const pop = (dialog:Dialog|null)=>{
   if(quit&&!dialog)void act('window',{action:'quit'})
 }
 export const close = ()=>pop(null)
+export function keepEditing(){leaving=false;update({asking:false})}
 /** Closes the open dialog, or asks first when that would lose typed text. */
 export function dismiss(){if(mayLeave())close()}
 /** False when an open form has unsaved edits. The form then asks what to do. */
@@ -103,8 +113,8 @@ export function init(){
         if(cb){callbacks.delete(message.id);if(message.error) cb.reject(new Error(message.error));else cb.resolve(message.result)}
         break
       }
-      case 'state':update({state:data,loaded:true,widgets:visibleWidgets(data.settings?.widgets)});break
-      case 'askClose':leaving=true;if(mayLeave())pop(null);break
+      case 'state':if(!current.loaded&&!isPanel)moveLayout(data);update({state:data,loaded:true,widgets:visibleWidgets(data.settings?.widgets)});break
+      case 'askClose':if(isPanel)break;void rpc('asked').catch(()=>{});leaving=true;if(mayLeave())pop(null);break
       case 'sample':{
         const sample = data as Sample
         const keep=current.history.filter(s=>+new Date(sample.at)-+new Date(s.at)<120000)

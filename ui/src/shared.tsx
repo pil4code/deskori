@@ -1,7 +1,7 @@
 import {readTime,time} from './format'
 import {useEffect,useId,useLayoutEffect,useRef,useState, type CSSProperties,type ReactNode,type ButtonHTMLAttributes} from 'react'
 import {ArrowUpRight, Check, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Search, Trash2, X, type LucideIcon} from 'lucide-react'
-import {act,close,dismiss,go,markUnsaved,mayLeave,openTool,report,snapshot,update,useHub} from './bridge'
+import {act,keepEditing,close,dismiss,go,markUnsaved,mayLeave,openTool,report,snapshot,update,useHub} from './bridge'
 import type {Page} from './types'
 
 export type ButtonProps=ButtonHTMLAttributes<HTMLButtonElement>&{icon?:LucideIcon;tone?:'primary'|'normal'|'quiet'|'danger'|'glass'|'white';small?:boolean}
@@ -115,7 +115,7 @@ export function Form({children,onSave,submit='Save',danger=false,footer,remove}:
    catch(err){setError(err instanceof Error?err.message:'Could not save your changes.');setBusy(false)}
  }}>
    <div className="formBody">{children}{error&&<div className="formError" role="alert">{error}</div>}</div>
-   {asking?<div className="formFoot" role="alertdialog" aria-label="Discard your changes?"><strong className="grow">Discard your changes?</strong><Button autoFocus onClick={()=>{update({asking:false});field.current?.focus()}}>Keep editing</Button><Button tone="danger" onClick={close}>Discard</Button></div>:
+   {asking?<div className="formFoot" role="alertdialog" aria-label="Discard your changes?"><strong className="grow">Discard your changes?</strong><Button autoFocus onClick={()=>{keepEditing();field.current?.focus()}}>Keep editing</Button><Button tone="danger" onClick={close}>Discard</Button></div>:
    removing?<div className="formFoot" role="alertdialog" aria-label={remove!.question}><strong className="grow">{remove!.question}</strong><Button autoFocus onClick={()=>{setRemoving(false);field.current?.focus()}}>Keep it</Button><Button tone="danger" disabled={busy} onClick={erase}>Delete</Button></div>:
    <div className="formFoot">{remove&&<IconButton icon={Trash2} className="dangerHover" label={remove.label} onClick={()=>setRemoving(true)}/>}{footer}<span className="grow"/><Button onClick={dismiss}>Cancel</Button><Button disabled={busy} type="submit" tone={danger?'danger':'primary'} icon={busy?LoaderCircle:undefined}>{submit}</Button></div>}
  </form>

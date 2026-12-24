@@ -163,7 +163,8 @@ internal sealed partial class MainWindow
         var saved = LocalStore.Import(file, now);
         LocalStore.Export(now, Path.Combine(directory, $"before-restore {DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.json"));
         // Shortcuts belong to this PC and are already registered, so they stay.
-        Commit(saved with { Settings = saved.Settings with { Hotkey = now.Settings.Hotkey, Hotkeys = now.Settings.Hotkeys } });
+        Commit(saved with { Settings = saved.Settings with { Hotkey = now.Settings.Hotkey, Hotkeys = now.Settings.Hotkeys,
+            Widgets = saved.Settings.Widgets ?? now.Settings.Widgets, Tiles = saved.Settings.Tiles ?? now.Settings.Tiles } }); // older backups have no layout
         WatchClipboard(store.Current.Settings.ClipboardHistory);
     }
 
