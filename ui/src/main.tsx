@@ -28,9 +28,9 @@ import {WindowsPage} from './Windows'
 import {FilesPage} from './Files'
 import {TextPage} from './TextTools'
 import {CapturesPage} from './Captures'
-import {HabitsPage} from './Habits'
-import {ClockPage} from './Clock'
-import {calculate,convert,parseReminder} from './smart'
+import {HabitDialog,HabitsPage} from './Habits'
+import {CityDialog,ClockPage} from './Clock'
+import {calculate,convert,lengthText,parseReminder,parseTimer} from './smart'
 import './styles.css'
 import './dashboard.css'
 import './views.css'
@@ -129,6 +129,7 @@ type Command={name:string;icon:LucideIcon;run:()=>void;hint?:string;keywords?:st
 const createItems:Command[]=[
  {name:'New reminder',icon:AlarmClock,run:()=>pop({kind:'reminder'}),hint:'Ctrl R'},
  {name:'New note',icon:SquarePen,run:()=>pop({kind:'note'}),hint:'Ctrl N'},
+ {name:'New habit',icon:Flame,run:()=>pop({kind:'habit'}),hint:'Habits'},
  {name:'New profile',icon:Gamepad2,run:()=>pop({kind:'preset'}),hint:'Game hub'},
  {name:'New rule',icon:Workflow,run:()=>pop({kind:'rule'}),hint:'Automation'},
 ]
@@ -177,6 +178,8 @@ function Finder({add=false}:{add?:boolean}){
  const converted=add?null:convert(query)
  if(converted){const text=converted.value.toLocaleString('en-US',Math.abs(converted.value)<1?{maximumSignificantDigits:5}:{maximumFractionDigits:4});smart.push({name:'= '+text+' '+converted.label,icon:Calculator,run:()=>{close();void copy(String(converted.value))},hint:'Copy result'})}
  if(sum!==null){const text=sum.toLocaleString('en-US',{maximumFractionDigits:10});smart.push({name:'= '+text,icon:Calculator,run:()=>{close();void copy(String(sum))},hint:'Copy result'})}
+ const counted=add?null:parseTimer(query)
+ if(counted)smart.push({name:'Start timer: '+(counted.name||lengthText(counted.seconds)),icon:Clock3,hint:lengthText(counted.seconds),run:()=>{close();rpc('clock.start',counted).then(()=>toast('Timer started',(counted.name?counted.name+' · ':'')+lengthText(counted.seconds),false,'clock'),report)}})
  const typed=add?null:parseReminder(query)
  const reminder:Command[]=typed?[{name:(typed.exact?'Remind me: ':'New reminder: ')+typed.title,icon:AlarmClock,hint:when(typed.due.getTime(),state.settings.use24Hour),run:()=>{
    if(!typed.exact)return pop({kind:'reminder',title:typed.title,due:typed.due})
@@ -209,6 +212,8 @@ function Overlay(){
   case 'confirm':return <ConfirmDialog/>
   case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title} due={dialog.due}/>
   case 'note':return <NoteDialog item={dialog.item}/>
+  case 'habit':return <HabitDialog item={dialog.item}/>
+  case 'city':return <CityDialog/>
   case 'preset':return <PresetDialog item={dialog.item}/>
   case 'restore':return <RestoreDialog/>
   case 'steam':return <SteamDialog/>

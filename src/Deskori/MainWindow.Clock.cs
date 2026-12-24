@@ -1,17 +1,13 @@
 using System.Text.Json;
 using Deskori.Core;
-using Deskori.Windows;
 
 namespace Deskori;
 
 internal sealed partial class MainWindow
 {
-    private async Task<object?> ClockFeature(string command, JsonElement p)
+    private Task<object?> ClockFeature(string command, JsonElement p)
     {
-        await Task.CompletedTask;
-        switch (command)
-        {
-        }
-        throw new ArgumentException("Unknown command.");
+        Commit(Clocks.Apply(store.Current, command, p, DateTimeOffset.Now));
+        return Task.FromResult<object?>(null);
     }
 }

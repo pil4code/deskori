@@ -8,10 +8,11 @@ import {MediaCard} from './Media'
 import {capture,pickColor} from './Tools'
 import {SoundPanel} from './Sound'
 import {Upcoming} from './Reminders'
+import {HabitStrip} from './Habits'
 import {deviceIcon} from './Devices'
 import type {Widget} from './types'
 
-const names:Record<Widget,string>={metrics:'Performance cards',media:'Now playing',sound:'Sound',focus:'Focus timer',controls:'Quick controls',reminders:'Reminders',pins:'Pinned devices'}
+const names:Record<Widget,string>={metrics:'Performance cards',media:'Now playing',sound:'Sound',focus:'Focus timer',controls:'Quick controls',reminders:'Reminders',habits:'Habits',pins:'Pinned devices'}
 const defaults=['awake','quiet','bluetooth','display']
 type Tile={title:string;icon:LucideIcon;color:string;detail:string;action:()=>void;active?:boolean;disabled?:boolean}
 function tiles():Record<string,Tile>{
@@ -57,7 +58,7 @@ export function Customize(){
  }
  return <Modal title="Customize overview" wide>
   <Form submit="Apply layout" onSave={async()=>{
-    if(!draft.some(w=>w!=='pins'))throw new Error('Choose at least one main section.')
+    if(!draft.some(w=>w!=='pins'&&w!=='habits'))throw new Error('Choose at least one main section.')
     await rpc('settings',{...snapshot().state.settings,widgets:draft,tiles:keys})
   }} footer={<Button tone="quiet" onClick={()=>{setDraft(allWidgets);setKeys(defaults)}}>Reset</Button>}>
     <div className="widgetToggles">{allWidgets.map(id=><Toggle key={id} label={names[id]} value={draft.includes(id)} onChange={v=>setDraft(v?[...draft,id]:draft.filter(i=>i!==id))}/>)}</div>
@@ -121,6 +122,7 @@ export function Home(){
       {widgets.includes('controls')&&<QuickControls/>}
       {widgets.includes('reminders')&&<Upcoming/>}
     </div>
+    {widgets.includes('habits')&&<HabitStrip/>}
     {widgets.includes('pins')&&<PinnedDevices/>}
    </div>
  </>

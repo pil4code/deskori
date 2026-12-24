@@ -122,3 +122,41 @@ export function convert(text:string):{value:number;label:string}|null{
  const value=from[0]==='heat'?from[1]===to[1]?n:to[1]?n*9/5+32:(n-32)*5/9:n*from[1]/to[1]
  return Number.isFinite(value)?{value:+value.toPrecision(12),label:Math.abs(value)===1?to[2].replace(/(day|week|cup)s$/,'$1'):to[2]}:null
 }
+
+const hms=/(half an hour|(?:\d{1,5}(?:\.\d{1,2})?\s*|an?\s+)(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])(?: and a half(?![a-z]))?(?:\s*(?:,|and\s)?\s*\d{1,5}\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])){0,2})/i
+/** Reads "10", "1:30", "90 sec" or "1 h 20 min" and returns seconds, or null. A number alone means minutes. */
+export function readLength(text:string):number|null{
+ const t=text.trim().toLowerCase()
+ let total=0
+ const parts=/^(?:(\d{1,2}):)?(\d{1,3}):(\d\d)$/.exec(t)
+ if(parts){if(+parts[3]>59||parts[1]&&+parts[2]>59)return null;total=+(parts[1]??0)*3600+ +parts[2]*60+ +parts[3]}
+ else if(/^\d{1,4}(\.\d{1,2})?$/.test(t))total=+t*60
+ else if(hms.exec(t)?.[0]!==t)return null
+ else if(t==='half an hour')total=1800
+ else{
+   let smallest=Infinity
+   for(const [,n,unit,half] of t.matchAll(/(\d+(?:\.\d+)?|an?(?=\s))\s*([hms])[a-z]*( and a half)?/g)){
+     const size=unit==='h'?3600:unit==='m'?60:1
+     if(size>=smallest)return null // "5 min 2 h" is more likely a typing mistake
+     smallest=size;total+=((+n||(n[0]==='a'?1:0))+(half?.5:0))*size
+   }
+ }
+ total=Math.round(total)
+ return total>=1&&total<=86400?total:null
+}
+export const lengthText=(seconds:number)=>[[Math.floor(seconds/3600),'h'],[Math.floor(seconds%3600/60),'min'],[seconds%60,'sec']].filter(([n])=>n).map(p=>p.join(' ')).join(' ')
+/** "timer 10 min tea", "tea timer 5 min" or "set a timer for an hour". Null when it is about something else. */
+export function parseTimer(text:string):{name:string;seconds:number}|null{
+ const word=/\btimer\b/i,trimmed=text.trim()
+ if(!word.test(trimmed)||trimmed.length>120)return null
+ const rest=trimmed.replace(/^(?:please )?(?:start|set|create|add|new)\s+(?:an?\s+|the\s+)?/i,'').replace(word,' ').replace(/\s+/g,' ').trim()
+ // "In 10 min" is a reminder, and a time of day is not a length.
+ if(/\b(in|at) (\d|an?\b|half)/i.test(rest))return null
+ const m=hms.exec(rest)??/(?<![\d:.])(\d{1,2}:\d\d|\d{1,4})$/.exec(rest)
+ if(!m||m.index&&!/\s$/.test(rest.slice(0,m.index)))return null
+ const seconds=readLength(m[0])
+ const name=(rest.slice(0,m.index).replace(/\bfor\s*$/i,'')+' '+rest.slice(m.index+m[0].length)).replace(/\s+/g,' ').replace(/^[\s,:-]+|[\s,:-]+$/g,'').replace(/^(?:(?:for|called|named|an?|my|the)\s+)+/i,'')
+ // The sleep and focus timers have their own pages.
+ if(!seconds||name.length>60||/^(sleep|focus|break|shut ?down)$/i.test(name)||/\b(tomorrow|today|tonight|every|daily|weekly|am|pm|at \d)\b/i.test(name)||hms.test(name))return null
+ return {name:name&&name[0].toUpperCase()+name.slice(1),seconds}
+}

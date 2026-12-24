@@ -217,6 +217,8 @@ try { FileCare.Largest(directory, 1, 1, new CancellationToken(true)); throw new 
 catch (OperationCanceledException) { Check(true, "stop a file scan"); }
 Directory.Delete(Path.Combine(junk, "link"));
 Directory.Delete(directory, true);
+HabitsChecks.Run(Check, Reject);
+ClockChecks.Run(Check, Reject);
 Console.WriteLine($"{passes} checks passed.");
 
 /// <summary>Also sets the hidden "changed" time, which normal file calls cannot.</summary>

@@ -1,1 +1,67 @@
-/* Habits page */
+.habitGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.habitGrid>:only-child{grid-column:1/-1}
+.panel.habitCard{display:flex;flex-direction:column;gap:18px;padding-bottom:12px}
+.habitHead{display:flex;align-items:center;gap:13px}
+.habitHead .badgeIcon{width:42px;height:42px;border-radius:13px}
+.habitHead h2{font-size:17px}
+.habitCheck{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;border:2px solid color-mix(in srgb,var(--ink) 55%,transparent);color:transparent}
+.habitCheck:hover{background:color-mix(in srgb,var(--ink) 14%,transparent);color:color-mix(in srgb,var(--ink) 60%,transparent)}
+.habitCheck[aria-checked=true]{background:var(--ink);border-color:var(--ink);color:var(--onAccent)}
+.habitCount{display:flex;align-items:center;gap:6px;flex-shrink:0;background:var(--wash);border:1px solid var(--line);border-radius:23px;padding:4px}
+.habitCount span{font-size:12.5px;color:var(--secondary);font-variant-numeric:tabular-nums;min-width:50px;text-align:center}
+.habitCount strong{color:var(--text);font-size:15px;font-weight:620}
+.habitCount .iconButton{border-radius:50%;width:34px;height:34px}
+.habitCount .countUp{background:color-mix(in srgb,var(--ink) 18%,transparent);color:var(--ink)}
+.habitCount .countUp.full,.habitCount .countUp.full:hover:not(:disabled){background:var(--ink);color:var(--onAccent)}
+.habitDays{display:flex;justify-content:space-between;gap:4px}
+.habitDays button{display:flex;flex-direction:column;align-items:center;gap:7px;border-radius:12px;padding:2px;flex:1;max-width:52px}
+.habitDays small{font-size:11px;font-weight:540}
+.habitDays span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--ink) var(--share),var(--hover) 0)}
+.habitDays i{font-style:normal;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--panel);color:var(--text);font-size:12px;font-weight:540;font-variant-numeric:tabular-nums}
+.habitDays button:hover i{background:var(--lift)}
+.habitDays [aria-checked=true] i{background:var(--ink);color:var(--onAccent);font-weight:640}
+.habitDays .off:not([aria-checked=true]) span{background:conic-gradient(var(--ink) var(--share),transparent 0)}
+.habitDays .off i{color:var(--muted)}
+.habitDays .off[aria-checked=true] i{color:var(--onAccent)}
+.habitDays .today small{color:var(--text);font-weight:680}
+.habitPast{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.heatmap{display:flex;gap:4px;min-width:0;flex:1;max-width:350px}
+.heatmap>div{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.heatmap small{height:16px;font-size:10px;line-height:14px;white-space:nowrap;overflow:visible}
+.heatmap i{width:100%;aspect-ratio:1;border-radius:28%;background:color-mix(in srgb,var(--muted) 24%,transparent)}
+.heatmap .before,.heatmap .off{background:color-mix(in srgb,var(--muted) 9%,transparent)}
+.heatmap .done{background:var(--ink)}
+.heatmap .part{background:color-mix(in srgb,var(--ink) var(--share),transparent)}
+.heatmap .today{box-shadow:0 0 0 1.5px var(--secondary)}
+.habitPast dl{display:grid;gap:9px;flex:0 0 auto;text-align:right}
+.habitPast dt{font-size:11.5px;color:var(--muted)}
+.habitPast dd{font-size:15px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.habitTools{display:flex;gap:2px;margin:-4px -8px 0;padding-top:8px;border-top:1px solid var(--line)}
+.habitTools .iconButton{color:var(--muted)}
+.habitIcons{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
+.habitIcons button{height:36px;border-radius:11px;display:grid;place-items:center;color:var(--secondary);background:var(--wash);border:1px solid var(--line)}
+.habitIcons button:hover{background:var(--hover);color:var(--text)}
+.habitIcons button[aria-pressed=true]{color:var(--ink);background:color-mix(in srgb,var(--ink) 15%,transparent);border-color:color-mix(in srgb,var(--ink) 55%,transparent)}
+.habitFields{grid-template-columns:minmax(0,1fr) 120px}
+.nudgeTime{max-width:170px}
+.panel.habitStrip{display:flex;align-items:center;gap:12px;padding-block:10px;min-height:52px}
+.habitStrip .heading{flex-shrink:0}
+.habitChips{display:flex;gap:8px;flex:1;min-width:0;justify-content:flex-end}
+.habitChips button{display:flex;align-items:center;gap:7px;min-width:0;height:32px;padding:0 12px;border-radius:16px;font-size:12.5px;font-weight:530;background:var(--wash);border:1px solid var(--line)}
+.habitChips button:hover{background:var(--hover)}
+.habitChips svg{color:var(--ink)}
+.habitChips small{font-size:11.5px;color:var(--secondary);font-variant-numeric:tabular-nums}
+.habitChips .done{background:color-mix(in srgb,var(--ink) 16%,transparent);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+@media (max-width:1000px){.habitGrid{grid-template-columns:minmax(0,1fr)}.habitDays{justify-content:flex-start;gap:12px}}
+/* The row fits by borrowing a little height from the cards above, so the overview still needs no scrolling. */
+.homeStack:has(.habitStrip){--gap:14px}
+.homeStack:has(.habitStrip) :is(.soundPanel,.smallFocus){min-height:220px}
+.homeStack:has(.habitStrip) :is(.controls,.upcoming){min-height:182px}
+@media (max-height:800px){
+ .panel.habitStrip{padding-block:7px;min-height:46px}
+ .homeStack:has(.habitStrip){--gap:9px}
+ .homeStack:has(.habitStrip) :is(.soundPanel,.smallFocus){min-height:186px}
+ .homeStack:has(.habitStrip) :is(.controls,.upcoming){min-height:142px}
+ .homeStack:has(.habitStrip) .miniList .reminderRow{padding-block:5px}
+ .homeStack:has(.habitStrip) .control{min-height:76px;padding-block:10px}
+}
