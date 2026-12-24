@@ -85,25 +85,23 @@ function grain(id:number,count:number){
  return list
 }
 /**
- * Replaces an area with a few flat tiles. Each tile is larger than letters, half of its contrast is thrown away and
- * random noise is added on top, so the text cannot be worked out again from the tile colors.
+ * Replaces an area with flat tiles in its average color, made lighter and darker at random. A tile never depends on what
+ * was under it, because even coarse tiles give away large letters.
  */
 function pixelate(ctx:CanvasRenderingContext2D,id:number,a:Area,u:number){
  const cell=Math.ceil(Math.max(24*Math.max(1,u),Math.min(a.w,a.h)/8))
  const cols=Math.max(1,Math.round(a.w/cell)),rows=Math.max(1,Math.round(a.h/cell)),step=Math.max(1,Math.floor(cell/16))
- const data=ctx.getImageData(a.x,a.y,a.w,a.h).data,sums=new Float64Array(cols*rows*4),whole=[0,0,0,0]
+ const data=ctx.getImageData(a.x,a.y,a.w,a.h).data,sum=[0,0,0]
+ let count=0
  for(let y=0;y<a.h;y+=step)for(let x=0;x<a.w;x+=step){
-   const from=(y*a.w+x)*4,to=(Math.min(rows-1,Math.floor(y*rows/a.h))*cols+Math.min(cols-1,Math.floor(x*cols/a.w)))*4
-   for(let c=0;c<3;c++){sums[to+c]+=data[from+c];whole[c]+=data[from+c]}
-   sums[to+3]++;whole[3]++
+   const from=(y*a.w+x)*4
+   for(let c=0;c<3;c++)sum[c]+=data[from+c]
+   count++
  }
  const noise=grain(id,cols*rows)
  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-   const at=(r*cols+c)*4,n=(noise[r*cols+c]/255-.5)*44
-   const color=[0,1,2].map(i=>{
-     const mean=whole[i]/whole[3],own=sums[at+3]?sums[at+i]/sums[at+3]:mean
-     return Math.round(Math.min(255,Math.max(0,Math.min(224,Math.max(32,(own+mean)/2))+n))/8)*8
-   })
+   const n=(noise[r*cols+c]/255-.5)*44
+   const color=sum.map(v=>Math.round((Math.min(224,Math.max(32,v/count))+n)/8)*8)
    const x=Math.round(c*a.w/cols),y=Math.round(r*a.h/rows)
    ctx.fillStyle='rgb('+color.join(',')+')'
    ctx.fillRect(a.x+x,a.y+y,Math.round((c+1)*a.w/cols)-x,Math.round((r+1)*a.h/rows)-y)
@@ -195,7 +193,7 @@ export class Painter{
    const full=sheet(this.width,this.height)
    this.paint(full,marks)
    let out=full
-   if(crop){out=sheet(crop.w,crop.h);out.getContext('2d')!.drawImage(full,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h)}
+   if(crop){out=sheet(crop.w,crop.h);out.getContext('2d')!.drawImage(full,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);full.width=0}
    const {width,height}=out
    const blob=await new Promise<Blob|null>(done=>out.toBlob(done,'image/png'))
    full.width=out.width=0 // frees the memory right away

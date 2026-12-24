@@ -3,15 +3,16 @@ import {mkdirSync} from 'node:fs'
 import {nav,sent,start} from './fixture'
 
 /** A page of black text on white, so every leftover of it is easy to find. */
-async function open(page:Page,width=800,height=500){
+async function open(page:Page,width=800,height=500,sign=false){
  await page.goto('/')
- const data=await page.evaluate(([w,h])=>{
+ const data=await page.evaluate(([w,h,sign])=>{
    const c=document.createElement('canvas');c.width=w;c.height=h
    const g=c.getContext('2d')!
    g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#000';g.font='16px Arial'
-   for(let y=20;y<h;y+=22)g.fillText('Sample text 0123456789 ABCDEFGHIJ abcdefghij '.repeat(6),4,y)
+   if(sign)g.fillRect(300,100,200,300) // one stroke of a huge letter
+   else for(let y=20;y<h;y+=22)g.fillText('Sample text 0123456789 ABCDEFGHIJ abcdefghij '.repeat(6),4,y)
    return c.toDataURL('image/png').split(',')[1]
- },[width,height])
+ },[width,height,+sign])
  await page.route('**/shots/**',r=>r.fulfill({contentType:'image/png',body:Buffer.from(data,'base64')}))
  await page.addInitScript(()=>{
    const parts:string[]=[]
@@ -117,6 +118,25 @@ test('blurred and covered areas lose their pixels and the size stays right',asyn
  expect(await result(page,[504,104,190,140])).toMatchObject({colors:1,first:[23,24,31]})
  const kept=await result(page,[0,260,800,200])
  expect(kept.dark).toBeGreaterThan(2000);expect(kept.white).toBeGreaterThan(2000)
+ expect(errors).toEqual([])
+})
+
+test('blur hides letters that are much larger than its tiles',async({page})=>{
+ const errors=await open(page,800,500,true)
+ const box=await edit(page),k=box.width/800,at=(x:number,y:number):[number,number]=>[box.x+x*k,box.y+y*k]
+ await nav(page,'Blur');await drag(page,at(100,80),at(700,420))
+ await nav(page,'Save a copy')
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ // Average brightness where the letter was and beside it. Only the random part may differ.
+ const bright=(area:[number,number,number,number])=>page.evaluate(async([x,y,w,h])=>{
+   const bytes=((window as any).parts as string[]).flatMap(p=>[...atob(p)].map(c=>c.charCodeAt(0)))
+   const c=document.createElement('canvas');c.width=800;c.height=500
+   const g=c.getContext('2d')!;g.drawImage(await createImageBitmap(new Blob([new Uint8Array(bytes)])),0,0)
+   const d=g.getImageData(x,y,w,h).data;let sum=0
+   for(let i=0;i<d.length;i+=4)sum+=d[i]
+   return sum/(d.length/4)
+ },area)
+ expect(Math.abs(await bright([310,110,180,280])-(await bright([110,110,180,280])+await bright([510,110,180,280]))/2)).toBeLessThan(25)
  expect(errors).toEqual([])
 })
 

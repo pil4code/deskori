@@ -10,10 +10,10 @@ static class CapturesChecks
         File.WriteAllText(secret, "secret");
         try
         {
-            foreach (var name in new[] { "", " ", null, "..", @"..\secret.png", "../secret.png", secret, @"C:secret.png", "a.png:stream", "a.png::$DATA", "a.png.", "a.png ", "a.exe", "a", ".", "CON.png", "com1.png", "nul.a.png",
+            foreach (var name in new[] { "", " ", null, "..", @"..\secret.png", "../secret.png", secret, @"C:secret.png", "a.png:stream", "a.png::$DATA", "a.png.", "a.png ", "a.exe", "a", ".", "CON.png", "com1.png", "LPT¹.png", "nul.a.png",
                 "a\0.png", "a?.png", @"sub\a.png", @"\\server\a.png", new string('x', 300) + ".png", "a.svg", "a.html" })
                 check(!CaptureFiles.Safe(name), "refuse the capture name " + name?[..Math.Min(20, name.Length)].Replace('\0', '0'));
-            foreach (var name in new[] { "Capture 2026-01-02 03-04-05-678.png", "Снимок 屏幕 é.PNG", "a..b.jpg", ".png", "100% #1 & more.jpeg", "x.bmp" })
+            foreach (var name in new[] { "Capture 2026-01-02 03-04-05-678.png", "Снимок 屏幕 é.PNG", "a..b.jpg", ".png", "100% #1 & more.jpeg", "x.bmp", "Comp.png", "lpta.jpg" })
                 check(CaptureFiles.Safe(name), "accept the capture name " + name);
             reject(() => CaptureFiles.Find(folder, @"..\secret.png"), "never leave the captures folder");
             reject(() => CaptureFiles.Find(folder, "missing.png"), "a missing capture is explained");
