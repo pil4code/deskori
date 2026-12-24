@@ -93,6 +93,24 @@ if (args.Contains("--silent-session") && audio.Output != null)
     }
 }
 
+// Text recognition on a drawn picture, at normal screen text size.
+{
+    using var page = new Bitmap(420, 70);
+    using (var g = Graphics.FromImage(page))
+    using (var font = new Font("Segoe UI", 12))
+    {
+        g.Clear(Color.White);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.DrawString("Meeting moved to Friday\nRoom 204", font, Brushes.Black, 6, 6);
+    }
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var text = Deskori.Windows.TextReader.Read(page).GetAwaiter().GetResult();
+    Console.WriteLine($"Text recognition ({clock.ElapsedMilliseconds} ms): {text.ReplaceLineEndings(" | ")}");
+    Check(text.ReplaceLineEndings("\n") == "Meeting moved to Friday\nRoom 204", "text is read from a picture");
+    using var blank = new Bitmap(3, 2);
+    Check(Deskori.Windows.TextReader.Read(blank).GetAwaiter().GetResult() == "", "a tiny blank area has no text");
+}
+
 // Clipboard reading with made-up data. The real clipboard is never touched.
 {
     var folder = Path.Combine(AppContext.BaseDirectory, "clipboard test", Guid.NewGuid().ToString("N"));

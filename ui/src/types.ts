@@ -5,7 +5,7 @@ export type Preferences = {
   use24Hour:boolean; reducedMotion:boolean; accent:Accent; theme:'dark'|'light'|'system'
   focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; clipboardImages:boolean; hotkeys:HotkeyName[]|null
 }
-export type HotkeyName='clipboard'|'capture'|'color'|'mic'
+export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'
 export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device';value:string;do:'profile'|'quiet'|'loud'|'awake'|'mic'|'volume'|'brightness'|'focus'|'notify';target:string;undo:boolean;days:number[]|null}
 export type Clip={id:string;text:string;length:number;at:string;pinned:boolean;app:string|null;image?:{width:number;height:number;preview:string}|null}
 export type NowPlaying={app:string;title:string;artist:string;playing:boolean;canNext:boolean;canPrevious:boolean;position:number;duration:number;art:string|null}
@@ -29,7 +29,7 @@ export type Workspace = {
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
   rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null
 }
-export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;version:string}
+export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;version:string}
 export type Disk = {root:string;name:string;total:number;free:number;format:string;type:string}
 export type Adapter = {name:string;description:string;kind:string;speed:number;addresses:string[];dns:string[];gateway:string|null;received:number;sent:number}
 export type Host = {computer:string;os:string;cpu:string;threads:number;gpus:string[];disks:Disk[];plans:{id:string;name:string;current:boolean}[]}
@@ -44,6 +44,7 @@ export type Dialog =
   | {kind:'search'|'add'|'customize'|'restore'|'steam'|'licenses'}
   | {kind:'rule'; item?:Rule}
   | {kind:'keepMode'; seconds:number}
+  | {kind:'welcome'}
   | {kind:'reminder'; item?:Reminder; title?:string; due?:Date}
   | {kind:'note'; item?:Note}
   | {kind:'device';item:Hardware}

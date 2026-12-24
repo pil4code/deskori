@@ -71,7 +71,8 @@ async function start(page: Page, hash='') {
          case 'care.large':result=[{path:'C:\\Users\\Me\\Videos\\clip.mp4',size:4e9,modified:now.toISOString()}];break
          case 'care.recycle':result=[];break
          case 'care.installed':result=[{name:'Editor',version:'1.0',publisher:'Example',size:3e8,installed:''},{name:'Big game',version:'2.0',publisher:'Studio',size:9e10,installed:''}];break
-         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
+         case 'capture.text':result='Room 204';break
+        case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break
          case 'settings':workspace.settings=data;send('state',{...workspace});break
          case 'inbox.read':result={status:'ask',items:[]};break
@@ -422,6 +423,24 @@ test('times follow the 24-hour setting and focus moves on after deleting',async(
  await page.getByRole('button',{name:'Delete text'}).first().focus()
  await page.evaluate(()=>(window as any).send('clips',[{id:'c1',text:'left',length:4,at:new Date().toISOString(),pinned:false,app:null}]))
  await expect.poll(()=>page.evaluate(()=>document.activeElement?.tagName+' '+(document.activeElement?.closest('.clipRow')?'row':''))).toBe('BUTTON row')
+ expect(errors).toEqual([])
+})
+
+test('first start explains the basics once, and screen text is copied',async({page})=>{
+ const errors=await start(page)
+ await page.evaluate(()=>(window as any).send('runtime',{awake:false,startup:false,maximized:false,packaged:false,version:'1',firstRun:true}))
+ await expect(page.getByRole('dialog')).toContainText('Welcome to Deskori')
+ await expect(page.getByRole('button',{name:'Get started'})).toBeFocused()
+ await page.screenshot({path:'../artifacts/previews/welcome.png',animations:'disabled'})
+ await page.getByRole('switch',{name:'Save clipboard history'}).click()
+ await expect.poll(async()=>(await sent(page,'settings')).at(-1)?.clipboardHistory).toBe(false)
+ await nav(page,'Get started')
+ await page.evaluate(()=>{(window as any).send('runtime',{awake:false,startup:false,maximized:false,packaged:false,version:'1'});(window as any).send('runtime',{awake:false,startup:false,maximized:false,packaged:false,version:'1',firstRun:true})})
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ await nav(page,'Tools');await nav(page,'Copy text')
+ await expect.poll(async()=>(await sent(page,'capture.text')).length).toBe(1)
+ await expect(page.locator('.toast')).toContainText('Text copied')
+ await page.screenshot({path:'../artifacts/previews/tools.png',animations:'disabled'})
  expect(errors).toEqual([])
 })
 

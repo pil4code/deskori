@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {AppWindow,Crop,FolderOpen,Keyboard,Monitor,Pipette,Search} from 'lucide-react'
+import {AppWindow,Crop,FolderOpen,Keyboard,Monitor,Pipette,ScanText,Search} from 'lucide-react'
 import {act,copy,rpc,settings,toast,update,useHub} from './bridge'
 import {AsyncButton,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Toggle} from './shared'
 import type {HotkeyName,StartApp} from './types'
@@ -8,6 +8,11 @@ export async function capture(area:boolean){
  const saved=await rpc<{name:string;copied:boolean}|null>(area?'capture.area':'capture.screen')
  if(saved)toast(saved.copied?'Screenshot copied and saved':'Screenshot saved',saved.name)
 }
+export async function copyText(){
+ const text=await rpc<string|null>('capture.text')
+ if(text)toast('Text copied',text.length>90?text.slice(0,90)+'…':text)
+ else if(text==='')toast('No text found','Try a larger area around the text.')
+}
 export async function pickColor(){
  const hex=await rpc<string|null>('color.pick')
  if(hex)toast(hex+' copied')
@@ -15,7 +20,7 @@ export async function pickColor(){
 export async function loadApps(){
  update({apps:await rpc<StartApp[]>('apps.list')})
 }
-const keys:[HotkeyName,string,string][]=[['capture','Screenshot an area','S'],['clipboard','Open clipboard history','V'],['color','Pick a color','C'],['mic','Mute or unmute the microphone','M']]
+const keys:[HotkeyName,string,string][]=[['capture','Screenshot an area','S'],['clipboard','Open clipboard history','V'],['text','Copy text from the screen','T'],['color','Pick a color','C'],['mic','Mute or unmute the microphone','M']]
 export function HotkeySettings(){
  const {state:{settings:p}}=useHub()
  const active=p.hotkeys??[]
@@ -61,8 +66,8 @@ export function ToolsPage(){
    <div className="twoColumns">
     <section className="panel toolPanel">
       <PanelTitle title="Screenshots" icon={Crop}><IconButton icon={FolderOpen} label="Open screenshots folder" onClick={()=>act('capture.folder')}/></PanelTitle>
-      <p>Saved to Pictures, in the Deskori folder, and copied to your clipboard.</p>
-      <div className="wrap"><AsyncButton tone="primary" icon={Crop} run={()=>capture(true)}>Select an area</AsyncButton><AsyncButton icon={Monitor} run={()=>capture(false)}>Whole screen</AsyncButton></div>
+      <p>Saved to Pictures, in the Deskori folder, and copied to your clipboard. Copy text reads the words in an area instead, right on this PC.</p>
+      <div className="wrap"><AsyncButton tone="primary" icon={Crop} run={()=>capture(true)}>Select an area</AsyncButton><AsyncButton icon={Monitor} run={()=>capture(false)}>Whole screen</AsyncButton><AsyncButton icon={ScanText} run={copyText}>Copy text</AsyncButton></div>
     </section>
     <section className="panel toolPanel">
       <PanelTitle title="Color picker" icon={Pipette}>{colors.length>0&&<Button small tone="quiet" onClick={()=>act('color.clear')}>Clear</Button>}</PanelTitle>

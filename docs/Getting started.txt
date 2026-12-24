@@ -14,7 +14,8 @@ Everyday shortcuts
   Ctrl + N      Write a note
   Ctrl + R      Schedule a reminder
   Ctrl + Alt + Space opens search globally only when enabled in Settings.
-  Ctrl + Alt + Shift + S, V, C or M take a screenshot, open the clipboard, pick a color or
+  Ctrl + Alt + Shift + T copies text from the screen. With S, V, C or M instead of T,
+  the shortcut takes a screenshot, opens the clipboard, picks a color or
   mute the microphone. Turn on the ones you want in Tools.
 
 Tray panel

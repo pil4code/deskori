@@ -13,7 +13,7 @@ internal sealed partial class MainWindow
     {
         awake = Power.Awake, startup = !verify && Integration.LaunchAtLogin(),
         maximized = WindowState == FormWindowState.Maximized,
-        packaged = Inbox.Packaged, version = Application.ProductVersion.Split('+')[0]
+        firstRun = store.Fresh && !verify, packaged = Inbox.Packaged, version = Application.ProductVersion.Split('+')[0]
     };
 
     private void Send(object message)

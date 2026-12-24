@@ -12,6 +12,7 @@ A personal control center for Windows. Sound, displays, clipboard, screenshots, 
 - **Clipboard history**: encrypted for your Windows account. Items marked private by password managers are skipped. Images are optional and off by default
 - **PC care**: startup apps, temporary file cleanup, large file finder, drive health
 - **Profiles**: change power plan, volume, brightness and microphone together, then restore them
+- **Copy text from the screen**: read the words in any picture or window, offline, with the text recognition built into Windows
 - **Smart search**: Ctrl + K finds apps and settings, does sums, converts units ("10 km in miles") and understands "call Sam tomorrow at 5pm"
 - **Automation**: apply a profile when an app is open or during set hours, then put things back
 - **Notes with checklists, reminders and focus timer**, game launcher, hardware and performance readings

@@ -30,7 +30,7 @@ export function SearchBox({value,set,placeholder}:{value:string;set:(v:string)=>
 export function Switch({value,label,onChange,disabled=false}:{value:boolean;label:string;onChange:(v:boolean)=>void;disabled?:boolean}){
  return <button type="button" role="switch" aria-label={label} aria-checked={value} disabled={disabled} className="switch" onClick={()=>onChange(!value)}><i/></button>
 }
-export function Setting({label,sub,children,icon:Icon}:{label:string;sub?:string;children:ReactNode;icon?:LucideIcon}){
+export function Setting({label,sub,children,icon:Icon}:{label:string;sub?:string;children?:ReactNode;icon?:LucideIcon}){
  return <div className="setting">{Icon&&<Icon size={19}/>}<div className="grow"><h3>{label}</h3>{sub&&<p>{sub}</p>}</div>{children}</div>
 }
 export function Toggle({label,sub,icon,value,onChange,disabled}:{label:string;sub?:string;icon?:LucideIcon;value:boolean;onChange:(v:boolean)=>void;disabled?:boolean}){

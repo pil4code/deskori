@@ -1,11 +1,11 @@
 import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
+import {Activity,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
 import {act,close,copy,go,init,isPanel,openTool,report,pop,rpc,settings,snapshot,toast,toggleSidebar,useHub} from './bridge'
 import {countdown,remaining,time,when} from './format'
-import {Button,ConfirmDialog,IconButton,Loading,Message,Modal,useNow} from './shared'
+import {Button,ConfirmDialog,IconButton,Loading,Message,Modal,useNow,Setting,Toggle} from './shared'
 import type {Page} from './types'
 import {Customize,Home} from './Home'
 import {SoundPage} from './Sound'
@@ -23,7 +23,7 @@ import {CarePage} from './Care'
 import {ClipboardPage} from './Clipboard'
 import {DisplaysPage,KeepModeDialog} from './Displays'
 import {TrayView} from './Panel'
-import {capture,loadApps,pickColor,ToolsPage} from './Tools'
+import {capture,loadApps,pickColor,ToolsPage,copyText} from './Tools'
 import {calculate,convert,parseReminder} from './smart'
 import './styles.css'
 import './dashboard.css'
@@ -130,6 +130,7 @@ function Finder({add=false}:{add?:boolean}){
    {name:runtime.awake?'Turn off keep awake':'Keep PC awake',keywords:'keep pc awake allow sleep caffeine',icon:Coffee,run:()=>{close();void act('awake',{value:!runtime.awake})},hint:'Toggle'},
    {name:state.settings.quiet?'Turn off quiet mode':'Quiet mode',keywords:'quiet mode resume alerts mute banners do not disturb',icon:BellOff,run:()=>{close();void settings({quiet:!state.settings.quiet})},hint:'Toggle'},
    {name:'Screenshot an area',icon:Crop,run:()=>{close();capture(true).catch(report)},hint:'Tool'},
+   {name:'Copy text from the screen',icon:ScanText,keywords:'ocr read recognize words image',run:()=>{close();copyText().catch(report)},hint:'Tool'},
    {name:'Pick a color',icon:Pipette,run:()=>{close();pickColor().catch(report)},hint:'Tool'},
    ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
  ]
@@ -183,12 +184,27 @@ function Overlay(){
   case 'preset':return <PresetDialog item={dialog.item}/>
   case 'restore':return <RestoreDialog/>
   case 'steam':return <SteamDialog/>
+  case 'welcome':return <Welcome/>
   case 'licenses':return <Notices/>
   case 'shortcut':return <ShortcutDialog item={dialog.item}/>
   case 'customize':return <Customize/>
   case 'device':return <DeviceDialog item={dialog.item}/>
   default:return null
  }
+}
+function Welcome(){
+ const {state:{settings:p},runtime}=useHub()
+ useEffect(()=>localStorage.setItem('welcomed','yes'),[])
+ return <Modal title="Welcome to Deskori">
+  <div className="formBody welcome">
+   <p>Your sound, displays, reminders and everyday tools in one place. A few things to know:</p>
+   <Setting icon={Search} label="Find anything with Ctrl + K" sub="Open apps and settings, do sums or type “Call Sam tomorrow at 5pm”."/>
+   <Setting icon={PanelsTopLeft} label="Quick panel in the tray" sub="Click the Deskori icon next to the clock. Closing the window keeps Deskori there."/>
+   <Toggle icon={ClipboardList} label="Save clipboard history" sub="Text you copy is kept, encrypted, on this PC only." value={p.clipboardHistory} onChange={clipboardHistory=>settings({clipboardHistory})}/>
+   {!runtime.packaged&&<Toggle icon={Rocket} label="Start with Windows" sub="Opens quietly in the tray when you sign in." value={runtime.startup} onChange={value=>act('startup',{value})}/>}
+  </div>
+  <div className="formFoot"><span className="grow"/><Button data-focus tone="primary" onClick={close}>Get started</Button></div>
+ </Modal>
 }
 /** When the focused button disappears, for example after deleting a row, continue at its neighbour. */
 function useKeepFocus(){
@@ -214,7 +230,7 @@ function useKeepFocus(){
  })
 }
 function App(){
- const {page,collapsed,state,loaded,problem,dialog,dialogId}=useHub()
+ const {page,collapsed,state,runtime,loaded,problem,dialog,dialogId}=useHub()
  const prefs=state.settings
  useLayoutEffect(()=>{
    if(!prefs)return
@@ -243,6 +259,7 @@ function App(){
    return ()=>window.removeEventListener('keydown',key)
  },[])
  useKeepFocus()
+ useEffect(()=>{if(runtime.firstRun&&loaded&&!isPanel&&!localStorage.getItem('welcomed')&&!snapshot().dialog)pop({kind:'welcome'})},[runtime.firstRun,loaded])
  if(!loaded)return <div className="splash"><img src={logo} alt="Deskori"/>{problem?<><p>{problem}</p><Button onClick={()=>location.reload()}>Retry</Button></>:<Loading label="Opening Deskori"/>}</div>
  if(isPanel)return <><TrayView/><Message/></>
  const View=routes.find(r=>r.key===page)?.view??Home

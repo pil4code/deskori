@@ -21,7 +21,7 @@ public static class Changes
         if (!ok) throw new InvalidOperationException("The selected item is no longer available.");
     }
 
-    public static readonly string[] Keys = ["clipboard", "capture", "color", "mic"];
+    public static readonly string[] Keys = ["clipboard", "capture", "color", "mic", "text"];
 
     public static Preferences Validate(Preferences p)
     {

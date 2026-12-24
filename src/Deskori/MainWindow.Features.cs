@@ -93,6 +93,7 @@ internal sealed partial class MainWindow
                 Directory.CreateDirectory(CaptureFolder);
                 Integration.OpenFolder(CaptureFolder);
                 return null;
+            case "capture.text": return await CopyText();
             case "color.pick": return await PickColor();
 
             case "care.startup": return await Task.Run(Care.Startup);
@@ -234,6 +235,19 @@ internal sealed partial class MainWindow
         return new { name = Path.GetFileName(file), copied = true };
     }
 
+    /// <summary>Returns the copied text, an empty text when none was found, or null when cancelled.</summary>
+    private async Task<string?> CopyText()
+    {
+        using var picture = await WhileHidden(ScreenPicker.PickArea);
+        if (picture == null) return null;
+        var text = await Task.Run(() => Windows.TextReader.Read(picture));
+        if (text.Length == 0) { TellIfHidden("No text found", "Try a larger area around the text."); return ""; }
+        try { Clipboard.SetText(text); }
+        catch (System.Runtime.InteropServices.ExternalException) { throw new InvalidOperationException("Another app is using the clipboard. Try again."); }
+        TellIfHidden("Text copied", text.Length > 120 ? text[..120] + "…" : text);
+        return text;
+    }
+
     private async Task<string?> PickColor()
     {
         if (await WhileHidden(ScreenPicker.PickColor) is not { } color) return null;
@@ -292,7 +306,7 @@ internal sealed partial class MainWindow
     // Three modifiers keep these clear of AltGr letters on European keyboards.
     private static readonly Dictionary<string, (int Id, Keys Key)> Shortcuts = new()
     {
-        ["clipboard"] = (1281, Keys.V), ["capture"] = (1282, Keys.S), ["color"] = (1283, Keys.C), ["mic"] = (1284, Keys.M)
+        ["clipboard"] = (1281, Keys.V), ["capture"] = (1282, Keys.S), ["color"] = (1283, Keys.C), ["mic"] = (1284, Keys.M), ["text"] = (1285, Keys.T)
     };
     private readonly HashSet<string> registered = [];
 
@@ -328,6 +342,7 @@ internal sealed partial class MainWindow
                 case "clipboard": Go("clipboard"); break;
                 case "capture": if (!picking) await CaptureScreen(false); break;
                 case "color": if (!picking) await PickColor(); break;
+                case "text": if (!picking) await CopyText(); break;
                 case "mic":
                     var input = (await Task.Run(() => Audio.Read())).Input ?? throw new InvalidOperationException("Connect a microphone first.");
                     await Task.Run(() => Audio.Set("device", input.Id, mute: !input.Muted));

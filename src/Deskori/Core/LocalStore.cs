@@ -12,6 +12,7 @@ public sealed class LocalStore
     {
         Directory.CreateDirectory(folder);
         path = Path.Combine(folder, "workspace.json");
+        Fresh = !File.Exists(path) && !File.Exists(path + ".bak");
         Current = Load();
     }
 
@@ -103,6 +104,9 @@ public sealed class LocalStore
         return damaged ? new Workspace().Notify("system", "Workspace could not be read",
             "Deskori started fresh. The unreadable files were kept in its data folder.", DateTimeOffset.Now) : new();
     }
+
+    /// <summary>Nothing was saved here before, so this is the first start.</summary>
+    public bool Fresh { get; }
 
     /// <summary>The latest changes are only in memory because the disk refused them.</summary>
     public bool Unsaved { get; private set; }
