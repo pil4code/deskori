@@ -74,11 +74,11 @@ internal sealed partial class MainWindow
             t.Say("INFO SKIPPED moving windows: " + (main == null ? "needs a second monitor" : "the PC is in use"));
             return;
         }
-        var at = new Rectangle(main.Work.X + 90, main.Work.Y + 80, 620, 440);
+        var at = new Rectangle(main.Work.X + 90, main.Work.Y + 80, Math.Min(620, main.Work.Width / 2 - 80), 440); // narrow enough to never reach the next screen
         var one = new TestWindow("Alpha notes", at);
         var two = new TestWindow("Beta 計画 notes", at);
         var stiff = new TestWindow("Fixed size", at, FormBorderStyle.FixedSingle);
-        var wide = new TestWindow("Needs room", at, least: new(main.Work.Width / 2 + 200, 300));
+        var wide = new TestWindow("Needs room", at, least: new(300, main.Work.Height / 2 + 200));
         try
         {
             async Task<JsonElement> Ask(string command, object data) => JsonSerializer.SerializeToElement(await t.Api(command, data), Workspace.Json);
@@ -123,8 +123,8 @@ internal sealed partial class MainWindow
             var half = WindowLayouts.Place(main.Work, "right", before);
             t.Check(told.GetProperty("kept").GetArrayLength() == 1 && stiff.Seen() is var kept && kept.Width == before.Width && kept.Height == before.Height &&
                 Math.Abs(kept.X + kept.Width / 2 - half.X - half.Width / 2) <= 2, "a window with a fixed size is moved, not stretched");
-            told = await Ask("wins.place", new { id = wide.Id, zone = "right", screen = main.Id });
-            t.Check(told.GetProperty("kept").GetArrayLength() == 1 && wide.Seen().Right <= main.Work.Right + 1, "a window that needs more room stays on the screen");
+            told = await Ask("wins.place", new { id = wide.Id, zone = "bottom", screen = main.Id });
+            t.Check(told.GetProperty("kept").GetArrayLength() == 1 && wide.Seen().Bottom <= main.Work.Bottom + 1, "a window that needs more room stays on the screen");
 
             await t.Api("wins.top", new { id = one.Id, value = true });
             bool on = (await Task.Run(OpenWindows.Read)).Single(w => w.Id == one.Id).Top;
