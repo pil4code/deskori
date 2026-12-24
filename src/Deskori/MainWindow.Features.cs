@@ -216,10 +216,14 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>Hotkeys and the tray panel finish with no window open, so confirm with a Windows banner.</summary>
+    private bool byShortcut;
+
+    /// <summary>Hotkeys and the tray panel can finish with no window in front, so confirm with a Windows banner.</summary>
     private void TellIfHidden(string title, string body)
     {
-        if (verify || store.Current.Settings.Quiet || PanelOpen || Visible && WindowState != FormWindowState.Minimized) return;
+        if (verify || store.Current.Settings.Quiet || PanelOpen && !byShortcut) return;
+        // The page confirms its own buttons, but it does not know about shortcuts.
+        if (!byShortcut && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) return;
         tray.ShowBalloonTip(3000, title, body, ToolTipIcon.Info);
     }
 
@@ -370,14 +374,16 @@ internal sealed partial class MainWindow
 
     private async void OnHotkey(int id)
     {
+        if (picking) return;
         try
         {
+            byShortcut = true;
             switch (Shortcuts.FirstOrDefault(s => s.Value.Id == id).Key)
             {
                 case "clipboard": Go("clipboard"); break;
-                case "capture": if (!picking) await CaptureScreen(false); break;
-                case "color": if (!picking) await PickColor(); break;
-                case "text": if (!picking) await CopyText(); break;
+                case "capture": await CaptureScreen(false); break;
+                case "color": await PickColor(); break;
+                case "text": await CopyText(); break;
                 case "mic":
                     var input = (await Task.Run(() => Audio.Read())).Input ?? throw new InvalidOperationException("Connect a microphone first.");
                     await Task.Run(() => Audio.Set("device", input.Id, mute: !input.Muted));
@@ -390,8 +396,10 @@ internal sealed partial class MainWindow
         }
         catch (Exception e)
         {
+            byShortcut = false; // the page shows this one itself when it is in front
             Report(e);
             TellIfHidden("Deskori shortcut", e.Message);
         }
+        finally { byShortcut = false; }
     }
 }

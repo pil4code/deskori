@@ -443,6 +443,10 @@ test('first start explains the basics once, and screen text is copied',async({pa
  await expect(page.getByRole('dialog')).toContainText('Welcome to Deskori')
  await expect(page.getByRole('button',{name:'Get started'})).toBeFocused()
  await page.screenshot({path:'../artifacts/previews/welcome.png',animations:'disabled'})
+ await page.evaluate(()=>(window as any).send('navigate','newReminder'))
+ await expect(page.getByRole('dialog')).not.toContainText('Welcome to Deskori')
+ await page.keyboard.press('Escape')
+ await expect(page.getByRole('dialog')).toContainText('Welcome to Deskori')
  await page.getByRole('switch',{name:'Save clipboard history'}).click()
  await expect.poll(async()=>(await sent(page,'settings')).at(-1)?.clipboardHistory).toBe(false)
  await nav(page,'Get started')
@@ -466,6 +470,17 @@ test('sleep timer starts the chosen action and can be canceled',async({page})=>{
  await nav(page,'Cancel timer')
  await expect.poll(async()=>(await sent(page,'sleep.cancel')).length).toBe(1)
  expect(errors).toEqual([])
+})
+
+test('focus moves on when a button has nothing left to do',async({page})=>{
+ await start(page)
+ await nav(page,'Clipboard')
+ await page.getByRole('button',{name:'Clear',exact:true}).focus()
+ await page.keyboard.press('Enter')
+ await page.getByRole('button',{name:'Clear history',exact:true}).click()
+ await page.evaluate(()=>(window as any).send('clips',[]))
+ await expect(page.getByRole('button',{name:'Clear',exact:true})).toBeDisabled()
+ await expect.poll(()=>page.evaluate(()=>document.activeElement!==document.body&&!!document.activeElement!.closest('main'))).toBe(true)
 })
 
 test('search converts units and rules set levels',async({page})=>{

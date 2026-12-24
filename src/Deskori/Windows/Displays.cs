@@ -168,7 +168,7 @@ internal static class Displays
         for (int tries = 0; ; tries++)
         {
             if (cancelled?.Invoke() == true) return;
-            SetBrightness(id, level);
+            SetBrightness(id, level, cancelled);
             int? now = null;
             for (int reads = 0; reads < 8 && now == null; reads++)
             {
@@ -183,11 +183,13 @@ internal static class Displays
         }
     }
 
-    public static void SetBrightness(string id, int level)
+    public static void SetBrightness(string id, int level, Func<bool>? cancelled = null)
     {
         if (level is < 0 or > 100) throw new ArgumentException("Choose a brightness from 0 to 100.");
+        // Checked inside the lock, so a cancelled change can never follow the newer one.
         lock (Gate)
         {
+            if (cancelled?.Invoke() == true) return;
             var instance = InstanceFor(id);
             foreach (var panel in Wmi("SELECT * FROM WmiMonitorBrightnessMethods"))
                 using (panel)
@@ -197,8 +199,11 @@ internal static class Displays
         for (int wait = 60; ; wait *= 2)
         {
             lock (Gate)
+            {
+                if (cancelled?.Invoke() == true) return;
                 if (OnMonitor(id, h => GetMonitorBrightness(h, out var low, out _, out var high) && high > low &&
                         SetMonitorBrightness(h, low + (uint)Math.Round((high - low) * level / 100d)), false)) return;
+            }
             if (wait > 480) throw new InvalidOperationException("This display does not accept brightness changes. Check that DDC/CI is on in its menu.");
             Thread.Sleep(wait);
         }

@@ -26,15 +26,23 @@ Displays
   Monitor brightness needs DDC/CI turned on in the monitor's own menu.
 
 Clipboard history
-  Copied text is saved and encrypted for your Windows account. Pictures and files are not saved.
+  Copied text is saved and encrypted for your Windows account. Files are not saved.
+  Pictures are saved only if you turn that on.
   Items that password managers mark as private are skipped. Turn it off in Settings.
 
 PC care
-  Cleanup removes only old temporary files. Large files go to the Recycle Bin, never straight away.
+  Cleanup removes the old temporary files, error reports and caches you select. It can also
+  empty the Recycle Bin, which cannot be undone, but only if you select that.
+  Large files you remove go to the Recycle Bin.
   Turning off a startup app does not uninstall it.
 
 Automation
-  A rule applies a profile while an app is open or during set hours, then restores your settings.
+  A rule applies a profile while an app is open or a device is connected, then restores your
+  settings. A rule for a set time makes its change once and leaves it.
+
+Tools
+  Copy text works for the languages installed in Windows.
+  The sleep timer warns one minute before. Cancel it in Tools or from the tray menu.
 
 Timers and alerts
   Closing the window keeps the app in the system tray by default. Double-click its tray icon to reopen.

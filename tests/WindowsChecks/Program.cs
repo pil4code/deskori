@@ -107,6 +107,20 @@ if (args.Contains("--silent-session") && audio.Output != null)
     var text = Deskori.Windows.TextReader.Read(page).GetAwaiter().GetResult();
     Console.WriteLine($"Text recognition ({clock.ElapsedMilliseconds} ms): {text.ReplaceLineEndings(" | ")}");
     Check(text.ReplaceLineEndings("\n") == "Meeting moved to Friday\nRoom 204", "text is read from a picture");
+    Check(Deskori.Windows.TextReader.Likely("Meeting moved to Friday") == 1 && Deskori.Windows.TextReader.Likely("BcTpeqa nepeHeceHa") < 0.3, "text read in the wrong language is noticed");
+    if (global::Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages.Any(l => l.LanguageTag.StartsWith("ru")))
+    {
+        using (var g = Graphics.FromImage(page))
+        using (var font = new Font("Segoe UI", 12))
+        {
+            g.Clear(Color.White);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            g.DrawString("Встреча перенесена", font, Brushes.Black, 6, 6);
+        }
+        var second = Deskori.Windows.TextReader.Read(page).GetAwaiter().GetResult();
+        Console.WriteLine("Second language: " + second);
+        Check(second == "Встреча перенесена", "text in a second installed language is read");
+    }
     using var blank = new Bitmap(3, 2);
     Check(Deskori.Windows.TextReader.Read(blank).GetAwaiter().GetResult() == "", "a tiny blank area has no text");
 }

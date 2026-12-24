@@ -20,13 +20,15 @@ internal sealed class Profiles(LocalStore store)
         await earlier;
         List<string> failed = [];
         HashSet<string> done = [];
+        int skipped = 0; // chosen by hand meanwhile
         try
         {
             await Task.Run(() =>
             {
                 int level;
                 foreach (var screen in Displays.Read())
-                    if (!Overruled(Displays.Key(screen.Id)) && (levels == null ? (level = everywhere) >= 0 && screen.Brightness != null : levels.TryGetValue(Displays.Key(screen.Id), out level)))
+                    if (Overruled(Displays.Key(screen.Id))) skipped++;
+                    else if (levels == null ? (level = everywhere) >= 0 && screen.Brightness != null : levels.TryGetValue(Displays.Key(screen.Id), out level))
                         try { Displays.EnsureBrightness(screen.Id, level, () => Overruled(Displays.Key(screen.Id))); done.Add(Displays.Key(screen.Id)); }
                         catch (Exception e) when (e is InvalidOperationException or System.Management.ManagementException) { failed.Add(screen.Name); }
             });
@@ -43,7 +45,7 @@ internal sealed class Profiles(LocalStore store)
             if (failed.Count > 0 && !quiet) Problem?.Invoke(new InvalidOperationException($"Could not {(restoring ? "restore" : "set")} the brightness of {string.Join(" and ", failed)}. You can set it in Displays."));
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
-        return (done.Count, failed);
+        return (done.Count + skipped, failed);
     }
 
     private static Dictionary<string, int>? Pending(Dictionary<string, int>? older, Dictionary<string, int>? newer)

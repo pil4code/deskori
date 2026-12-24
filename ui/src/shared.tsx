@@ -127,7 +127,7 @@ export function ConfirmDialog(){
 }
 export function AsyncButton({run,children,...rest}:ButtonProps & {run:()=>Promise<unknown>}){
  const [busy,set]=useState(false)
- return <Button {...rest} disabled={busy||rest.disabled} onClick={async()=>{set(true);try{await run()}catch(e){report(e)}finally{set(false)}}}>{children}</Button>
+ return <Button {...rest} aria-busy={busy||undefined} disabled={busy||rest.disabled} onClick={async()=>{set(true);try{await run()}catch(e){report(e)}finally{set(false)}}}>{children}</Button>
 }
 export function Chart({series,color,large=false,max=100}:{series:number[];color:string;large?:boolean;max?:number}){
  const id=useId().replaceAll(':','')

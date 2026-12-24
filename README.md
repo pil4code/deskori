@@ -12,10 +12,10 @@ A personal control center for Windows. Sound, displays, clipboard, screenshots, 
 - **Clipboard history**: encrypted for your Windows account. Items marked private by password managers are skipped. Images are optional and off by default
 - **PC care**: startup apps, temporary file cleanup, large file finder, drive health
 - **Profiles**: change power plan, volume, brightness and microphone together, then restore them
-- **Copy text from the screen**: read the words in any picture or window, offline, with the text recognition built into Windows
+- **Copy text from the screen**: read the words in any picture or window, offline, with the text recognition built into Windows, for the languages you have installed there
 - **Sleep timer**: put the PC to sleep or shut it down later, with a warning one minute before
 - **Smart search**: Ctrl + K finds apps and settings, does sums, converts units ("10 km in miles") and understands "call Sam tomorrow at 5pm"
-- **Automation**: apply a profile when an app is open or during set hours, then put things back
+- **Automation**: apply a profile while an app is open or a device is connected, then put things back, or change things at a set time
 - **Notes with checklists, reminders and focus timer**, game launcher, hardware and performance readings
 
 <img src="docs/images/panel.png" width="320" alt="Tray panel with quick switches, volume, brightness and media">
@@ -46,6 +46,6 @@ The app lands in `artifacts\release\Deskori.exe`. Add `-Check` to run the tests 
 
 ## Privacy
 
-There is no account, analytics or cloud sync. Everything is stored in `%LOCALAPPDATA%\Deskori`. Clipboard history can be turned off or cleared at any time. Settings can save a backup file of everything except clipboard history.
+There is no account, analytics or cloud sync. Your data is stored in `%LOCALAPPDATA%\Deskori`, and screenshots go to `Pictures\Deskori`. Clipboard history can be turned off or cleared at any time. Settings can save a backup file of everything except clipboard history.
 
 Set the `DESKORI_DATA` environment variable to a full folder path to keep the data somewhere else.

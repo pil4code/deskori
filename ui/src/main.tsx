@@ -194,8 +194,8 @@ function Overlay(){
 }
 function Welcome(){
  const {state:{settings:p},runtime}=useHub()
- useEffect(()=>localStorage.setItem('welcomed','yes'),[])
- return <Modal title="Welcome to Deskori">
+ const finish=()=>{localStorage.setItem('welcomed','yes');close()}
+ return <Modal title="Welcome to Deskori" onClose={finish}>
   <div className="formBody welcome">
    <p>Your sound, displays, reminders and everyday tools in one place. A few things to know:</p>
    <Setting icon={Search} label="Find anything with Ctrl + K" sub="Open apps and settings, do sums or type “Call Sam tomorrow at 5pm”."/>
@@ -203,12 +203,13 @@ function Welcome(){
    <Toggle icon={ClipboardList} label="Save clipboard history" sub="Text you copy is kept, encrypted, on this PC only." value={p.clipboardHistory} onChange={clipboardHistory=>settings({clipboardHistory})}/>
    {!runtime.packaged&&<Toggle icon={Rocket} label="Start with Windows" sub="Opens quietly in the tray when you sign in." value={runtime.startup} onChange={value=>act('startup',{value})}/>}
   </div>
-  <div className="formFoot"><span className="grow"/><Button data-focus tone="primary" onClick={close}>Get started</Button></div>
+  <div className="formFoot"><span className="grow"/><Button data-focus tone="primary" onClick={finish}>Get started</Button></div>
  </Modal>
 }
 /** When the focused button disappears, for example after deleting a row, continue at its neighbour. */
+const usable='button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]'
 function useKeepFocus(){
- const path=useRef<{parent:Element;index:number}[]>([]),last=useRef<Element|null>(null),visible=useRef(false),busy=useRef(false)
+ const path=useRef<{parent:Element;index:number}[]>([]),last=useRef<Element|null>(null),visible=useRef(false),busy=useRef(false),timer=useRef(0)
  useEffect(()=>{
    function look(){const r=last.current?.isConnected?last.current.getBoundingClientRect():null;if(r)visible.current=r.bottom>0&&r.top<innerHeight}
    function focus(e:FocusEvent){
@@ -222,15 +223,26 @@ function useKeepFocus(){
  },[])
  useEffect(()=>{
    const el=last.current
-   if(!el||document.activeElement!==document.body||snapshot().dialog)return
+   // A button that was just disabled keeps the focus until the next frame.
+   const lost=document.activeElement===document.body||document.activeElement===el&&(el as HTMLButtonElement).disabled
+   if(!el||!lost||snapshot().dialog)return
    if(el.isConnected){
      // A busy button is disabled for a moment and gets its focus back afterwards.
-     if((el as HTMLButtonElement).disabled)busy.current=true
+     if((el as HTMLButtonElement).disabled){
+       busy.current=true
+       clearTimeout(timer.current)
+       // Still disabled without working on anything: it has nothing left to do.
+       timer.current=window.setTimeout(()=>{
+         if(last.current!==el||!el.isConnected||!(el as HTMLButtonElement).disabled||el.getAttribute('aria-busy')||document.activeElement!==document.body||snapshot().dialog)return
+         busy.current=false
+         const next=path.current.map(p=>p.parent.isConnected?p.parent.querySelector(usable):null).find(Boolean)??document.querySelector('main')
+         ;(next as HTMLElement|null)?.focus({preventScroll:true})
+       },600)
+     }
      else if(busy.current){busy.current=false;(el as HTMLElement).focus({preventScroll:true})}
      return
    }
    last.current=null;busy.current=false
-   const usable='button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]'
    const near=path.current.find(p=>p.parent.isConnected&&p.parent.closest('main')),row=near?.parent.children[Math.min(near.index,near.parent.children.length-1)]
    const next=row?.matches(usable)?row:row?.querySelector(usable)
    ;((next??document.querySelector('main')) as HTMLElement|null)?.focus({preventScroll:!next||!visible.current})
@@ -266,7 +278,7 @@ function App(){
    return ()=>window.removeEventListener('keydown',key)
  },[])
  useKeepFocus()
- useEffect(()=>{if(runtime.firstRun&&loaded&&!isPanel&&!localStorage.getItem('welcomed')&&!snapshot().dialog)pop({kind:'welcome'})},[runtime.firstRun,loaded])
+ useEffect(()=>{if(runtime.firstRun&&loaded&&!isPanel&&!localStorage.getItem('welcomed')&&!dialog)pop({kind:'welcome'})},[runtime.firstRun,loaded,dialog])
  if(!loaded)return <div className="splash"><img src={logo} alt="Deskori"/>{problem?<><p>{problem}</p><Button onClick={()=>location.reload()}>Retry</Button></>:<Loading label="Opening Deskori"/>}</div>
  if(isPanel)return <><TrayView/><Message/></>
  const View=routes.find(r=>r.key===page)?.view??Home
