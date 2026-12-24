@@ -93,6 +93,11 @@ internal sealed partial class MainWindow
                 Directory.CreateDirectory(CaptureFolder);
                 Integration.OpenFolder(CaptureFolder);
                 return null;
+            case "sleep.start":
+                bedtime = SleepTimer.Start(p.Text("action"), p.GetProperty("minutes").GetInt32(), DateTimeOffset.Now);
+                Push("runtime", Runtime());
+                return null;
+            case "sleep.cancel": CancelBedtime(); return null;
             case "capture.text": return await CopyText();
             case "color.pick": return await PickColor();
 
@@ -268,8 +273,38 @@ internal sealed partial class MainWindow
         Push("displays", null);
     }
 
+    private SleepTimer? bedtime;
+    private void CancelBedtime()
+    {
+        bedtime = null;
+        Push("runtime", Runtime());
+    }
+
+    private void BedtimeStep()
+    {
+        var (next, signal) = SleepTimer.Step(bedtime, DateTimeOffset.Now);
+        if (signal == SleepTimer.Signal.None) return;
+        bool sleep = bedtime!.Action == "sleep";
+        bedtime = next; // first, so nothing can run twice
+        Push("runtime", Runtime());
+        if (signal == SleepTimer.Signal.Warn) // shown in quiet mode too, because work could be interrupted
+            tray.ShowBalloonTip(20000, sleep ? "Going to sleep in one minute" : "Shutting down in one minute", "Click here to open Deskori and cancel.", ToolTipIcon.Warning);
+        else if (signal == SleepTimer.Signal.Run && !verify) _ = Rest(sleep);
+    }
+
+    private async Task Rest(bool sleep)
+    {
+        try { await Task.Run(sleep ? Power.Sleep : Power.ShutDown); }
+        catch (Exception e)
+        {
+            Keep(store.Current.Notify("system", "Sleep timer did not work", e.Message, DateTimeOffset.Now));
+            Announce(store.Current.Alerts[0]);
+        }
+    }
+
     private void FeatureStep(long time)
     {
+        BedtimeStep();
         if (modeTrial is { } trial && time >= trial.Deadline) RevertMode();
         if (nextClipTry != 0 && time >= nextClipTry) ReadClipboard();
         if (clips.Dirty && !savingClips) _ = SaveClips();

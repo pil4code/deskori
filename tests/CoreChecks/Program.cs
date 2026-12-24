@@ -124,6 +124,15 @@ Check(SteamCatalog.Scan(steam).Single() == new SteamEntry(42, "Local Game"), "re
 Check(SteamCatalog.IsTarget(SteamCatalog.Target(123), out var gameId) && gameId == 123, "numeric Steam game links");
 Check(!SteamCatalog.IsTarget("steam://rungameid/123 -extra", out _) && !SteamCatalog.IsTarget("steam://install/3", out _), "reject unrecognized launcher actions");
 
+var nap = SleepTimer.Start("shutdown", 30, start);
+Check(SleepTimer.Step(nap, start.AddMinutes(28)).Signal == SleepTimer.Signal.None, "sleep timer waits");
+var (warned, warning) = SleepTimer.Step(nap, start.AddMinutes(29));
+Check(warning == SleepTimer.Signal.Warn && SleepTimer.Step(warned, start.AddMinutes(29.5)).Signal == SleepTimer.Signal.None, "sleep timer warns once, a minute before");
+Check(SleepTimer.Step(warned, start.AddMinutes(30)) is (null, SleepTimer.Signal.Run), "sleep timer runs once");
+Check(SleepTimer.Step(nap, start.AddHours(9)) is (null, SleepTimer.Signal.Missed) && SleepTimer.Step(warned, start.AddHours(9)) is (null, SleepTimer.Signal.Missed), "a PC that slept past the timer never shuts down later");
+Check(SleepTimer.Step(nap, start.AddMinutes(30).AddSeconds(5)) is ({ Warned: true }, SleepTimer.Signal.Warn), "never shut down without a warning");
+Reject(() => SleepTimer.Start("restart", 30, start), "reject unknown sleep timer actions");
+Reject(() => SleepTimer.Start("sleep", 0, start), "reject an immediate shutdown");
 var clips = ClipHistory.Add([], "first", "notepad", start);
 clips = ClipHistory.Add(clips, "second", null, start);
 clips = ClipHistory.Pin(clips, clips[1].Id);

@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react'
-import {AppWindow,Crop,FolderOpen,Keyboard,Monitor,Pipette,ScanText,Search} from 'lucide-react'
+import {AppWindow,Crop,FolderOpen,Keyboard,Monitor,Moon,Pipette,ScanText,Search} from 'lucide-react'
 import {act,copy,rpc,settings,toast,update,useHub} from './bridge'
-import {AsyncButton,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Toggle} from './shared'
+import {AsyncButton,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Segments,Toggle,useNow} from './shared'
+import {countdown} from './format'
 import type {HotkeyName,StartApp} from './types'
 
 export async function capture(area:boolean){
@@ -50,6 +51,20 @@ function AppIcon({app}:{app:StartApp}){
  return src?<img className="appIcon" src={src} alt=""/>:<span className="appLetter">{[...app.name][0].toUpperCase()}</span>
 }
 function rgb(hex:string){const n=parseInt(hex.slice(1),16);return `rgb(${n>>16}, ${n>>8&255}, ${n&255})`}
+const waits:[number,string][]=[[15,'15 min'],[30,'30 min'],[60,'1 hour'],[120,'2 hours']]
+function SleepTimerPanel(){
+ const {runtime:{sleepTimer}}=useHub(),now=useNow()
+ const [action,setAction]=useState<'sleep'|'shutdown'>('sleep')
+ const left=sleepTimer?Math.max(0,Math.ceil((Date.parse(sleepTimer.at)-now)/1000)):0
+ return <section className="panel toolPanel">
+  <PanelTitle title="Sleep timer" icon={Moon}/>
+  {sleepTimer?<><p role="timer">Your PC {sleepTimer.action==='sleep'?'goes to sleep':'shuts down'} in <strong>{countdown(left)}</strong>.</p>
+    <div className="wrap"><Button tone="primary" onClick={()=>act('sleep.cancel',{},'Sleep timer canceled')}>Cancel timer</Button></div></>:<>
+    <p>Deskori warns you one minute before. Quitting Deskori cancels the timer.</p>
+    <Segments label="When the time is up" items={[['sleep','Sleep'],['shutdown','Shut down']]} value={action} set={setAction}/>
+    <div className="wrap">{waits.map(([minutes,label])=><Button key={minutes} aria-label={(action==='sleep'?'Sleep':'Shut down')+' in '+label} onClick={()=>act('sleep.start',{minutes,action})}>{label}</Button>)}</div></>}
+ </section>
+}
 export function ToolsPage(){
  const {state:{colors},apps}=useHub()
  const [query,setQuery]=useState('')
@@ -75,6 +90,7 @@ export function ToolsPage(){
       <div className="wrap"><AsyncButton tone="primary" icon={Pipette} run={pickColor}>Pick a color</AsyncButton></div>
     </section>
    </div>
+   <SleepTimerPanel/>
    <section className="panel">
      <PanelTitle title="App launcher" icon={AppWindow}><SearchBox placeholder="Find an app" value={query} set={setQuery}/></PanelTitle>
      {failed?<Failed error={failed} retry={load}/>:!apps?<Loading label="Reading your apps"/>:list.length?<div className="appGrid">{shown.map(a=><button key={a.id} title={a.name} onClick={()=>act('apps.launch',{id:a.id},'Opening '+a.name)}><AppIcon app={a}/><span className="ellipsis">{a.name}</span></button>)}</div>:<Empty compact icon={Search} title="No matching apps"/>}

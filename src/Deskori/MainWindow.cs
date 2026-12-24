@@ -144,13 +144,15 @@ internal sealed partial class MainWindow : Form
         menu.Items.Add("Focus timer", null, (_, _) => Go("focus"));
         menu.Items.Add("Notifications", null, (_, _) => Go("alerts"));
         menu.Items.Add(new ToolStripSeparator());
+        var stay = menu.Items.Add("Cancel sleep timer", null, (_, _) => CancelBedtime());
+        menu.Opening += (_, _) => stay.Visible = bedtime != null;
         menu.Items.Add("Quit Deskori", null, (_, _) => Quit());
         tray.ContextMenuStrip = menu;
         tray.Icon = Icon;
         tray.Text = "Deskori";
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) TogglePanel(); };
         tray.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) { panel?.Hide(); Reveal(); } };
-        tray.BalloonTipClicked += (_, _) => Go("alerts");
+        tray.BalloonTipClicked += (_, _) => Go(bedtime is { Warned: true } ? "tools" : "alerts");
         tray.Visible = true;
     }
 

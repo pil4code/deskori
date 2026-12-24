@@ -21,6 +21,23 @@ internal static class Power
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint flags);
 
+    [DllImport("powrprof.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static extern bool SetSuspendState([MarshalAs(UnmanagedType.U1)] bool hibernate, [MarshalAs(UnmanagedType.U1)] bool force, [MarshalAs(UnmanagedType.U1)] bool noWake);
+
+    /// <summary>Returns after the PC wakes again, so never call it from the interface thread.</summary>
+    public static void Sleep()
+    {
+        if (!SetSuspendState(false, false, false)) throw new InvalidOperationException("Windows could not put this PC to sleep.");
+    }
+
+    /// <summary>Without force, so an app with unsaved work can still stop it.</summary>
+    public static void ShutDown()
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/s /t 0") { UseShellExecute = false, CreateNoWindow = true });
+    }
+
     public static bool Awake { get; private set; }
 
     // The request is tied to this thread. Always call from the Windows message thread.

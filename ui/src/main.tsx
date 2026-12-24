@@ -45,7 +45,7 @@ const routes:Route[]=[
  {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
  {key:'clipboard',label:'Clipboard',icon:ClipboardList,view:ClipboardPage,keywords:'copy paste history text'},
- {key:'tools',label:'Tools',icon:Wrench,view:ToolsPage,keywords:'screenshot capture color picker app launcher shortcuts'},
+ {key:'tools',label:'Tools',icon:Wrench,view:ToolsPage,keywords:'screenshot capture color picker app launcher shortcuts sleep timer shut down turn off'},
  {key:'alerts',label:'Notifications',icon:Bell,view:NotificationsPage,keywords:'alerts inbox windows'},
  {key:'settings',label:'Settings',icon:Settings,view:SettingsPage,keywords:'appearance dark mode theme startup preferences hotkey backup restore export import accent color 24-hour time clock tray quit banners licenses'},
 ]

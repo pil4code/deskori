@@ -29,7 +29,7 @@ export type Workspace = {
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
   rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null
 }
-export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;version:string}
+export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;sleepTimer?:{action:'sleep'|'shutdown';at:string}|null;version:string}
 export type Disk = {root:string;name:string;total:number;free:number;format:string;type:string}
 export type Adapter = {name:string;description:string;kind:string;speed:number;addresses:string[];dns:string[];gateway:string|null;received:number;sent:number}
 export type Host = {computer:string;os:string;cpu:string;threads:number;gpus:string[];disks:Disk[];plans:{id:string;name:string;current:boolean}[]}

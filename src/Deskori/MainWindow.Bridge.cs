@@ -13,6 +13,7 @@ internal sealed partial class MainWindow
     {
         awake = Power.Awake, startup = !verify && Integration.LaunchAtLogin(),
         maximized = WindowState == FormWindowState.Maximized,
+        sleepTimer = bedtime == null ? null : new { bedtime.Action, bedtime.At },
         firstRun = store.Fresh && !verify, packaged = Inbox.Packaged, version = Application.ProductVersion.Split('+')[0]
     };
 

@@ -455,6 +455,19 @@ test('first start explains the basics once, and screen text is copied',async({pa
  expect(errors).toEqual([])
 })
 
+test('sleep timer starts the chosen action and can be canceled',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Tools')
+ await nav(page,'Shut down');await nav(page,'Shut down in 30 min')
+ await expect.poll(()=>sent(page,'sleep.start')).toEqual([{minutes:30,action:'shutdown'}])
+ await page.evaluate(()=>(window as any).send('runtime',{awake:false,startup:false,maximized:false,packaged:false,version:'1',sleepTimer:{action:'shutdown',at:new Date(Date.now()+90000).toISOString()}}))
+ await expect(page.getByRole('timer')).toContainText(/shuts down in 01:\d\d/)
+ await page.screenshot({path:'../artifacts/previews/sleep.png',animations:'disabled'})
+ await nav(page,'Cancel timer')
+ await expect.poll(async()=>(await sent(page,'sleep.cancel')).length).toBe(1)
+ expect(errors).toEqual([])
+})
+
 test('search converts units and rules set levels',async({page})=>{
  for(const [text,value,label] of [['10 km in miles',6.21371192237,'mi'],['72f to c',22.2222222222,'°C'],['1 mile in mm',1609344,'mm'],['24 hours in days',1,'day'],['-40 c in f',-40,'°F'],['1,500 g to kg',1.5,'kg'],['6 ft in cm',182.88,'cm'],['100 km/h to mph',62.1371192237,'mph'],['90 min in hours',1.5,'h'],['5 in in cm',12.7,'cm']] as [string,number,string][])expect(convert(text),text).toEqual({value,label})
  for(const text of ['10 km in kg','10 km','call in 10 min','-5 km in m','5 constructor in m','movie in 2 hours'])expect(convert(text),text).toBeNull()
