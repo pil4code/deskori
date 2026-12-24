@@ -1,4 +1,4 @@
-import {useMemo,useRef,useState} from 'react'
+import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,CalendarDays,Plus,Repeat2} from 'lucide-react'
 import {pop,useHub} from './bridge'
 import {dateKey,time} from './format'
@@ -22,8 +22,12 @@ export function CalendarView(){
  },[reminders,year,month])
  const key=dateKey(chosen),list=byDay.get(key)??[]
  // The same day in another month, or its last day when that month is shorter.
- const turn=(by:number)=>choose(new Date(year,month+by,Math.min(chosen.getDate(),new Date(year,month+by+1,0).getDate())))
- function move(d:Date){choose(d);requestAnimationFrame(()=>grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus())}
+ const inMonth=(by:number)=>new Date(year,month+by,Math.min(chosen.getDate(),new Date(year,month+by+1,0).getDate()))
+ const turn=(by:number)=>choose(inMonth(by))
+ // Focus moves together with the redraw, so quick key presses are not lost.
+ const follow=useRef(false)
+ useLayoutEffect(()=>{if(follow.current){follow.current=false;grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()}},[chosen])
+ function move(d:Date){follow.current=true;choose(d)}
  function add(){
    const now=new Date(),d=new Date(year,month,chosen.getDate(),9)
    if(d<=now){d.setHours(now.getHours()+1,0,0,0);if(d.getDate()!==chosen.getDate())d.setHours(-1,59)} // late in the evening, still today
@@ -36,7 +40,10 @@ export function CalendarView(){
     <IconButton icon={ChevronLeft} label="Previous month" onClick={()=>turn(-1)}/><IconButton icon={ChevronRight} label="Next month" onClick={()=>turn(1)}/></PanelTitle>
    <div className="monthGrid" ref={grid} role="group" aria-label="Days" onKeyDown={e=>{
      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key]
-     if(step){e.preventDefault();move(new Date(year,month,chosen.getDate()+step))}}}>
+     // Page keys change the month, Home and End go to Monday and Sunday of the week.
+     const weekday=(chosen.getDay()+6)%7,by=step??(e.key==='Home'?-weekday:e.key==='End'?6-weekday:null)
+     if(by!==null){e.preventDefault();move(new Date(year,month,chosen.getDate()+by))}
+     else if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();move(inMonth(e.key==='PageUp'?-1:1))}}}>
     {names.map(n=><span className="weekday" key={n} aria-hidden="true">{n}</span>)}
     {days.map(d=>{const k=dateKey(d),items=byDay.get(k)??[]
       return <button type="button" key={k} tabIndex={k===key?0:-1} aria-pressed={k===key} aria-current={k===today?'date':undefined} className={d.getMonth()===month?'':'outside'}

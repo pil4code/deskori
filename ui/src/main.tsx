@@ -84,7 +84,7 @@ function NavLink({route}:{route:Route}){
 const small=matchMedia('(max-width:1080px)')
 const watchSmall=(changed:()=>void)=>{small.addEventListener('change',changed);return ()=>small.removeEventListener('change',changed)}
 function Sidebar(){
- const {info,page,collapsed}=useHub(),narrow=useSyncExternalStore(watchSmall,()=>small.matches)||collapsed
+ const {info,page,collapsed,state}=useHub(),waiting=state.reminders.filter(x=>!x.done).length,narrow=useSyncExternalStore(watchSmall,()=>small.matches)||collapsed
  const list=useRef<HTMLElement>(null)
  const [folded,setFolded]=useState<string[]>(()=>{try{const f=JSON.parse(localStorage.getItem('folded')||'[]');return Array.isArray(f)?f:[]}catch{return []}})
  const fold=(name:string)=>{const next=folded.includes(name)?folded.filter(n=>n!==name):[...folded,name];localStorage.setItem('folded',JSON.stringify(next));setFolded(next)}
@@ -103,7 +103,7 @@ function Sidebar(){
      {groups.map(g=>{
        // The narrow sidebar has no headings to unfold with, so it always shows everything.
        const closed=folded.includes(g.name)&&!narrow
-       return <div key={g.name} role="group" aria-label={g.name} className="navGroup"><button type="button" className="navHeading" aria-expanded={!closed} onClick={()=>fold(g.name)}>{g.name}<ChevronRight size={13}/></button>
+       return <div key={g.name} role="group" aria-label={g.name} className="navGroup"><button type="button" className="navHeading" aria-expanded={!closed} onClick={()=>fold(g.name)}>{g.name}{closed&&page!=='reminders'&&waiting>0&&g.routes.some(r=>r.key==='reminders')&&<span className="navCount" title={waiting+' active reminders'}>{waiting>99?'99+':waiting}</span>}<ChevronRight size={13}/></button>
          {g.routes.filter(r=>!closed||r.key===page).map(r=><NavLink key={r.key} route={r}/>)}</div>})}
    </nav>
    <div className="sidebarEnd">

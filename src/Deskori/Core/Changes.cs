@@ -49,7 +49,10 @@ public static class Changes
                 if (repeat == "weekdays" && due.LocalDateTime.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
                     throw new ArgumentException("Pick a weekday for the first reminder.");
                 Exists(id.Length == 0 || s.Reminders.Any(r => r.Id == id));
-                Reminder item = new(id.Length == 0 ? Workspace.Id() : id, title, due, repeat);
+                // A routine moved by a clock change keeps its own time when only its name is edited.
+                var before = s.Reminders.FirstOrDefault(r => r.Id == id);
+                var own = repeat != "none" && before?.Due == due ? before.At : null;
+                Reminder item = new(id.Length == 0 ? Workspace.Id() : id, title, due, repeat, At: own);
                 return s with { Reminders = [item, .. s.Reminders.Where(r => r.Id != id)] };
             }
             case "reminder.done":

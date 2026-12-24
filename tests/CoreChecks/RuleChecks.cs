@@ -7,6 +7,11 @@ static class RuleChecks
     public static void Run(Action<bool, string> check, Action<Action, string> reject)
     {
         var now = DateTimeOffset.Now;
+        var moved = now.AddDays(1);
+        Workspace routine = new() { Reminders = [new("r", "Old", moved, "daily", At: new(2, 30, 0))] };
+        Workspace Edit(DateTimeOffset due, string repeat) => Changes.Apply(routine, "reminder.save", JsonSerializer.SerializeToElement(new { id = "r", title = "New", due, repeat }), now);
+        check(Edit(moved, "daily").Reminders[0] is { Title: "New", At: not null }, "renaming a routine keeps its own time after a clock change");
+        check(Edit(moved.AddHours(1), "daily").Reminders[0].At == null && Edit(moved, "none").Reminders[0].At == null, "a new time replaces it");
         Workspace ws = new()
         {
             Layouts = [new("l", "Work", now, [])],
