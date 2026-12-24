@@ -32,7 +32,7 @@ public sealed class LocalStore
     }
 
     public static void Export(Workspace value, string file) =>
-        File.WriteAllText(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
+        File.WriteAllText(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
 
     /// <summary>Reads a backup and checks every part. What is running right now stays as it is.</summary>
     public static Workspace Import(string file, Workspace now)
@@ -64,18 +64,21 @@ public sealed class LocalStore
             Pins = Clean(saved.Pins, _ => true),
             Colors = Clean(saved.Colors, c => c.Length == 7 && c[0] == '#' && c[1..].All(char.IsAsciiHexDigit)),
             PinNames = saved.PinNames ?? [],
-            Active = now.Active, Holds = now.Holds, Clock = now.Clock
+            Active = now.Active, Holds = now.Holds, Clock = now.Clock, Dimmed = now.Dimmed
         };
         // The profile in use must stay available so it can be restored.
         if (now.Active is { } active)
             saved = saved with { Presets = [now.Presets.Single(p => p.Id == active.ProfileId), .. saved.Presets.Where(p => p.Id != active.ProfileId)] };
+        bool Orphan(Rule r) => r.Do == "profile" && !saved.Presets.Any(p => p.Id == r.Target);
         return saved with
         {
             Rules = Clean(saved.Rules, r =>
             {
-                try { return r.Id != null && Automation.Validate(r, saved) != null; }
+                // A rule whose profile was deleted stays, switched off, so another profile can be chosen.
+                var check = Orphan(r) ? r with { Do = "quiet", Target = "" } : r;
+                try { return r.Id != null && Automation.Validate(check, saved) != null; }
                 catch (ArgumentException) { return false; }
-            })
+            }).Select(r => Orphan(r) ? r with { Enabled = false } : r).ToArray()
         };
     }
 

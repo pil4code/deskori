@@ -117,6 +117,9 @@ if (args.Contains("--silent-session") && audio.Output != null)
     Check(!Copy(hidden) && !Copy(optedOut) && clips.Items.Length == 1, "text marked private is skipped");
     Check(!Copy(Picture(Color.Red), images: false) && Files() == 0, "images are skipped unless turned on");
     Check(!Copy(Picture(Color.Red), wanted: false) && Files() == 0, "turning history off while reading leaves nothing behind");
+    var slow = clips.Read(Picture(Color.Red), "test", true, () => true);
+    clips.Cancel();
+    Check(!slow.GetAwaiter().GetResult() && Files() == 0, "clearing drops an image that is still being stored");
     Check(Copy(Picture(Color.Red)) && clips.Items[0].Image is { Width: 800, Height: 600 } && Files() == 1, "copied image is kept");
     var file = Directory.GetFiles(Path.Combine(folder, "clipboard images")).Single();
     var red = clips.Items[0];
@@ -188,8 +191,8 @@ if (args.Contains("--reversible"))
         store.Commit(new Deskori.Core.Workspace { Presets = [new("dim", "Dim", "iris", Brightness: 50)] });
         var profiles = new Profiles(store);
         int[] Levels() { Thread.Sleep(700); return [.. dimmed.Select(d => Displays.Read().Single(x => x.Id == d.Id).Brightness ?? -1)]; }
-        Undo("brightness profile", () => profiles.Activate("dim"), () => Check(Levels().All(l => Math.Abs(l - 50) <= 1), "profile sets every display"),
-            () => { try { profiles.Restore(); } catch { foreach (var d in dimmed) PutBack(d.Id, d.Brightness!.Value); throw; } }, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1) && store.Current.Active == null, "profile restores each display"));
+        Undo("brightness profile", () => { profiles.Activate("dim"); profiles.Idle.Wait(); }, () => Check(Levels().All(l => Math.Abs(l - 50) <= 1), "profile sets every display"),
+            () => { try { profiles.Restore(); profiles.Idle.Wait(); } catch { foreach (var d in dimmed) PutBack(d.Id, d.Brightness!.Value); throw; } }, () => Check(Levels().Zip(dimmed).All(x => Math.Abs(x.First - x.Second.Brightness!.Value) <= 1) && store.Current is { Active: null, Dimmed: null }, "profile restores each display"));
     }
 
     if (audio.Output is { Volume: >= 5 } output)

@@ -1,17 +1,18 @@
 import {useRef,useState,type KeyboardEvent} from 'react'
 import {AlarmClockPlus,Check,Copy,ListChecks,NotebookPen,Pin,PinOff,Plus,Trash2} from 'lucide-react'
-import {act,confirmAction,copy,markUnsaved,pop,rpc,toast,useHub} from './bridge'
+import {act,confirmAction,copy,pop,rpc,toast,useHub} from './bridge'
 import {when} from './format'
 import {Button,Empty,Form,IconButton,Modal,PageTitle,SearchBox,Toggle} from './shared'
 import type {Note} from './types'
 
 const box=/^- \[([ xX])\] /
+const lineStart=(text:string,at:number)=>at?text.lastIndexOf('\n',at-1)+1:0
 /** Adds a box to each line, or removes the boxes when every line has one. */
 export function toggleList(text:string,from:number,to:number){
- const start=text.lastIndexOf('\n',from-1)+1,next=text.indexOf('\n',to),end=next<0?text.length:next
+ const start=lineStart(text,from),next=text.indexOf('\n',to),end=next<0?text.length:next
  const lines=text.slice(start,end).split('\n'),all=lines.every(l=>box.test(l))
  const changed=lines.map(l=>all?l.replace(box,''):box.test(l)?l:'- [ ] '+l).join('\n')
- return {text:text.slice(0,start)+changed+text.slice(end),caret:start+changed.length}
+ return {start,end,changed}
 }
 function NoteBody({note}:{note:Note}){
  const lines=note.body.split('\n').map((text,line)=>({text,line,mark:box.exec(text)?.[1]})),items=lines.filter(l=>l.mark)
@@ -25,21 +26,24 @@ function NoteBody({note}:{note:Note}){
 export function NoteDialog({item}:{item?:Note}){
  const [title,setTitle]=useState(item?.title||''),[body,setBody]=useState(item?.body||''),[pinned,setPinned]=useState(item?.pinned??false)
  const area=useRef<HTMLTextAreaElement>(null)
- function write(text:string,caret:number){
-   if(text.length>30000)return
-   setBody(text);markUnsaved(true)
-   requestAnimationFrame(()=>{area.current?.focus();area.current?.setSelectionRange(caret,caret)})
+ /** Types into the field like a person would, so Ctrl+Z still works. */
+ function write(from:number,to:number,text:string){
+   const a=area.current!
+   if(body.length-(to-from)+text.length>30000)return
+   a.focus();a.setSelectionRange(from,to)
+   if(text)document.execCommand('insertText',false,text)
+   else if(from!==to)document.execCommand('delete')
  }
- function list(){const a=area.current!,r=toggleList(body,a.selectionStart,a.selectionEnd);write(r.text,r.caret)}
+ function list(){const a=area.current!,r=toggleList(body,a.selectionStart,a.selectionEnd);write(r.start,r.end,r.changed)}
  /** Enter continues a list. Enter on an empty item ends it. */
  function key(e:KeyboardEvent<HTMLTextAreaElement>){
    const a=e.currentTarget,at=a.selectionStart
    if(e.key!=='Enter'||e.ctrlKey||e.shiftKey||e.nativeEvent.isComposing||at!==a.selectionEnd)return
-   const start=body.lastIndexOf('\n',at-1)+1,line=body.slice(start,at)
+   const start=lineStart(body,at),line=body.slice(start,at),rest=body.slice(at).split('\n')[0]
    if(!box.test(line))return
    e.preventDefault()
-   if(line.length===6)write(body.slice(0,start)+body.slice(at),start)
-   else write(body.slice(0,at)+'\n- [ ] '+body.slice(at),at+7)
+   if(line.length===6&&!rest)write(start,at,'')
+   else write(at,at,'\n- [ ] ')
  }
  async function save(){
    await rpc('note.save',{id:item?.id,title,body,pinned})

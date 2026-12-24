@@ -59,10 +59,10 @@ internal sealed partial class MainWindow
 
     private void DevicesChanged(Hardware[] added, Hardware[] removed, Hardware[] present)
     {
+        nextUndoRetry = 0; // a missing device may be back
+        ReleaseDeviceHolds(present); // first, so a device that moved to another port starts its rule again
         foreach (var rule in Automation.DeviceRules(store.Current.Rules, [.. added.Select(d => d.Name)]))
             RunRule(rule, added.First(d => d.Name.Contains(rule.Value, StringComparison.OrdinalIgnoreCase)).Id);
-        nextUndoRetry = 0; // a missing device may be back
-        ReleaseDeviceHolds(present);
     }
 
     private void ReleaseDeviceHolds(Hardware[] present)
@@ -151,7 +151,7 @@ internal sealed partial class MainWindow
     private void Join(Rule rule, string target, string device)
     {
         var state = store.Current;
-        if (!Holds.Shared(state, rule.Do, target)) return;
+        if (!Holds.Shared(state, rule.Do, target) && !(rule.Undo && Holds.FromProfile(state, rule.Do, target))) return;
         store.Commit(rule.Undo ? Holds.Add(state, HoldFor(rule, target, device)) : Holds.Forget(state, rule.Do, target));
     }
 

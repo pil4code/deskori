@@ -190,6 +190,7 @@ internal sealed partial class MainWindow
                 }
                 if (changeKey) hotkey = prefs.Hotkey;
                 if (prefs.ClipboardHistory != state.Settings.ClipboardHistory) WatchClipboard(prefs.ClipboardHistory);
+                if (!prefs.ClipboardHistory || !prefs.ClipboardImages) clips.Cancel();
                 break;
             }
             case "appearance":

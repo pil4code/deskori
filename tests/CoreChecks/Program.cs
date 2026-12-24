@@ -161,6 +161,10 @@ var (during, stop) = Holds.Remove(ws with { Holds = [Quiet("a")], Active = point
 Check(!stop && during.Settings.Quiet && !during.Active!.Quiet, "a profile started later keeps quiet on, then restores it to off");
 Check(!Holds.Remove(ws with { Holds = [Quiet("a") with { Do = "awake" }], Active = point }, Quiet("a") with { Do = "awake" }).Next.Active!.WasAwake, "restoring a profile does not bring back a finished keep awake rule");
 Check(!Holds.Remove(ws with { Active = point }, new("p", "p", "app", "p", "profile", "another time")).Release, "leave a profile that the person started alone");
+var quietly = new Workspace { Presets = [new("q", "Q", "iris", Quiet: true, KeepAwake: true)], Active = new("q", null, null, null, null, null, false, true, start) };
+Check(Holds.FromProfile(quietly, "quiet") && !Holds.FromProfile(quietly, "awake") && !Holds.FromProfile(new(), "quiet"), "a rule can outlast a profile, but not the person's own choice");
+var picture = new ClipImage("h", 1, 1, "");
+Check(ClipHistory.AddImage(ClipHistory.Add([], "later", null, start.AddSeconds(2)), "i", picture, null, start)[1].Image == picture, "a slow picture stays below newer copies");
 Check(!Holds.Shared(new Workspace { Settings = new(Quiet: true) }, "quiet"), "never take over quiet mode the person turned on");
 
 var junk = Path.Combine(directory, "junk");

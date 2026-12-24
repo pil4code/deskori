@@ -39,7 +39,7 @@ internal sealed partial class MainWindow
                 return clips.Items.Where(c => c.Text.Contains(words, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToArray();
             case "clip.pin": SetClips(ClipHistory.Pin(clips.Items, id)); return null;
             case "clip.delete": SetClips(ClipHistory.Remove(clips.Items, id)); return null;
-            case "clip.clear": SetClips(ClipHistory.Clear(clips.Items)); return null;
+            case "clip.clear": clips.Cancel(); SetClips(ClipHistory.Clear(clips.Items)); return null;
 
             case "media.control":
                 await Media.Control(p.Text("action"));

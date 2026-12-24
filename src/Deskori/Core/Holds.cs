@@ -12,6 +12,16 @@ public static class Holds
     /// <summary>Another rule may join a change that a rule made, but never one the person made.</summary>
     public static bool Shared(Workspace s, string what, string target = "") => s.Holds.Any(h => h.Do == what && h.Target == target);
 
+    /// <summary>The active profile switched this on. A rule that also needs it must outlast the profile.</summary>
+    public static bool FromProfile(Workspace s, string what, string target = "") =>
+        s.Active is { } active && s.Presets.FirstOrDefault(p => p.Id == active.ProfileId) is { } profile && what switch
+        {
+            "quiet" => profile.Quiet == true && !active.Quiet,
+            "awake" => profile.KeepAwake && !active.WasAwake,
+            "mic" => profile.MicMute == true && active.MicMute == false && active.InputId == target,
+            _ => false
+        };
+
     public static Workspace Add(Workspace s, Hold hold) => s with { Holds = [.. s.Holds.Where(h => h.RuleId != hold.RuleId), hold] };
 
     /// <summary>A rule without undo makes the change permanent, so earlier rules no longer take it back.</summary>

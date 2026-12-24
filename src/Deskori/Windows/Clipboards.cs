@@ -18,6 +18,10 @@ internal sealed class Clipboards(string folder)
     private volatile Snapshot now = new([], 0);
     private volatile int saved;
     private bool blocked;
+    private readonly SemaphoreSlim storing = new(1);
+    private int waiting, generation;
+    /// <summary>Drops pictures that are still being stored, after clearing or turning history off.</summary>
+    public void Cancel() => generation++;
     public Clip[] Items => now.Items;
 
     [DllImport("user32.dll")] public static extern bool AddClipboardFormatListener(nint window);
@@ -149,11 +153,18 @@ internal sealed class Clipboards(string folder)
     /// <summary>Adds what was copied. The task finishes on the calling thread with true when the list changed.</summary>
     public async Task<bool> Read(IDataObject data, string? app, bool images, Func<bool> wanted)
     {
+        int started = generation;
+        var copied = DateTimeOffset.Now;
         if (Private(data)) return false;
         if (data.GetData(DataFormats.UnicodeText) is string text) return Set(ClipHistory.Add(Items, text, app, DateTimeOffset.Now));
-        if (!images || blocked || Flat(data) is not { } picture) return false;
-        var (id, image) = await Task.Run(() => Store(picture));
-        bool changed = wanted() && Set(ClipHistory.AddImage(Items, id, image, app, DateTimeOffset.Now));
+        if (!images || blocked || waiting >= 3 || Flat(data) is not { } picture) return false;
+        (string Id, ClipImage Image) stored;
+        waiting++;
+        await storing.WaitAsync(); // large pictures one at a time
+        try { stored = await Task.Run(() => Store(picture)); }
+        finally { storing.Release(); waiting--; }
+        var (id, image) = stored;
+        bool changed = started == generation && wanted() && Set(ClipHistory.AddImage(Items, id, image, app, copied));
         if (!Items.Any(c => c.Id == id)) Erase(id); // turned off meanwhile, or already in the list
         return changed;
     }

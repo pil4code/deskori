@@ -158,14 +158,15 @@ internal static class Displays
             foreach (var panel in Wmi("SELECT * FROM WmiMonitorBrightnessMethods"))
                 using (panel)
                     if (Matches(panel, instance)) { panel.InvokeMethod("WmiSetBrightness", [0u, (byte)level]); return; }
-            // Monitors often ignore a command that follows another one too closely, so ask again before giving up.
-            for (int wait = 60; wait <= 480; wait *= 2)
-            {
+        }
+        // Monitors often ignore a command that follows another one too closely, so ask again before giving up.
+        for (int wait = 60; ; wait *= 2)
+        {
+            lock (Gate)
                 if (OnMonitor(id, h => GetMonitorBrightness(h, out var low, out _, out var high) && high > low &&
                         SetMonitorBrightness(h, low + (uint)Math.Round((high - low) * level / 100d)), false)) return;
-                Thread.Sleep(wait);
-            }
-            throw new InvalidOperationException("This display does not accept brightness changes. Check that DDC/CI is on in its menu.");
+            if (wait > 480) throw new InvalidOperationException("This display does not accept brightness changes. Check that DDC/CI is on in its menu.");
+            Thread.Sleep(wait);
         }
     }
 

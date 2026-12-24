@@ -23,7 +23,7 @@ export function rpc<T = unknown>(command:string, data:object={}):Promise<T> {
 
 type Toast = {id:number;message:string;detail?:string;error?:boolean;target?:Page}
 type Store = {
-  state:Workspace;runtime:Runtime;page:Page;dialog:Dialog|null; toast:Toast|null
+  state:Workspace;runtime:Runtime;page:Page;dialog:Dialog|null; dialogId:number; toast:Toast|null
   info:Host|null;audio:Audio|null;devices:Hardware[]|null;sample:Sample|null;history:Sample[]
   clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number;asking:boolean
   processes:Task[]|null;collapsed:boolean;widgets:Widget[];loaded:boolean;problem:string
@@ -38,7 +38,7 @@ function visibleWidgets(){
 }
 let current:Store = {
   state:{} as Workspace, runtime:{awake:false,startup:false,maximized:false,packaged:false,version:'0.1.0'},
-  page:'home',dialog:null,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,asking:false,
+  page:'home',dialog:null,dialogId:0,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,asking:false,
   collapsed:localStorage.getItem('compact')==='yes',widgets:visibleWidgets(),loaded:false,problem:''
 }
 
@@ -52,7 +52,7 @@ export function showWidgets(widgets:Widget[]){localStorage.setItem('widgets',JSO
 /** Set while an open form has edits that were not saved yet. */
 let unsaved=false
 export const markUnsaved=(value:boolean)=>{unsaved=value}
-export const pop = (dialog:Dialog|null)=>{unsaved=false;update({dialog,asking:false})}
+export const pop = (dialog:Dialog|null)=>{unsaved=false;update({dialog,asking:false,dialogId:current.dialogId+1})}
 export const close = ()=>pop(null)
 /** Closes the open dialog, or asks first when that would lose typed text. */
 export function dismiss(){if(mayLeave())close()}
@@ -112,5 +112,6 @@ export function init(){
         break
     }
   })
+  if(!isPanel)void act('visit',{page:'home'}) // after a reload Windows may still remember another page
   rpc('init').catch(e=>update({problem:e.message}))
 }

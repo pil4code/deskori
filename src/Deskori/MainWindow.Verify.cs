@@ -186,8 +186,20 @@ internal sealed partial class MainWindow
         // End our own browser process. The page must come back by itself.
         using (var process = System.Diagnostics.Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId)) process.Kill();
         for (int i = 0; i < 50 && ready; i++) await Task.Delay(100);
-        for (int i = 0; i < 150 && !ready; i++) await Task.Delay(100);
-        Check(ready && await view.CoreWebView2.ExecuteScriptAsync("Boolean(document.querySelector('.shell'))") == "true", "interface recovers after a browser crash");
+        bool noticed = !ready;
+        var recovery = System.Diagnostics.Stopwatch.StartNew();
+        while (!ready && recovery.ElapsedMilliseconds < 25000) await Task.Delay(100);
+        long answered = recovery.ElapsedMilliseconds;
+        // The page answers just before its first content is drawn.
+        string drawn = "false";
+        while (ready && drawn != "true" && recovery.ElapsedMilliseconds < answered + 5000)
+        {
+            drawn = await view.CoreWebView2.ExecuteScriptAsync("Boolean(document.querySelector('.shell'))");
+            if (drawn != "true") await Task.Delay(50);
+        }
+        stats.Add($"INFO crash noticed: {noticed}, page answered: {ready} after {answered} ms, drawn: {drawn} after {recovery.ElapsedMilliseconds} ms");
+        File.WriteAllLines(Path.Combine(output, "recovery.txt"), [stats[^1]]);
+        Check(noticed && ready && drawn == "true", "interface recovers after a browser crash");
         File.WriteAllLines(Path.Combine(output, "checks.txt"), stats);
         Quit();
     }

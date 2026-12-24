@@ -26,6 +26,7 @@ internal sealed partial class MainWindow : Form
         store = saves;
         clips = new(folder);
         profiles = new(saves);
+        profiles.Problem += Report;
         startHidden = hidden;
         verify = verifyMode;
         Text = "Deskori";
@@ -83,6 +84,7 @@ internal sealed partial class MainWindow : Form
                 if (taken.Length > 0) store.Commit(store.Current.Notify("system", "Shortcut unavailable",
                     string.Join(", ", taken) + " is in use by another app. Deskori tries again next time it starts.", DateTimeOffset.Now));
                 ResumeAutomation();
+                profiles.Resume();
                 refreshDevicesAt = 1; // device rules work even before the page has loaded
             }
 
@@ -148,8 +150,10 @@ internal sealed partial class MainWindow : Form
         var browser = view.CoreWebView2;
         LocalContent.Install(browser);
         browser.WebMessageReceived += Receive;
+        var owner = view;
         browser.ProcessFailed += (_, e) =>
         {
+            if (owner != view) return;
             if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
             { ready = false; browser.Reload(); }
             else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(ReplacePage);
@@ -158,28 +162,40 @@ internal sealed partial class MainWindow : Form
     }
 
     /// <summary>The whole browser died. Reminders and rules keep running while a new page is opened.</summary>
-    private bool pageMissing;
     private async void ReplacePage()
     {
-        if (quitting || IsDisposed) return;
-        ready = false;
-        pages.Clear();
-        ClosePanel();
-        var old = view;
-        view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false, DefaultBackgroundColor = BackColor };
-        Controls.Remove(old);
-        Controls.Add(view);
-        old.Dispose();
-        foreach (int wait in new[] { 500, 2000, 5000, 15000 })
+        if (quitting || IsDisposed || replacing) return;
+        replacing = true;
+        pageMissing = false;
+        try
         {
-            await Task.Delay(wait);
+            foreach (int wait in new[] { 500, 2000, 5000, 15000 })
+            {
+                ready = false;
+                pages.Clear();
+                ClosePanel();
+                var old = view; // a control whose browser died cannot be used again
+                view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false, DefaultBackgroundColor = BackColor };
+                Controls.Remove(old);
+                Controls.Add(view);
+                old.Dispose();
+                await Task.Delay(wait);
+                if (quitting || IsDisposed) return;
+                try
+                {
+                    await OpenPage();
+                    for (int i = 0; i < 150 && !ready && !quitting; i++) await Task.Delay(100);
+                    if (ready || quitting) return;
+                }
+                catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+            }
             if (quitting || IsDisposed) return;
-            try { await OpenPage(); pageMissing = false; return; }
-            catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+            pageMissing = true;
+            tray.ShowBalloonTip(7000, "Deskori could not reopen its window", "Reminders and rules still run. Open Deskori from the tray to try again.", ToolTipIcon.Warning);
         }
-        pageMissing = true;
-        tray.ShowBalloonTip(7000, "Deskori could not reopen its window", "Reminders and rules still run. Open Deskori from the tray to try again.", ToolTipIcon.Warning);
+        finally { replacing = false; }
     }
+    private bool pageMissing, replacing;
 
     private void ClosePanel()
     {

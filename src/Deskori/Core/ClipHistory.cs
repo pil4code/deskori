@@ -24,7 +24,10 @@ public static class ClipHistory
         if (list.Length > 0 && list[0].Image?.Hash == image.Hash) return list;
         var old = list.FirstOrDefault(c => c.Image?.Hash == image.Hash);
         var item = old == null ? new Clip(id, "", now, false, app, image) : old with { At = now, App = app ?? old.App };
-        return Trim([item, .. list.Where(c => c.Id != item.Id)]);
+        // Pictures take a moment to store. Something copied meanwhile stays above this one.
+        var rest = list.Where(c => c.Id != item.Id).ToArray();
+        int newer = rest.TakeWhile(c => c.At > now).Count();
+        return Trim([.. rest[..newer], item, .. rest[newer..]]);
     }
 
     private static Clip[] Trim(Clip[] list)

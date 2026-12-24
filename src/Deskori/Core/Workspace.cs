@@ -28,11 +28,13 @@ public record Shortcut(string Id, string Name, string Target, string? ProfileId 
 public record Preset(string Id, string Name, string Color, Guid? Scheme = null, int? Volume = null,
     bool? MicMute = null, bool? Quiet = null, bool KeepAwake = false, int? Brightness = null);
 public record RestorePoint(string ProfileId, Guid? Scheme, int? Volume, string? OutputId, bool? MicMute,
-    string? InputId, bool Quiet, bool WasAwake, DateTimeOffset Started, Dictionary<string, int>? Brightness = null);
+    string? InputId, bool Quiet, bool WasAwake, DateTimeOffset Started, Dictionary<string, int>? Brightness = null, bool SleepDone = false);
 
 public record Workspace
 {
     public int Version { get; init; } = 1;
+    /// <summary>Brightness still to be put back after a profile. Saved, so quitting early cannot leave a display dimmed.</summary>
+    public Dictionary<string, int>? Dimmed { get; init; }
     public Preferences Settings { get; init; } = new();
     public Reminder[] Reminders { get; init; } = [];
     public Note[] Notes { get; init; } = [];

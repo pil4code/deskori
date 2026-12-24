@@ -220,10 +220,11 @@ test('sums and typed reminders are understood, other text is left alone',()=>{
    ['call Sam at 5','Call Sam',at(9,17)],['call Sam tomorrow at 3','Call Sam',at(10,15)],['call Sam tomorrow at 5 p.m.','Call Sam',at(10,17)],
    ['dinner tonight at 8','Dinner',at(9,20)],['meeting today at 5','Meeting',at(9,17)],['run tomorrow morning at 7','Run',at(10,7)],['bus tomorrow at 06:15','Bus',at(10,6,15)],
    ['call mom the day after tomorrow at noon','Call mom',at(11,12)],['call Sam in 2 hours 30 minutes','Call Sam',at(9,16,51)],['call Sam in an hour and a half','Call Sam',at(9,15,51)],
-   ['tea in half an hour','Tea',at(9,14,51)],['dinner tomorrow evening at 8','Dinner',at(10,20)]]
+   ['tea in half an hour','Tea',at(9,14,51)],['dinner tomorrow evening at 8','Dinner',at(10,20)],
+   ['wake up at 6 in the morning','Wake up',at(10,6)],['meeting Friday, 3pm','Meeting',at(11,15)],['dentist Monday, at 9am','Dentist',at(14,9)],['Buy milk, eggs tomorrow at 5pm.','Buy milk, eggs',at(10,17)],['take pills at 9 at night','Take pills',at(9,21)]]
  for(const [text,title,due] of times)expect(parseReminder(text,now),text).toEqual({title,due,exact:true})
  for(const [text,title,due] of [['movie tonight','Movie',at(9,20)],['wednesday review','Review',at(16,9)],['dinner tomorrow evening','Dinner',at(10,19)]] as [string,string,Date][])expect(parseReminder(text,now),text).toEqual({title,due,exact:false})
- for(const text of ['tomorrow','display settings','buy 5 apples','lunch today at 9am','call at 25:00','photos in 3 folders','dentist on 12 March at 3pm','gym every monday at 6pm','trip 12/10 at 5pm','call at 5 and at 6','party tomorrow at midnight'])expect(parseReminder(text,now),text).toBeNull()
+ for(const text of ['tomorrow','display settings','buy 5 apples','lunch today at 9am','call at 25:00','photos in 3 folders','dentist on 12 March at 3pm','gym every monday at 6pm','trip 12/10 at 5pm','call at 5 and at 6','party tomorrow at midnight','take pills tonight at 1','bus tomorrow night at 1','call Sam Mon at 5pm','call Sam tmrw at 5pm','call Sam in two days at 5pm','call Sam on the 28th at 5pm','pay rent on 1st at 9am','morning run at 7'])expect(parseReminder(text,now),text).toBeNull()
 })
 
 test('search creates a typed reminder and copies a result',async({page})=>{
@@ -310,6 +311,10 @@ test('checklists in notes and images in clipboard history',async({page})=>{
  await page.keyboard.press('Enter');await page.keyboard.type('tea')
  await expect(text).toHaveValue('- [ ] milk\n- [ ] tea')
  await page.keyboard.press('Enter');await page.keyboard.press('Enter')
+ await expect(text).toHaveValue('- [ ] milk\n- [ ] tea\n')
+ await page.keyboard.press('Control+z')
+ await expect(text).not.toHaveValue('- [ ] milk\n- [ ] tea\n')
+ await page.keyboard.press('Control+y')
  await expect(text).toHaveValue('- [ ] milk\n- [ ] tea\n')
  await nav(page,'Save note')
  await page.getByRole('checkbox',{name:'tea'}).click()

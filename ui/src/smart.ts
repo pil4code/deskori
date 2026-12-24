@@ -47,11 +47,11 @@ export function calculate(text:string):number|null{
 const weekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
 const months='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
 // A time phrase that was not understood. Better no reminder than one at the wrong time.
-const unclear=new RegExp(`\\b(every|each|daily|weekly|monthly|midnight|noon|o'?clock|half past|quarter)\\b|\\bnext (week|month|year)\\b|\\b(\\d{1,2}(st|nd|rd|th)?( of)? (${months})|(${months}) \\d{1,2})\\b|\\b\\d{1,2}[/.]\\d{1,2}\\b|\\b\\d{4}-\\d|\\b\\d{1,2}:\\d\\d\\b|\\b(an?|\\d+) (minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\\b|\\b(and a half|today|tonight|tomorrow|am|pm)\\b|\\bat \\d`,'i')
+const unclear=new RegExp(`\\b(every|each|daily|weekly|monthly|midnight|noon|morning|tmrw|tmr|tmw|(sun|mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?)(day)?s?|\\d{1,2}(st|nd|rd|th)|o'?clock|half past|quarter)\\b|\\bnext (week|month|year)\\b|\\b(\\d{1,2}(st|nd|rd|th)?( of)? (${months})|(${months}) \\d{1,2})\\b|\\b\\d{1,2}[/.]\\d{1,2}\\b|\\b\\d{4}-\\d|\\b\\d{1,2}:\\d\\d\\b|\\b(an?|\\d+) (minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\\b|\\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|few|couple of) (minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\\b|\\bin the (afternoon|evening)\\b|\\bat night\\b|\\b(and a half|today|tonight|tomorrow|am|pm)\\b|\\bat \\d`,'i')
 export type TypedReminder={title:string;due:Date;exact:boolean}
 /** Finds a time in text such as "call Sam tomorrow at 5pm". "exact" is false when only a day was named. */
 export function parseReminder(text:string,now=new Date()):TypedReminder|null{
- let rest=' '+text.trim().replace(/^remind me(?: to)?\s+/i,'').replace(/\b([ap])\.m\.?(?=\s|$)/gi,'$1m')+' '
+ let rest=' '+text.trim().replace(/^remind me(?: to)?\s+/i,'').replace(/\b([ap])\.m\.?(?=[\s,!?;]|$)/gi,'$1m').replace(/([,.!?;:]+)(?=\s|$)/g,' $1')+' '
  let due:Date|null=null,day=false,exact=false,part=''
  const take=(pattern:RegExp)=>{const m=pattern.exec(rest);if(m)rest=rest.replace(m[0],' ');return m}
  const half=take(/\sin half an hour(?=\s)/i)
@@ -78,21 +78,26 @@ export function parseReminder(text:string,now=new Date()):TypedReminder|null{
    }
  }
  if(!exact){
+   // "At 6 in the morning" or "at 9 at night", with or without a day.
+   const spoken=part?null:take(/\s(?:in the (morning|afternoon|evening)|at (night))(?=\s)/i)
+   if(spoken)part=(spoken[1]??spoken[2]).toLowerCase()
    const m=take(/\s(?:at )?(noon)()()(?=\s)/i)??take(/\s(?:at )?(\d{1,2})(?::(\d\d))?\s?(am|pm)(?=\s)/i)??take(/\s(?:at )?(\d{1,2}):(\d\d)()(?=\s)/i)??take(/\sat (\d{1,2})()()(?=\s)/i)
    if(m){
      let hour=/noon/i.test(m[1])?12:+m[1]
      const minute=+(m[2]||0),suffix=m[3]?.toLowerCase()
      if(hour>(suffix?12:23)||minute>59||suffix&&!hour)return null
+     // Nobody agrees which day "tonight at 1" is.
+     if(part==='night'&&(hour<6||hour===12||suffix==='am'))return null
      if(suffix)hour=hour%12+(suffix==='pm'?12:0)
      else if(part&&part!=='morning'&&hour===12&&part!=='afternoon')return null
      // "At 5" means the afternoon to nearly everyone. "05:00" stays early.
      else if(part!=='morning'&&!m[1].startsWith('0')&&(hour>=1&&hour<=7||part&&hour<12))hour+=12
      due??=new Date(now);due.setHours(hour,minute,0,0);exact=true
-     if(due<=now&&!suffix&&hour<12&&due.toDateString()===now.toDateString())due.setHours(hour+12)
+     if(due<=now&&!suffix&&part!=='morning'&&!m[1].startsWith('0')&&hour<12&&due.toDateString()===now.toDateString())due.setHours(hour+12)
      if(!day&&due<=now)due.setDate(due.getDate()+1)
    }
  }
- const title=rest.replace(/\s+/g,' ').trim()
+ const title=rest.replace(/\s+/g,' ').replace(/ (?=[,.!?;:])/g,'').replace(/([,;:])[,.;:]+/g,'$1').replace(/^[\s,.;:]+|[\s,.;:]+$/g,'')
  if(!due||!title||title.length>160||due<=now||!day&&!exact||unclear.test(title))return null
  return {title:title[0].toUpperCase()+title.slice(1),due,exact}
 }

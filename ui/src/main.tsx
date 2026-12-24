@@ -189,7 +189,7 @@ function Overlay(){
  }
 }
 function App(){
- const {page,collapsed,state,loaded,problem,dialog}=useHub()
+ const {page,collapsed,state,loaded,problem,dialog,dialogId}=useHub()
  const prefs=state.settings
  useLayoutEffect(()=>{
    if(!prefs)return
@@ -222,7 +222,7 @@ function App(){
  const View=routes.find(r=>r.key===page)?.view??Home
  return <div className={'shell'+(collapsed?' collapsed':'')}>
     <Sidebar/><div className="workspace"><TitleBar/><main><div key={page} className={'content '+page+'Page'}><View/></div></main></div>
-    <Overlay/>{!dialog&&<Message/>}
+    <Overlay key={dialogId}/>{!dialog&&<Message/>}
  </div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
