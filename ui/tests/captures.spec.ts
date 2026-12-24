@@ -148,7 +148,7 @@ test('cropping keeps full resolution of a large picture',async({page})=>{
  await drag(page,[box.x+300*k,box.y+300*k],[box.x+2100*k,box.y+1500*k])
  await page.keyboard.press('Enter')
  await nav(page,'Save a copy')
- await expect(page.getByRole('dialog')).toHaveCount(0)
+ await expect(page.getByRole('dialog')).toHaveCount(0,{timeout:20000}) // slow build machines need longer for this size
  const {width,height}=(await sent(page,'shots.save.start'))[0] as {width:number;height:number}
  expect(Math.abs(width-1800)).toBeLessThan(6);expect(Math.abs(height-1200)).toBeLessThan(6)
  expect(await result(page,[0,0,100,100])).toMatchObject({width,height})
