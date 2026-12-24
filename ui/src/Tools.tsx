@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {AppWindow,Crop,FolderOpen,Keyboard,Monitor,Moon,Pipette,ScanText,Search} from 'lucide-react'
-import {act,copy,rpc,settings,toast,update,useHub} from './bridge'
+import {snapshot,act,copy,rpc,settings,toast,update,useHub} from './bridge'
 import {AsyncButton,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,SearchBox,Segments,Toggle,useNow} from './shared'
 import {countdown} from './format'
 import type {HotkeyName,StartApp} from './types'
@@ -18,8 +18,12 @@ export async function pickColor(){
  const hex=await rpc<string|null>('color.pick')
  if(hex)toast(hex+' copied')
 }
-export async function loadApps(){
+let appsRead=0
+/** Keeps the list on screen while a newer one loads, so apps installed meanwhile turn up. */
+export async function loadApps(always=true){
+ if(!always&&snapshot().apps&&Date.now()-appsRead<60000)return
  update({apps:await rpc<StartApp[]>('apps.list')})
+ appsRead=Date.now()
 }
 const keys:[HotkeyName,string,string][]=[['capture','Screenshot an area','S'],['clipboard','Open clipboard history','V'],['text','Copy text from the screen','T'],['color','Pick a color','C'],['mic','Mute or unmute the microphone','M']]
 export function HotkeySettings(){
@@ -61,8 +65,8 @@ function SleepTimerPanel(){
   {sleepTimer?<><p role="timer">Your PC {sleepTimer.action==='sleep'?'goes to sleep':'shuts down'} in <strong>{countdown(left)}</strong>.</p>
     <div className="wrap"><Button tone="primary" onClick={()=>act('sleep.cancel',{},'Sleep timer canceled')}>Cancel timer</Button></div></>:<>
     <p>Deskori warns you one minute before. Quitting Deskori cancels the timer.</p>
-    <Segments label="When the time is up" items={[['sleep','Sleep'],['shutdown','Shut down']]} value={action} set={setAction}/>
-    <div className="wrap">{waits.map(([minutes,label])=><Button key={minutes} aria-label={(action==='sleep'?'Sleep':'Shut down')+' in '+label} onClick={()=>act('sleep.start',{minutes,action})}>{label}</Button>)}</div></>}
+    <div className="wrap"><Segments label="When the time is up" items={[['sleep','Sleep'],['shutdown','Shut down']]} value={action} set={setAction}/>
+    {waits.map(([minutes,label])=><Button key={minutes} aria-label={(action==='sleep'?'Sleep':'Shut down')+' in '+label} onClick={()=>act('sleep.start',{minutes,action})}>{label}</Button>)}</div></>}
  </section>
 }
 export function ToolsPage(){
@@ -70,7 +74,7 @@ export function ToolsPage(){
  const [query,setQuery]=useState('')
  const [failed,setFailed]=useState('')
  const load=()=>{setFailed('');return loadApps().catch(e=>setFailed(e.message))}
- useEffect(()=>{if(!apps)void load()},[])
+ useEffect(()=>{if(!apps)void load();else loadApps(false).catch(()=>{/* the list on screen still works */})},[])
  const q=query.trim().toLowerCase()
  const list=(apps??[]).filter(a=>a.name.toLowerCase().includes(q))
  const shown=list.slice(0,q?60:18)

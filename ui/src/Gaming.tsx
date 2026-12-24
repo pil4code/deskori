@@ -1,6 +1,6 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {ArrowUpRight,BellOff,Bolt,Check,Coffee,FolderPlus,Gamepad2,Gauge,LayoutGrid,MicOff,Monitor,Moon,MoreHorizontal,Pencil,Play,Plus,RotateCcw,Sun,Target,Video,Volume2,Zap} from 'lucide-react'
-import {act,confirmAction,pop,rpc,toast,useHub} from './bridge'
+import {close,act,confirmAction,pop,rpc,toast,useHub} from './bridge'
 import {when} from './format'
 import {AsyncButton,BadgeIcon,Button,Empty,Form,IconButton,Modal,PageTitle,PanelTitle,Toggle,Tool} from './shared'
 import {Range} from './Sound'
@@ -40,6 +40,7 @@ export function PresetDialog({item}:{item?:Preset}){
 export function RestoreDialog(){
  const {state,info}=useHub()
  const restore=state.active
+ useEffect(()=>{if(!restore)close()},[restore]) // a rule may restore it first
  if(!restore)return null
  const plan=info?.plans.find(t=>t.id===restore.scheme)
  const name=state.presets.find(p=>p.id===restore.profileId)?.name

@@ -17,7 +17,7 @@
   --text:#1d1e2b; --secondary:#55596c; --muted:#656a80; --line:rgba(36,38,64,.1);
   --lineBold:rgba(36,38,64,.165); --wash:rgba(61,62,99,.045); --hover:rgba(61,62,99,.083);
   --shadow:0 2px 5px rgba(33,38,72,.035),0 6px 21px rgba(33,38,72,.025);
-  --iris:#7053de; --aqua:#078269; --blue:#2476cd; --pink:#bf4089; --peach:#bd6116; --danger:#ca3549; --ok:#12845c; --gray:#63697e;
+  --iris:#7053de; --aqua:#078269; --blue:#1f70c5; --pink:#bf4089; --peach:#bd6116; --danger:#ca3549; --ok:#12845c; --gray:#63697e;
   --onAccent:white;
 }
 :root[data-accent=aqua]{--accent:var(--aqua)}

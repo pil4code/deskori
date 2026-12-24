@@ -96,6 +96,7 @@ internal sealed partial class MainWindow
         {
             case "init":
                 ready = true;
+                unsaved = false;
                 nextSample = nextAudio = 0;
                 Push("state", state);
                 Push("runtime", Runtime());
@@ -114,6 +115,7 @@ internal sealed partial class MainWindow
                 nextAudio = nextSample = nextTasks = nextMedia = 0;
                 if (page == "sound") _ = GetAudio();
                 break;
+            case "unsaved": unsaved = p.GetProperty("value").GetBoolean(); break;
             case "window":
                 switch (p.Text("action"))
                 {
@@ -286,7 +288,7 @@ internal sealed partial class MainWindow
                 finally { if (activated) SyncProfile(); }
                 break;
             }
-            case var _ when command.Split('.')[0] is "clip" or "media" or "display" or "apps" or "capture" or "care" or "backup" or "panel" || command == "color.pick":
+            case var _ when command.Split('.')[0] is "sleep" or "clip" or "media" or "display" or "apps" or "capture" or "care" or "backup" or "panel" || command == "color.pick":
                 return await Feature(command, p);
             default:
                 Commit(Changes.Apply(state, command, p, DateTimeOffset.Now));

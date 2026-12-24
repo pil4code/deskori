@@ -183,6 +183,24 @@ internal sealed partial class MainWindow
             if (Windows.Integration.Register(Handle, id, 0x4007, (uint)key)) { free++; Windows.Integration.Unregister(Handle, id); }
         stats.Add($"INFO {free} of {Shortcuts.Count} global shortcuts are available");
 
+        // Through the real page and bridge. In this mode the timer never reaches Windows.
+        await Js("[...document.querySelectorAll('.navLink')].find(b=>b.ariaLabel==='Tools').click()");
+        await WaitFor("document.querySelector('[aria-label=\"Shut down in 30 min\"],[aria-label=\"Sleep in 30 min\"]')");
+        await Js("document.querySelector('[aria-label=\"Sleep in 30 min\"]').click()");
+        await WaitFor("document.querySelector('[role=timer]')?.textContent.includes('goes to sleep in')");
+        Check(bedtime is { Action: "sleep", Warned: false }, "the page starts the sleep timer");
+        await Js("[...document.querySelectorAll('button')].find(b=>b.textContent==='Cancel timer').click()");
+        await WaitFor("!document.querySelector('[role=timer]')");
+        Check(bedtime == null, "the page cancels the sleep timer");
+        using (var preview = new BedtimeNotice(false, Icon, () => { }) { Location = new(-16000, -16000) })
+        {
+            preview.Show();
+            preview.Countdown(42);
+            using var picture = new Bitmap(preview.Width, preview.Height);
+            preview.DrawToBitmap(picture, new(Point.Empty, preview.Size));
+            picture.Save(Path.Combine(output, "bedtime.png"));
+        }
+
         // End our own browser process. The page must come back by itself.
         using (var process = System.Diagnostics.Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId)) process.Kill();
         for (int i = 0; i < 50 && ready; i++) await Task.Delay(100);

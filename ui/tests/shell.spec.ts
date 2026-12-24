@@ -1,5 +1,5 @@
 import {test,expect,type Page} from '@playwright/test'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,readdirSync,readFileSync} from 'node:fs'
 import {calculate,convert,parseReminder} from '../src/smart'
 import {readTime} from '../src/format'
 
@@ -25,6 +25,7 @@ async function start(page: Page, hash='') {
        {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},
        {id:'night',name:'Late night',color:'peach',scheme:null,volume:15,micMute:true,quiet:null,keepAwake:false}]
    }
+   ;(window as any).testWorkspace=workspace
    const audio={
      devices:[{id:'headset',name:'Wireless headphones',primary:true,input:false,volume:64,muted:false},
        {id:'speakers',name:'Desktop speakers',primary:false,input:false,volume:45,muted:false},
@@ -470,6 +471,81 @@ test('sleep timer starts the chosen action and can be canceled',async({page})=>{
  await nav(page,'Cancel timer')
  await expect.poll(async()=>(await sent(page,'sleep.cancel')).length).toBe(1)
  expect(errors).toEqual([])
+})
+
+for(const theme of ['light','dark'])test('every page fits and stays readable, '+theme,async({page})=>{
+ test.setTimeout(60000)
+ const errors=await start(page)
+ await page.evaluate(theme=>{const w=(window as any).testWorkspace;w.settings.theme=theme;(window as any).send('state',w)},theme)
+ await expect(page.locator('html')).toHaveAttribute('data-theme',theme)
+ await page.evaluate(()=>document.fonts.ready)
+ const problems:string[]=[]
+ const names=await page.locator('.navLink').evaluateAll(all=>all.map(e=>e.getAttribute('aria-label')!))
+ const few=['Overview','Tools','Game hub','Settings']
+ for(const [width,height,accent] of [[1340,875,'iris'],[850,575,'iris'],[1340,875,'aqua'],[1340,875,'blue'],[1340,875,'pink'],[1340,875,'peach']] as const){
+   await page.setViewportSize({width,height})
+   await page.evaluate(accent=>{const w=(window as any).testWorkspace;w.settings.accent=accent;(window as any).send('state',w)},accent)
+   for(const name of accent==='iris'?names:few){
+     await page.locator('.navLink[aria-label="'+name+'"]').click()
+     await page.mouse.move(0,0)
+     await page.waitForTimeout(120)
+     const found=await page.evaluate(()=>{
+       const list:string[]=[]
+       const main=document.querySelector('.shell')!
+       if(main.scrollWidth>main.clientWidth+1)list.push('scrolls sideways by '+(main.scrollWidth-main.clientWidth))
+       const parse=(c:string)=>{const n=c.match(/[\d.]+/g)?.map(Number)??[0,0,0,0];const k=c.startsWith('color(')?255:1;return [n[0]*k,n[1]*k,n[2]*k,n[3]??1]}
+       const over=(a:number[],b:number[])=>[0,1,2].map(i=>a[i]*a[3]+b[i]*(1-a[3])).concat(1)
+       const light=(c:number[])=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b}
+       for(const el of main.querySelectorAll<HTMLElement>('*')){
+         const style=getComputedStyle(el)
+         if(!el.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue
+         if(el.matches('button,input,select,textarea,a[href]')&&!el.innerText?.trim()&&!el.getAttribute('aria-label')&&!el.getAttribute('aria-labelledby')&&!(el as HTMLInputElement).labels?.length)list.push('no name: '+el.outerHTML.slice(0,90))
+         const text=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent!.trim()).join('')
+         if(!text)continue
+         if(style.overflowX==='hidden'&&style.textOverflow!=='ellipsis'&&el.scrollWidth>el.clientWidth+2)list.push('cut off: '+text.slice(0,40))
+         if(el.closest(':disabled,[aria-disabled=true]'))continue
+         const layers:number[][]=[];let picture=false,fade=1
+         for(let e:HTMLElement|null=el;e;e=e.parentElement){const s=getComputedStyle(e);fade*=Number(s.opacity);if(s.backgroundImage.includes('gradient')||s.backgroundImage.includes('url')){if(e!==document.body&&e!==document.documentElement&&!e.classList.contains('shell'))picture=true}layers.push(parse(s.backgroundColor));if(layers.at(-1)![3]===1)break}
+         if(picture||el.closest('.focusCard'))continue
+         let back=document.documentElement.dataset.theme==='light'?[245,245,248,1]:[15,15,20,1]
+         for(const layer of layers.reverse())back=over(layer,back)
+         const ink=parse(style.color);ink[3]*=fade
+         const a=light(over(ink,back)),b=light(back),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+         const size=parseFloat(style.fontSize),large=size>=24||size>=18.6&&Number(style.fontWeight)>=700
+         if(ratio<(large?3:4.5))list.push('contrast '+ratio.toFixed(1)+': '+text.slice(0,40)+' ('+el.className+')')
+       }
+       return [...new Set(list)]
+     })
+     problems.push(...found.map(p=>name+' '+width+' '+accent+': '+p))
+     if(process.env.SHOTS)await page.screenshot({path:'../artifacts/previews/pages/'+theme+'-'+width+(accent==='iris'?'':accent)+'-'+name.replace(/\W+/g,'')+'.png',animations:'disabled'})
+   }
+ }
+ expect(problems).toEqual([])
+ expect(errors).toEqual([])
+})
+
+test('every command the page sends is known to the Windows side',()=>{
+ const read=(folder:string,ext:string)=>readdirSync(folder).filter(f=>f.endsWith(ext)).map(f=>readFileSync(folder+'/'+f,'utf8')).join('\n')
+ const page=read('src','.ts')+read('src','.tsx'),bridge=read('../src/Deskori','.cs'),host=bridge+read('../src/Deskori/Core','.cs')
+ const commands=[...new Set([...page.matchAll(/\b(?:rpc|act)(?:<[^(]*>)?\(\s*(?:area\?)?'([a-z.A-Z]+)'/g)].map(m=>m[1]))]
+ expect(commands.length).toBeGreaterThan(50)
+ const prefixes=bridge.match(/Split\('\.'\)\[0\] is ([^|]*)\|\|/)![1]
+ const features=readFileSync('../src/Deskori/MainWindow.Features.cs','utf8')
+ const lost=commands.filter(c=>!host.includes('"'+c+'"')||features.includes('case "'+c+'"')&&c!=='color.pick'&&!prefixes.includes('"'+c.split('.')[0]+'"'))
+ expect(lost).toEqual([])
+})
+
+test('quitting with an open form asks first, then quits',async({page})=>{
+ await start(page)
+ await page.keyboard.press('Control+n')
+ await page.getByRole('dialog').getByRole('textbox').first().fill('Long note')
+ await expect.poll(()=>sent(page,'unsaved')).toEqual([{value:true}])
+ const quits=async()=>(await sent(page,'window')).filter((w:any)=>w.action==='quit').length
+ await page.evaluate(()=>(window as any).send('askClose',true))
+ await expect(page.getByRole('alertdialog')).toContainText('Discard your changes?')
+ expect(await quits()).toBe(0)
+ await page.getByRole('alertdialog').getByRole('button').last().click()
+ await expect.poll(quits).toBe(1)
 })
 
 test('focus moves on when a button has nothing left to do',async({page})=>{

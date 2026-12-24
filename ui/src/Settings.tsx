@@ -50,8 +50,8 @@ export function SettingsPage(){
     </section>
     <section className="panel">
       <PanelTitle title="Timer defaults" icon={Timer}/>
-      <Setting icon={Clock3} label="Focus"><Minutes label="Default focus length" minutes={p.focusMinutes} save={focusMinutes=>settings({focusMinutes})}/></Setting>
-      <Setting label="Break"><Minutes label="Default break length" minutes={p.breakMinutes} save={breakMinutes=>settings({breakMinutes})}/></Setting>
+      <Setting icon={Clock3} label="Focus"><Minutes key={"focusMinutes"+p.focusMinutes} label="Default focus length" minutes={p.focusMinutes} save={focusMinutes=>settings({focusMinutes})}/></Setting>
+      <Setting label="Break"><Minutes key={"breakMinutes"+p.breakMinutes} label="Default break length" minutes={p.breakMinutes} save={breakMinutes=>settings({breakMinutes})}/></Setting>
     </section>
     <section className="panel">
       <PanelTitle title="Local data" icon={ShieldCheck}/>

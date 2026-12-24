@@ -21,8 +21,11 @@ function Cleanup(){
  function clean(){
    const bin=chosen.some(i=>i.key==='bin')
    confirmAction('Clean '+capacity(total)+'?',chosen.map(i=>i.name).join(', ')+' will be permanently deleted.'+(bin?' Files in the Recycle Bin cannot be restored afterwards.':'')+' Files in use are skipped.','Clean up',async()=>{
-     const done=await rpc<{bytes:number;files:number}>('care.clean',{keys:chosen.map(i=>i.key)})
-     toast(capacity(done.bytes)+' freed',done.files.toLocaleString('en-US')+(done.files===1?' file removed':' files removed'));void load()
+     try{
+       const done=await rpc<{bytes:number;files:number;binFailed?:boolean}>('care.clean',{keys:chosen.map(i=>i.key)})
+       const removed=done.files.toLocaleString('en-US')+(done.files===1?' file removed':' files removed')
+       toast(capacity(done.bytes)+' freed',removed+(done.binFailed?'. Windows could not empty the Recycle Bin.':''),done.binFailed)
+     }finally{void load()}
    },true)
  }
  return <>

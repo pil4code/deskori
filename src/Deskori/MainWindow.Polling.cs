@@ -84,7 +84,7 @@ internal sealed partial class MainWindow
         {
             warnedUnsaved = true;
             nextSave = time + 30000;
-            if (!verify) tray.ShowBalloonTip(10000, "Deskori cannot save", "The disk may be full. Reminders and rules still run, and saving is tried again every 30 seconds.", ToolTipIcon.Warning);
+            if (!verify) Balloon(10000, "Deskori cannot save", "The disk may be full. Reminders and rules still run, and saving is tried again every 30 seconds.", "settings", ToolTipIcon.Warning);
         }
         else if (time >= nextSave)
         {

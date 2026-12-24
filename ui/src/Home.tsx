@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Activity,ArrowUpRight,BellOff,Bluetooth,Camera,Coffee,Crop,Pipette,ClipboardList,FolderOpen,Gamepad2,HardDrive,MicOff,Monitor,Moon,Network,NotebookPen,PinOff,Plug,Power,RefreshCw,SlidersHorizontal,VolumeX,Wifi,type LucideIcon} from 'lucide-react'
-import {act,allWidgets,go,openTool,pop,report,settings,showWidgets,snapshot,useHub} from './bridge'
+import {act,allWidgets,go,openTool,pop,report,rpc,settings,snapshot,useHub} from './bridge'
 import {BadgeIcon,Button,Form,IconButton,Modal,PageTitle,PanelTitle,Toggle} from './shared'
 import {FocusCard} from './Focus'
 import {Metrics} from './Performance'
@@ -38,9 +38,9 @@ function tiles():Record<string,Tile>{
 }
 function tileKeys(){
  try{
-   const keys=JSON.parse(localStorage.getItem('tiles')||'null')
+   const keys=snapshot().state.settings?.tiles??JSON.parse(localStorage.getItem('tiles')||'null')
    const library=tiles()
-   if(Array.isArray(keys)&&keys.length===4&&new Set(keys).size===4&&keys.every(k=>Object.hasOwn(library,k)))return keys as string[]
+   if(Array.isArray(keys)&&keys.length===4&&new Set(keys).size===4&&keys.every((k:string)=>Object.hasOwn(library,k)))return keys as string[]
  }catch{ /* reset invalid layout */ }
  return defaults
 }
@@ -58,8 +58,7 @@ export function Customize(){
  return <Modal title="Customize overview" wide>
   <Form submit="Apply layout" onSave={async()=>{
     if(!draft.some(w=>w!=='pins'))throw new Error('Choose at least one main section.')
-    localStorage.setItem('tiles',JSON.stringify(keys))
-    showWidgets(draft)
+    await rpc('settings',{...snapshot().state.settings,widgets:draft,tiles:keys})
   }} footer={<Button tone="quiet" onClick={()=>{setDraft(allWidgets);setKeys(defaults)}}>Reset</Button>}>
     <div className="widgetToggles">{allWidgets.map(id=><Toggle key={id} label={names[id]} value={draft.includes(id)} onChange={v=>setDraft(v?[...draft,id]:draft.filter(i=>i!==id))}/>)}</div>
     {draft.includes('controls')&&<><h3>Quick control shortcuts</h3>

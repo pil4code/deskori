@@ -93,11 +93,12 @@ internal static class Care
         return [.. items];
     }
 
-    public static Usage Clean(string[] keys)
+    public static Cleaned Clean(string[] keys)
     {
         if (keys.Length == 0 || keys.Any(k => k != "bin" && !Places.Any(p => p.Key == k))) throw new ArgumentException("Choose what to clean.");
         long bytes = 0;
         int files = 0;
+        bool binFailed = false;
         foreach (var place in Places.Where(p => keys.Contains(p.Key)))
         {
             var usage = FileCare.Clean(Folder(place.Folder), DateTime.UtcNow.AddDays(-place.Days));
@@ -109,12 +110,15 @@ internal static class Care
             var before = new BinInfo { Size = Marshal.SizeOf<BinInfo>() };
             if (SHQueryRecycleBinW(null, ref before) == 0 && before.Items > 0)
             {
-                if (SHEmptyRecycleBinW(0, null, 7) != 0) throw new InvalidOperationException("Windows could not empty the Recycle Bin.");
-                bytes += before.Bytes;
-                files += (int)Math.Min(int.MaxValue, before.Items);
+                if (SHEmptyRecycleBinW(0, null, 7) != 0) binFailed = true;
+                else
+                {
+                    bytes += before.Bytes;
+                    files += (int)Math.Min(int.MaxValue, before.Items);
+                }
             }
         }
-        return new(bytes, files);
+        return new(bytes, files, binFailed);
     }
 
     public static InstalledApp[] Installed()

@@ -36,6 +36,7 @@ internal static class Power
     {
         using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
             Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/s /t 0") { UseShellExecute = false, CreateNoWindow = true });
+        if (process?.WaitForExit(10000) == true && process.ExitCode != 0) throw new InvalidOperationException("Windows refused to shut down this PC.");
     }
 
     public static bool Awake { get; private set; }

@@ -95,6 +95,7 @@ internal sealed partial class MainWindow
                 return null;
             case "sleep.start":
                 bedtime = SleepTimer.Start(p.Text("action"), p.GetProperty("minutes").GetInt32(), DateTimeOffset.Now);
+                CloseNotice();
                 Push("runtime", Runtime());
                 return null;
             case "sleep.cancel": CancelBedtime(); return null;
@@ -104,6 +105,7 @@ internal sealed partial class MainWindow
             case "care.startup": return await Task.Run(Care.Startup);
             case "care.startup.set":
                 Care.SetStartup(id, p.GetProperty("value").GetBoolean());
+                Push("runtime", Runtime()); // Deskori itself may be in this list
                 return Care.Startup();
             case "care.scan": return await Task.Run(Care.Scan);
             case "care.clean":
@@ -224,7 +226,7 @@ internal sealed partial class MainWindow
         if (verify || store.Current.Settings.Quiet || PanelOpen && !byShortcut) return;
         // The page confirms its own buttons, but it does not know about shortcuts.
         if (!byShortcut && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) return;
-        tray.ShowBalloonTip(3000, title, body, ToolTipIcon.Info);
+        Balloon(3000, title, body, "tools");
     }
 
     private async Task<object?> CaptureScreen(bool whole)
@@ -281,19 +283,39 @@ internal sealed partial class MainWindow
     private void CancelBedtime()
     {
         bedtime = null;
+        CloseNotice();
         Push("runtime", Runtime());
     }
 
     private void BedtimeStep()
     {
         var (next, signal) = SleepTimer.Step(bedtime, DateTimeOffset.Now);
+        if (bedtime is { Warned: true } last) notice?.Countdown(Math.Max(0, (int)Math.Ceiling((last.At - DateTimeOffset.Now).TotalSeconds)));
         if (signal == SleepTimer.Signal.None) return;
         bool sleep = bedtime!.Action == "sleep";
         bedtime = next; // first, so nothing can run twice
         Push("runtime", Runtime());
-        if (signal == SleepTimer.Signal.Warn) // shown in quiet mode too, because work could be interrupted
-            tray.ShowBalloonTip(20000, sleep ? "Going to sleep in one minute" : "Shutting down in one minute", "Click here to open Deskori and cancel.", ToolTipIcon.Warning);
-        else if (signal == SleepTimer.Signal.Run && !verify) _ = Rest(sleep);
+        if (signal == SleepTimer.Signal.Warn && !verify) // shown in quiet mode too, because work could be interrupted
+        {
+            notice?.Dispose();
+            notice = new(sleep, Icon, CancelBedtime);
+            notice.Show();
+        }
+        else if (signal is SleepTimer.Signal.Run or SleepTimer.Signal.Missed)
+        {
+            CloseNotice();
+            if (signal == SleepTimer.Signal.Run && !verify) _ = Rest(sleep);
+        }
+    }
+
+    private BedtimeNotice? notice;
+    private void CloseNotice()
+    {
+        var old = notice;
+        notice = null;
+        if (old == null) return;
+        old.Hide();
+        BeginInvoke(old.Dispose); // the click on its own button may still be running
     }
 
     private async Task Rest(bool sleep)
@@ -390,7 +412,7 @@ internal sealed partial class MainWindow
                     Forget("mic", input.Id);
                     nextAudio = 0;
                     if (!store.Current.Settings.Quiet)
-                        tray.ShowBalloonTip(2000, input.Muted ? "Microphone on" : "Microphone muted", input.Name, ToolTipIcon.Info);
+                        Balloon(2000, input.Muted ? "Microphone on" : "Microphone muted", input.Name, "sound");
                     break;
             }
         }

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 namespace Deskori.Core;
 
 public record Usage(long Bytes, int Files);
+public record Cleaned(long Bytes, int Files, bool BinFailed);
 public record BigFile(string Path, long Size, DateTime Modified);
 
 /// <summary>File walks that never follow links out of the folder they were given.</summary>

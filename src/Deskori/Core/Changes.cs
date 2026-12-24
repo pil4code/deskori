@@ -29,7 +29,9 @@ public static class Changes
             p.Theme is not ("dark" or "light" or "system") ||
             p.FocusMinutes is < 1 or > 240 || p.BreakMinutes is < 1 or > 240)
             throw new ArgumentException("Check your appearance and timer settings.");
-        return p with { Hotkeys = (p.Hotkeys ?? []).Where(k => Keys.Contains(k)).Distinct().ToArray() };
+        // The page knows which sections exist. Here only the size is limited.
+        static string[]? Layout(string[]? list) => list?.Where(k => k is { Length: > 0 and <= 20 }).Distinct().Take(20).ToArray();
+        return p with { Widgets = Layout(p.Widgets), Tiles = Layout(p.Tiles), Hotkeys = (p.Hotkeys ?? []).Where(k => Keys.Contains(k)).Distinct().ToArray() };
     }
 
     public static Workspace Apply(Workspace s, string command, JsonElement p, DateTimeOffset now)

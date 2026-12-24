@@ -16,7 +16,9 @@ public record Preferences(
     int BreakMinutes = 5,
     bool ClipboardHistory = true,
     bool ClipboardImages = false,
-    string[]? Hotkeys = null);
+    string[]? Hotkeys = null,
+    string[]? Widgets = null,
+    string[]? Tiles = null);
 
 public record Reminder(string Id, string Title, DateTimeOffset Due, string Repeat,
     bool Done = false, bool Fired = false, DateTimeOffset? SnoozeUntil = null);

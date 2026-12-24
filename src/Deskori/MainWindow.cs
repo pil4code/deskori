@@ -152,7 +152,7 @@ internal sealed partial class MainWindow : Form
         tray.Text = "Deskori";
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) TogglePanel(); };
         tray.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) { panel?.Hide(); Reveal(); } };
-        tray.BalloonTipClicked += (_, _) => Go(bedtime is { Warned: true } ? "tools" : "alerts");
+        tray.BalloonTipClicked += (_, _) => Go(balloonPage);
         tray.Visible = true;
     }
 
@@ -204,7 +204,7 @@ internal sealed partial class MainWindow : Form
             }
             if (quitting || IsDisposed) return;
             pageMissing = true;
-            tray.ShowBalloonTip(7000, "Deskori could not reopen its window", "Reminders and rules still run. Open Deskori from the tray to try again.", ToolTipIcon.Warning);
+            Balloon(7000, "Deskori could not reopen its window", "Reminders and rules still run. Open Deskori from the tray to try again.", "home", ToolTipIcon.Warning);
         }
         finally { replacing = false; }
     }
@@ -253,13 +253,22 @@ internal sealed partial class MainWindow : Form
         // The visibility of this form gates sensor polling. Scheduling stays active.
     }
 
+    private string balloonPage = "alerts";
+    /// <summary>A Windows banner that opens the matching page when clicked.</summary>
+    private void Balloon(int time, string title, string body, string page, ToolTipIcon icon = ToolTipIcon.Info)
+    {
+        balloonPage = page;
+        tray.ShowBalloonTip(time, title, body, icon);
+    }
+
     private void Announce(Alert alert)
     {
         if (verify || store.Current.Settings.Quiet || !store.Current.Settings.Banners) return;
         if (Visible && ContainsFocus && WindowState != FormWindowState.Minimized) Push("banner", alert);
-        else tray.ShowBalloonTip(7000, alert.Title, alert.Body, ToolTipIcon.Info);
+        else Balloon(7000, alert.Title, alert.Body, "alerts");
     }
 
+    private bool unsaved; // the page has an open form with edits
     private void Quit()
     {
         quitting = true;
@@ -274,9 +283,18 @@ internal sealed partial class MainWindow : Form
             HideToTray();
             if (!notifiedTray && !store.Current.Settings.Quiet && store.Current.Settings.Banners)
             {
-                tray.ShowBalloonTip(5000, "Deskori is in the tray", "Reminders stay active. Right-click the tray icon to quit.", ToolTipIcon.Info);
+                Balloon(5000, "Deskori is in the tray", "Reminders stay active. Right-click the tray icon to quit.", "home");
                 notifiedTray = true;
             }
+            return;
+        }
+        if (unsaved && ready && !verify && e.CloseReason == CloseReason.UserClosing)
+        {
+            // The page asks, then quits by itself once the form is saved or discarded.
+            e.Cancel = true;
+            quitting = false;
+            Reveal();
+            Push("askClose", true);
             return;
         }
         // Windows can still cancel a shutdown after asking, so only save here and keep running.
@@ -296,6 +314,7 @@ internal sealed partial class MainWindow : Form
         if (hotkey) Integration.SetHotkey(Handle, false);
         SyncHotkeys([], []);
         WatchClipboard(false);
+        notice?.Dispose();
         panel?.Dispose();
         tray.Visible = false;
         base.OnFormClosed(e);

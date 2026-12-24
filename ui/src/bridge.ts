@@ -29,10 +29,11 @@ type Store = {
   processes:Task[]|null;collapsed:boolean;widgets:Widget[];loaded:boolean;problem:string
 }
 export const allWidgets:Widget[] = ['metrics','media','sound','focus','controls','reminders','pins']
-function visibleWidgets(){
+/** Older versions kept the layout in the page. The saved one wins, so backups include it. */
+function visibleWidgets(saved?:string[]|null){
   try{
-    const list=JSON.parse(localStorage.getItem('widgets')||'null')
-    if(Array.isArray(list) && list.length && list.every(x=>allWidgets.includes(x))) return list as Widget[]
+    const list=saved??JSON.parse(localStorage.getItem('widgets')||'null')
+    if(Array.isArray(list) && list.length && list.every(x=>allWidgets.includes(x as Widget))) return list as Widget[]
   }catch{ /* reset invalid layout */ }
   return allWidgets
 }
@@ -48,11 +49,22 @@ export function useHub(){return useSyncExternalStore(listen,()=>current)}
 export function snapshot(){return current}
 export function update(values:Partial<Store>){current={...current,...values}; listeners.forEach(fn=>fn())}
 export function toggleSidebar(){localStorage.setItem('compact',current.collapsed?'no':'yes');update({collapsed:!current.collapsed})}
-export function showWidgets(widgets:Widget[]){localStorage.setItem('widgets',JSON.stringify(widgets));update({widgets})}
 /** Set while an open form has edits that were not saved yet. */
 let unsaved=false
-export const markUnsaved=(value:boolean)=>{unsaved=value}
-export const pop = (dialog:Dialog|null)=>{unsaved=false;update({dialog,asking:false,dialogId:current.dialogId+1})}
+/** Deskori was asked to quit while a form was open. */
+let leaving=false
+export const markUnsaved=(value:boolean)=>{
+  if(value===unsaved)return
+  unsaved=value
+  if(!isPanel)rpc('unsaved',{value}).catch(()=>{/* only used to ask before quitting */})
+}
+export const pop = (dialog:Dialog|null)=>{
+  const quit=leaving&&(current.asking||!unsaved)
+  leaving=false
+  markUnsaved(false)
+  update({dialog,asking:false,dialogId:current.dialogId+1})
+  if(quit&&!dialog)void act('window',{action:'quit'})
+}
 export const close = ()=>pop(null)
 /** Closes the open dialog, or asks first when that would lose typed text. */
 export function dismiss(){if(mayLeave())close()}
@@ -62,7 +74,7 @@ export function mayLeave(){if(unsaved)update({asking:true});return !unsaved}
 export const isPanel=location.hash==='#panel'
 export function go(page:Page){
   if(isPanel){void act('panel.open',{page});return}
-  unsaved=false
+  markUnsaved(false)
   update({page,dialog:null,asking:false})
   void act('visit',{page})
   document.querySelector('main')?.scrollTo(0,0)
@@ -91,7 +103,8 @@ export function init(){
         if(cb){callbacks.delete(message.id);if(message.error) cb.reject(new Error(message.error));else cb.resolve(message.result)}
         break
       }
-      case 'state':update({state:data,loaded:true});break
+      case 'state':update({state:data,loaded:true,widgets:visibleWidgets(data.settings?.widgets)});break
+      case 'askClose':leaving=true;if(mayLeave())pop(null);break
       case 'sample':{
         const sample = data as Sample
         const keep=current.history.filter(s=>+new Date(sample.at)-+new Date(s.at)<120000)

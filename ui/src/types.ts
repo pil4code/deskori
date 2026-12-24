@@ -4,6 +4,7 @@ export type Preferences = {
   closeToTray:boolean; banners:boolean; deviceAlerts:boolean; quiet:boolean; hotkey:boolean
   use24Hour:boolean; reducedMotion:boolean; accent:Accent; theme:'dark'|'light'|'system'
   focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; clipboardImages:boolean; hotkeys:HotkeyName[]|null
+  widgets?:string[]|null; tiles?:string[]|null
 }
 export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'
 export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device';value:string;do:'profile'|'quiet'|'loud'|'awake'|'mic'|'volume'|'brightness'|'focus'|'notify';target:string;undo:boolean;days:number[]|null}

@@ -117,7 +117,7 @@ function rank(name:string,keywords:string,q:string){
 function Finder({add=false}:{add?:boolean}){
  const {devices,state,runtime,apps}=useHub()
  const [query,set]=useState(''),[active,select]=useState(0)
- useEffect(()=>{if(!add&&!apps)loadApps().catch(report)},[])
+ useEffect(()=>{if(!add)loadApps(false).catch(e=>{if(!apps)report(e)})},[])
  const results=useRef<HTMLDivElement>(null)
  const q=plain(query).trim(),words=q.split(/\s+/)
  const tools:[string,string,LucideIcon][]=[
