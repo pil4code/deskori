@@ -25,6 +25,7 @@ internal sealed partial class MainWindow : Form
         directory = folder;
         store = saves;
         clips = new(folder);
+        trends = new(folder);
         profiles = new(saves);
         profiles.Problem += e =>
         {
@@ -82,6 +83,7 @@ internal sealed partial class MainWindow : Form
             if (!verify)
             {
                 clips.Load();
+                trends.Load();
                 WatchClipboard(store.Current.Settings.ClipboardHistory);
                 var keys = store.Current.Settings.Hotkeys ?? [];
                 var taken = SyncHotkeys(keys, keys);
@@ -309,6 +311,7 @@ internal sealed partial class MainWindow : Form
         }
         quitting = leaving;
         // Windows can still cancel a shutdown after asking, so only save here and keep running.
+        if (!verify) trends.Saver()();
         if (clips.Dirty && !verify) try { clips.Save(); } catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
         base.OnFormClosing(e);
     }
@@ -339,6 +342,7 @@ internal sealed partial class MainWindow : Form
             tray.ContextMenuStrip?.Dispose();
             tray.Dispose();
             if (!sampling) monitor?.Dispose();
+            if (!recording) recorder?.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -231,6 +231,13 @@ internal sealed partial class MainWindow
         await VerifyCaptures(checker);
         await VerifyHabits(checker);
         await VerifyClock(checker);
+        await Record(Environment.TickCount64);
+        Check(trends.Current.Points.Length == 0, "the first reading is only a baseline");
+        await Task.Delay(1100);
+        await Record(Environment.TickCount64);
+        Check(trends.Current.Points.Single() is { Cpu: >= 0 and <= 100, Ram: > 0 and < 100 }, "performance history records this PC");
+        await checker.Open("performance");
+        await WaitFor("[...document.querySelectorAll('h3')].some(h=>h.textContent==='History starts now')");
         Commit(new Workspace());
 
         // End our own browser process. The page must come back by itself.

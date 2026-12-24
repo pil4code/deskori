@@ -18,7 +18,8 @@ public record Preferences(
     bool ClipboardImages = false,
     string[]? Hotkeys = null,
     string[]? Widgets = null,
-    string[]? Tiles = null);
+    string[]? Tiles = null,
+    bool HealthAlerts = true);
 
 public record Reminder(string Id, string Title, DateTimeOffset Due, string Repeat,
     bool Done = false, bool Fired = false, DateTimeOffset? SnoozeUntil = null);

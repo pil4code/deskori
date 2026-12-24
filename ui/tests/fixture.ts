@@ -76,6 +76,11 @@ export async function start(page: Page, hash='') {
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break
          case 'settings':workspace.settings=data;send('state',{...workspace});break
+         case 'trends.get':{
+          const week=data.range==='week',step=week?3600000:300000,count=week?168:288
+          const points=Array.from({length:count},(_,i)=>({at:new Date(Date.now()-(count-i)*step).toISOString(),cpu:22+14*Math.sin(i/9)+9*Math.sin(i/2.3),gpu:i%5?18+12*Math.sin(i/14):null,ram:52+9*Math.sin(i/40),samples:5})).filter((_,i)=>i<count*.3||i>count*.52)
+          result={points,days:Array.from({length:12},(_,i)=>{const d=new Date(Date.now()-(11-i)*86400000);return {day:d.toISOString().slice(0,10),down:(1+i*7%5)*1.4e9,up:(1+i*3%4)*2e8}})}
+          break}
          case 'inbox.read':result={status:'ask',items:[]};break
          case 'steam.list':result=[{appId:42,name:'Demo game'}];break
          case 'timer':

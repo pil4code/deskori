@@ -292,6 +292,7 @@ internal sealed partial class MainWindow
                 finally { if (activated) SyncProfile(); }
                 break;
             }
+            case var _ when command.StartsWith("trends."): return TrendsFeature(command, p);
             case var _ when command.StartsWith("wins."): return await WindowsFeature(command, p);
             case var _ when command.StartsWith("files."): return await FilesFeature(command, p);
             case var _ when command.StartsWith("text."): return await TextToolsFeature(command, p);

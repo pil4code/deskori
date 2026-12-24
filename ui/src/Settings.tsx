@@ -46,6 +46,7 @@ export function SettingsPage(){
       <Toggle label="Show banners" sub="In-app while focused, Windows tray alerts in the background." value={p.banners} onChange={banners=>settings({banners})}/>
       <Toggle label="Quiet mode" sub="Keep alerts in the Deskori inbox without banners." value={p.quiet} onChange={quiet=>settings({quiet})}/>
       <Toggle label="Device changes" sub="Notify when hardware is added or removed." value={p.deviceAlerts} onChange={deviceAlerts=>settings({deviceAlerts})}/>
+      <Toggle label="PC health" sub="Tell you when storage or memory is almost full." value={p.healthAlerts!==false} onChange={healthAlerts=>settings({healthAlerts})}/>
       <Setting label="Other Windows alerts"><Tool tool="notification">Notifications</Tool></Setting>
     </section>
     <section className="panel">

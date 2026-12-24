@@ -1,0 +1,20 @@
+.trend{margin-top:16px}
+.trendHead{display:flex;align-items:center;gap:9px;margin-bottom:8px;font-size:12.5px;color:var(--secondary)}
+.trendHead i{width:9px;height:9px;border-radius:3px}
+.trendHead h3{flex:1}
+.trendHead strong{color:var(--text)}
+.trendPlot{position:relative;height:96px;border-radius:10px;cursor:crosshair;outline-offset:4px}
+.trendPlot:focus-visible{outline:2px solid var(--accent)}
+.trendPlot svg{display:block;width:100%;height:100%}
+.gridLine{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.trendPlot .scale{position:absolute;right:2px;top:calc(50% + 2px);font-size:10.5px;color:var(--secondary);pointer-events:none}
+.trendPlot .scale.top{top:3px}
+.crosshair{position:absolute;top:0;bottom:0;width:1px;background:var(--secondary);pointer-events:none}
+.trendDot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;box-shadow:0 0 0 2px var(--surface,#16171f);pointer-events:none}
+.trendAxis{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--secondary)}
+.trendAxis.week span{flex:1;text-align:center}
+.trendFoot{margin-top:14px;align-items:center}
+.trendFoot .hint{margin:0}
+.dataUse{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:30px;align-items:center}
+.dataUse p{color:var(--secondary);margin-top:6px}
+.dataUse .bars{margin:0;height:130px;align-items:stretch}

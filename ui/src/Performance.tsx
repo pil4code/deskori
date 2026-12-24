@@ -4,6 +4,7 @@ import {act,copy,go,useHub} from './bridge'
 import {bytes,capacity,pct,rate,trimModel,uptime} from './format'
 import {BadgeIcon,Button,Chart,Empty,IconButton,Loading,PageTitle,PanelTitle,Refresh,SearchBox,Segments,Tool} from './shared'
 import type {Sample} from './types'
+import {DataUsePanel,HistoryPanel} from './Trends'
 
 type Metric = 'cpu'|'ram'|'gpu'|'down'|'up'
 const metrics={
@@ -58,6 +59,7 @@ export function PerformancePage(){
   </PageTitle>
   <div className="stack">
     <div className="largeCharts">{(['cpu','ram','gpu'] as const).map(m=><div className="panel metric largeMetric" key={m}><MetricDisplay type={m} large/></div>)}</div>
+    <HistoryPanel/>
     <section className="panel">
       <PanelTitle title="This PC" icon={Monitor}><PlanSelector/></PanelTitle>
       <dl className="details compactDetails">
@@ -103,6 +105,7 @@ export function NetworkPage(){
         </div>
       })}
     </section>
+    <DataUsePanel/>
     <section className="panel">
      <PanelTitle title="Active adapters" icon={Router}><Button small tone="quiet" icon={Wifi} onClick={()=>act('open',{key:'wifi'})}>Wi-Fi <ArrowUpRight size={14}/></Button></PanelTitle>
      {!sample?<Loading/>:sample.adapters.map(a=>

@@ -215,6 +215,7 @@ var largest = FileCare.Largest(directory, 1, 20, CancellationToken.None, outside
 Check(largest.Length == 1 && largest[0].Size >= 50, "find the largest files");
 try { FileCare.Largest(directory, 1, 1, new CancellationToken(true)); throw new Exception("Scan ignored cancel"); }
 catch (OperationCanceledException) { Check(true, "stop a file scan"); }
+TrendChecks.Run(Check);
 Directory.Delete(Path.Combine(junk, "link"));
 Directory.Delete(directory, true);
 Console.WriteLine($"{passes} checks passed.");
