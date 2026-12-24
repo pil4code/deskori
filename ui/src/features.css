@@ -119,3 +119,4 @@ button.metric:active:not(:disabled),.control:active:not(:disabled){transform:sca
 [data-theme=light] .shell::before,[data-theme=light] .trayView::before{opacity:.55}
 [data-theme=light] .navLink[aria-current]{color:color-mix(in srgb,var(--accent) 68%,var(--text))}
 [data-theme=light] .profileCard .button{color:color-mix(in srgb,var(--ink) 72%,var(--text))}
+.toolPanel .panelTitle{min-height:36px}

@@ -372,6 +372,10 @@ test('tray panel fits, controls media and opens pages in the main window',async(
  const errors=await start(page,'#panel')
  await expect(page.locator('aside')).toHaveCount(0)
  expect(await page.locator('.trayView').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0)
+ // The app sizes its window to this report, so the picture uses it too.
+ await expect.poll(async()=>(await sent(page,'panel.size')).at(-1)?.height??0).toBeGreaterThan(604)
+ await page.setViewportSize({width:384,height:(await sent(page,'panel.size')).at(-1).height})
+ expect(await page.locator('.trayView').evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0)
  await page.screenshot({path:'../artifacts/previews/panel.png',animations:'disabled'})
  await nav(page,'Pause media')
  await expect(page.getByRole('button',{name:'Previous track'})).toBeDisabled()
