@@ -22,7 +22,8 @@ internal sealed partial class MainWindow
         Guard(() =>
         {
             var prior = store.Current;
-            var state = Scheduler.Tick(prior, DateTimeOffset.Now);
+            var now = DateTimeOffset.Now;
+            var state = Clocks.Tick(Habits.Tick(Scheduler.Tick(prior, now), now), now);
             if (ReferenceEquals(prior, state)) return;
             Keep(state);
             var fresh = state.Alerts.TakeWhile(a => prior.Alerts.Length == 0 || a.Id != prior.Alerts[0].Id).ToArray();

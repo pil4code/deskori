@@ -27,19 +27,21 @@ public sealed class LocalStore
         if (state is null || state.Settings is null || state.Alerts is null || state.Reminders is null ||
             state.Notes is null || state.Presets is null || state.Shortcuts is null ||
             state.Pins is null || state.Sessions is null ||
-            state.Rules is null || state.Holds is null || state.Colors is null || state.Layouts is null) throw new JsonException("Invalid workspace.");
+            state.Rules is null || state.Holds is null || state.Colors is null || state.Layouts is null ||
+            state.Habits is null || state.Clocks is not { Timers: not null, Cities: not null, Watch: not null }) throw new JsonException("Invalid workspace.");
         if (state.Version != 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
         return state;
     }
 
     public static void Export(Workspace value, string file) =>
-        WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
+        WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null, Clocks = new() { Cities = value.Clocks.Cities } }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
 
     /// <summary>Reads a backup and checks every part. What is running right now stays as it is.</summary>
     public static Workspace Import(string file, Workspace now)
     {
         if (new FileInfo(file).Length > 50_000_000) throw new InvalidDataException("That file is too large to be a Deskori backup.");
         Workspace saved;
+        bool habits, clocks; // older backups have none, so what is here now stays
         // Every property has a default, so check that this really is a backup before replacing anything.
         try
         {
@@ -48,6 +50,8 @@ public sealed class LocalStore
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
                 !new[] { "settings", "notes", "reminders", "presets" }.All(key => root.TryGetProperty(key, out _)))
                 throw new JsonException();
+            habits = root.TryGetProperty("habits", out _);
+            clocks = root.TryGetProperty("clocks", out _);
         }
         catch (JsonException) { throw new InvalidDataException("That file is not a Deskori backup."); }
         try { saved = Read(file); }
@@ -66,6 +70,8 @@ public sealed class LocalStore
             Colors = Clean(saved.Colors, c => c.Length == 7 && c[0] == '#' && c[1..].All(char.IsAsciiHexDigit)),
             Layouts = WindowLayouts.Clean(saved.Layouts),
             PinNames = saved.PinNames ?? [],
+            Habits = habits ? Habits.Clean(saved.Habits, DateTimeOffset.Now) : now.Habits,
+            Clocks = now.Clocks with { Cities = clocks ? Clocks.CleanCities(saved.Clocks.Cities) : now.Clocks.Cities },
             Active = now.Active, Holds = now.Holds, Clock = now.Clock, Dimmed = now.Dimmed
         };
         // The profile in use must stay available so it can be restored.

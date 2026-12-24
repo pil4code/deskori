@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react'
-import {AlarmClock,Bell,BellOff,Check,CheckCheck,Clock3,Inbox as InboxIcon,Monitor,PlugZap,RefreshCw,ShieldCheck,Timer,X} from 'lucide-react'
+import {AlarmClock,Bell,BellOff,Check,CheckCheck,Clock3,Flame,Inbox as InboxIcon,Monitor,PlugZap,RefreshCw,ShieldCheck,Timer,X} from 'lucide-react'
 import {act,confirmAction,report,rpc,settings,useHub,testAlert} from './bridge'
 import {when} from './format'
 import type {Inbox} from './types'
@@ -64,7 +64,7 @@ export function NotificationsPage(){
       const reminder=item.kind==='reminder'
       const latest=reminder&&state.alerts.find(a=>a.related===item.related)?.id===item.id
       return <div key={item.id} className={'listRow alertRow'+(item.read?'':' unread')}>
-       <BadgeIcon icon={reminder?AlarmClock:item.kind==='focus'?Timer:item.kind==='device'?PlugZap:Bell} color={reminder?'peach':item.kind==='device'?'aqua':'iris'}/>
+       <BadgeIcon icon={reminder?AlarmClock:item.kind==='focus'?Timer:item.kind==='habit'?Flame:item.kind==='clock'?Clock3:item.kind==='device'?PlugZap:Bell} color={reminder?'peach':item.kind==='device'?'aqua':'iris'}/>
        <div className="grow">
         <h3>{item.title}</h3><p>{item.body}</p><small>{when(item.at,state.settings.use24Hour)}</small>
         {r&&latest&&!r.snoozeUntil&&<div className="row alertActions">

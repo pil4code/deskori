@@ -149,6 +149,7 @@ public static class Changes
             }
             case "rule.delete": return s with { Rules = s.Rules.Where(r => r.Id != id).ToArray() };
             case "color.clear": return s with { Colors = [] };
+            case var _ when command.StartsWith("habit."): return Habits.Apply(s, command, p, now);
             default: throw new ArgumentException("Unknown command.");
         }
     }

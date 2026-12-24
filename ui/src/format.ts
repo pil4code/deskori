@@ -42,3 +42,13 @@ export function readTime(text:string,use24Hour=true):string|null{
  if(half)hour=hour%12+(half==='p'?12:0)
  return String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')
 }
+/** 1:02:03.45 for people. The hundredths are cut, never rounded up. */
+export function lapTime(ms:number){
+ const s=Math.floor(ms/1000),h=Math.floor(s/3600)
+ return (h?h+':'+pad(Math.floor(s%3600/60)):String(Math.floor(s/60)).padStart(2,'0'))+':'+pad(s%60)+'.'+pad(Math.floor(ms%1000/10))
+}
+/** Time of each lap, and which were the fastest and slowest. Nothing is marked while all are equal. */
+export function lapList(ends:number[]){
+ const times=ends.map((end,i)=>end-(ends[i-1]??0)),fast=Math.min(...times),slow=Math.max(...times)
+ return times.map((ms,i)=>({n:i+1,ms,end:ends[i],mark:fast===slow?'':ms===fast?'Fastest':ms===slow?'Slowest':''}))
+}

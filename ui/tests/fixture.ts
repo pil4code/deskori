@@ -14,10 +14,26 @@ export async function start(page: Page, hash='') {
    const later=new Date(today);later.setHours(18,0,0,0)
    const machine={computer:'Studio PC',os:'Windows 11',cpu:'Intel Core i7-14700K',threads:28,gpus:['NVIDIA GeForce RTX 4070'],
      disks:[{root:'C:\\',name:'System',total:1000e9,free:400e9,type:'Fixed',format:'NTFS'}],plans:[{id:'one',name:'Balanced',current:true},{id:'two',name:'High performance'}]}
+   function sampleHabits(){
+     const day=(back:number)=>{const d=new Date(2026,8,9-back);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+     const log=(goal:number,from:number,gap:number)=>Object.fromEntries(Array.from({length:120-from},(_,i)=>i+from).filter(i=>i%gap||!i).map(i=>[day(i),goal>1&&i%5===0?Math.ceil(goal/2):goal]))
+     const plans=(target:number,days=[0,1,2,3,4,5,6])=>[{from:day(115),days,target}]
+     return [{id:'h1',name:'Drink water',icon:'water',accent:'blue',plans:plans(8),log:{...log(8,1,17),[day(0)]:3},nudge:'18:00',archived:false},
+       {id:'h2',name:'Read a few pages',icon:'book',accent:'iris',plans:plans(1),log:log(1,0,13),nudge:null,archived:false},
+       {id:'h3',name:'Evening walk',icon:'walk',accent:'aqua',plans:plans(1,[1,3,5]),log:log(1,1,4),nudge:null,archived:false},
+       {id:'h4',name:'Practice guitar',icon:'music',accent:'peach',plans:plans(1),log:log(1,2,3),nudge:null,archived:true}]
+   }
+   function sampleClocks(){
+     const at=(minutes:number)=>new Date(+new Date(2026,8,9,14,21)+minutes*60000).toISOString()
+     return {timers:[{id:'t1',name:'Tea',seconds:600,remaining:600,end:at(7),repeat:false,finished:null},{id:'t2',name:'Stretch',seconds:3600,remaining:3600,end:at(65),repeat:true,finished:null},{id:'t3',name:'Pasta',seconds:540,remaining:200,end:null,repeat:false,finished:null},{id:'t4',name:'',seconds:300,remaining:300,end:null,repeat:false,finished:at(-12)}],
+       cities:['London','Tokyo','New York'],watch:{since:null,before:204380,laps:[61200,118900,204380]}}
+   }
    const workspace:any={
      settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,clipboardImages:false,hotkeys:[]},
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
-     layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
+     layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],
+     habits:sampleHabits(),clocks:sampleClocks(),
+     rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
      presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
        {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},
        {id:'night',name:'Late night',color:'peach',scheme:null,volume:15,micMute:true,quiet:null,keepAwake:false}]

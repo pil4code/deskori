@@ -1,1 +1,47 @@
-/* Clock page */
+.timerForm{display:flex;align-items:flex-end;gap:12px}
+.timerForm .field input{min-height:40px;color:var(--text);font-weight:450}
+.timerLength{width:170px}
+.timerRepeat{display:flex;align-items:center;gap:9px;height:40px;padding:0 6px;font-size:12.5px;color:var(--secondary)}
+.timerForm>.button{height:40px}
+.timerHelp{margin:13px 0 10px}
+.timerHelp.errorText{color:var(--danger)}
+.timerGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--gap)}
+.timerCard{display:flex;flex-direction:column;align-items:center;gap:14px}
+.timerHead{display:flex;align-items:center;gap:2px;width:100%}
+.timerHead h2{flex:1}
+.timerHead .iconButton{color:var(--muted)}
+.timerHead .iconButton:last-child{margin-right:-6px}
+.timerHead [aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.timerRing{position:relative;width:168px;height:168px;display:grid;place-items:center;text-align:center}
+.timerRing svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.timerRing circle{fill:none;stroke:var(--hover);stroke-width:6}
+.timerRing .timerLeft{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .25s linear}
+.paused .timerLeft{stroke:var(--muted)}
+.finished .timerLeft{stroke:var(--ok)}
+.timerRing strong{display:block;font-size:35px;line-height:1.15;font-weight:580;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.timerRing strong.long{font-size:28px}
+.timerRing small{display:block;margin-top:3px;max-width:130px}
+.stopwatch{display:flex;flex-direction:column;align-items:center;gap:22px;padding-block:38px 32px}
+.stopDigits{font-size:clamp(52px,8vw,88px);line-height:1.1;font-weight:520;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.stopwatch .button{min-width:124px;height:42px;border-radius:21px;font-size:14px}
+.laps{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;user-select:text}
+.laps th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:0 0 9px}
+.laps td{padding:10px 0;border-top:1px solid var(--line);color:var(--secondary)}
+.laps :is(td,th):first-child{width:64px}
+.laps :is(td,th):nth-child(n+3){text-align:right;width:28%}
+.laps td:nth-child(3){color:var(--text);font-weight:560}
+.laps .fastest td:nth-child(-n+3){color:var(--ok)}
+.laps .slowest td:nth-child(-n+3){color:var(--peach)}
+.worldTop{display:flex;align-items:flex-end;gap:12px;margin-bottom:18px}
+.worldTime{font-size:44px;line-height:1.2;font-weight:570;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.worldDate{width:160px}
+.worldDate input{color:var(--text);height:37px;padding-block:0}
+.worldScale{display:flex;justify-content:space-between;margin-top:3px}
+.worldScale small{font-size:11px}
+.worldHere .hint{margin-top:10px}
+.cityRow{gap:8px}
+.cityRow .grow{margin-left:6px}
+.cityTime{font-size:22px;font-weight:570;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin-right:8px;white-space:nowrap}
+.cityList{min-height:200px}
+.cityList small{margin-left:4px}
+.cityError{padding:0 25px 6px}
