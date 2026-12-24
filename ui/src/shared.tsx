@@ -154,10 +154,10 @@ export function TimeField({value,set}:{value:string;set:(value:string)=>void}){
  const [draft,setDraft]=useState<string|null>(null)
  const input=useRef<HTMLInputElement>(null)
  const [h,m]=value.split(':').map(Number),shown=value?time(new Date(2026,0,1,h,m),use24Hour):''
- useEffect(()=>{setDraft(d=>d!==null&&readTime(d)===(value||null)?d:value?null:d)},[value])
- useEffect(()=>{input.current?.setCustomValidity(readTime(draft??shown)?'':use24Hour?'Enter a time such as 17:30.':'Enter a time such as 5:30 PM.')},[draft,shown,use24Hour])
+ useEffect(()=>{setDraft(d=>d!==null&&readTime(d,use24Hour)===(value||null)?d:value?null:d)},[value])
+ useEffect(()=>{input.current?.setCustomValidity(readTime(draft??shown,use24Hour)?'':use24Hour?'Enter a time such as 17:30.':'Enter a time with AM or PM, such as 5:30 PM.')},[draft,shown,use24Hour])
  return <input ref={input} required autoComplete="off" maxLength={11} placeholder={use24Hour?'17:30':'5:30 PM'} value={draft??shown}
-   onChange={e=>{setDraft(e.target.value);set(readTime(e.target.value)??'')}} onBlur={()=>{if(value)setDraft(null)}}
+   onChange={e=>{setDraft(e.target.value);set(readTime(e.target.value,use24Hour)??'')}} onBlur={()=>{if(value)setDraft(null)}}
    onKeyDown={e=>{if(!value||e.key!=='ArrowUp'&&e.key!=='ArrowDown')return
      e.preventDefault();markUnsaved(true)
      const total=(h*60+m+(e.key==='ArrowUp'?5:1435))%1440

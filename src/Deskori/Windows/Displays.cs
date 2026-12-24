@@ -163,10 +163,11 @@ internal static class Displays
     }
 
     /// <summary>Sets a level and makes sure the monitor really followed. Slower, for changes nobody is watching.</summary>
-    public static void EnsureBrightness(string id, int level)
+    public static void EnsureBrightness(string id, int level, Func<bool>? cancelled = null)
     {
         for (int tries = 0; ; tries++)
         {
+            if (cancelled?.Invoke() == true) return;
             SetBrightness(id, level);
             int? now = null;
             for (int reads = 0; reads < 8 && now == null; reads++)
@@ -175,7 +176,10 @@ internal static class Displays
                 lock (Gate) now = Level(id);
             }
             // Built-in panels are not read this way, and some monitors round to their own steps.
-            if (now == null || Math.Abs(now.Value - level) <= 2 || tries == 3) return;
+            if (now == null || Math.Abs(now.Value - level) <= 2 || cancelled?.Invoke() == true) return;
+            if (tries < 3) continue;
+            if (Math.Abs(now.Value - level) <= 10) return;
+            throw new InvalidOperationException("This display did not follow the brightness change. Its picture mode may lock the level.");
         }
     }
 

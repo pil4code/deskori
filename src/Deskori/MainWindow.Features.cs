@@ -51,8 +51,8 @@ internal sealed partial class MainWindow
             case "display.brightness":
             {
                 int level = p.GetProperty("level").GetInt32();
+                profiles.Chosen(id); // first, so a restore on its way to this display stops
                 await Task.Run(() => Displays.SetBrightness(id, level));
-                profiles.Chosen(id);
                 return null;
             }
             case "display.mode":

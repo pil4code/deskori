@@ -9,9 +9,14 @@ internal sealed class Profiles(LocalStore store)
     /// <summary>Ends when all brightness changes asked for so far are done.</summary>
     public Task Idle { get; private set; } = Task.CompletedTask;
 
+    // Counts manual changes per display, so queued work never overrides what someone chose meanwhile.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> manual = new();
+
     // Displays can take seconds to answer, so they are changed in order in the background.
     private async Task<(int Done, List<string> Failed)> Dim(Task earlier, Dictionary<string, int>? levels, int everywhere = 0, bool restoring = false, bool quiet = false)
     {
+        var before = manual.ToDictionary();
+        bool Overruled(string key) => manual.GetValueOrDefault(key) != before.GetValueOrDefault(key);
         await earlier;
         List<string> failed = [];
         HashSet<string> done = [];
@@ -21,8 +26,8 @@ internal sealed class Profiles(LocalStore store)
             {
                 int level;
                 foreach (var screen in Displays.Read())
-                    if (levels == null ? (level = everywhere) >= 0 && screen.Brightness != null : levels.TryGetValue(Displays.Key(screen.Id), out level))
-                        try { Displays.EnsureBrightness(screen.Id, level); done.Add(Displays.Key(screen.Id)); }
+                    if (!Overruled(Displays.Key(screen.Id)) && (levels == null ? (level = everywhere) >= 0 && screen.Brightness != null : levels.TryGetValue(Displays.Key(screen.Id), out level)))
+                        try { Displays.EnsureBrightness(screen.Id, level, () => Overruled(Displays.Key(screen.Id))); done.Add(Displays.Key(screen.Id)); }
                         catch (Exception e) when (e is InvalidOperationException or System.Management.ManagementException) { failed.Add(screen.Name); }
             });
         }
@@ -30,9 +35,9 @@ internal sealed class Profiles(LocalStore store)
         try
         {
             // A display that is off or unplugged stays on the list for when it returns.
-            if (restoring && store.Current.Dimmed is { } waiting)
+            if ((restoring || levels == null) && store.Current.Dimmed is { } waiting)
             {
-                var left = waiting.Where(d => !(done.Contains(d.Key) && levels!.GetValueOrDefault(d.Key) == d.Value)).ToDictionary();
+                var left = waiting.Where(d => !(done.Contains(d.Key) && (levels == null || levels.GetValueOrDefault(d.Key) == d.Value))).ToDictionary();
                 store.Keep(store.Current with { Dimmed = left.Count > 0 ? left : null });
             }
             if (failed.Count > 0 && !quiet) Problem?.Invoke(new InvalidOperationException($"Could not {(restoring ? "restore" : "set")} the brightness of {string.Join(" and ", failed)}. You can set it in Displays."));
@@ -49,9 +54,17 @@ internal sealed class Profiles(LocalStore store)
         return both;
     }
 
+    private static Dictionary<string, int>? Without(Dictionary<string, int>? waiting, Dictionary<string, int>? taken)
+    {
+        if (waiting == null || taken == null) return waiting;
+        var left = waiting.Where(d => !taken.ContainsKey(d.Key)).ToDictionary();
+        return left.Count > 0 ? left : null;
+    }
+
     /// <summary>Someone set this display by hand, so nothing should change it back later.</summary>
     public void Chosen(string id)
     {
+        manual.AddOrUpdate(Displays.Key(id), 1, (_, n) => n + 1);
         if (store.Current.Dimmed is not { } waiting || !waiting.ContainsKey(Displays.Key(id))) return;
         var left = waiting.Where(d => d.Key != Displays.Key(id)).ToDictionary();
         store.Keep(store.Current with { Dimmed = left.Count > 0 ? left : null });
@@ -107,7 +120,8 @@ internal sealed class Profiles(LocalStore store)
         // Write the recovery data before the very first Windows change, even if the app later exits.
         store.Commit(state with
         {
-            Active = restore, Settings = state.Settings with { Quiet = selected.Quiet ?? state.Settings.Quiet }
+            // The new restore point now remembers any level still waiting to be put back.
+            Dimmed = Without(state.Dimmed, restore.Brightness), Active = restore, Settings = state.Settings with { Quiet = selected.Quiet ?? state.Settings.Quiet }
         });
         try
         {

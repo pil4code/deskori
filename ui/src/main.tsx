@@ -208,25 +208,32 @@ function Welcome(){
 }
 /** When the focused button disappears, for example after deleting a row, continue at its neighbour. */
 function useKeepFocus(){
- const path=useRef<{parent:Element;index:number}[]>([]),last=useRef<Element|null>(null)
+ const path=useRef<{parent:Element;index:number}[]>([]),last=useRef<Element|null>(null),visible=useRef(false),busy=useRef(false)
  useEffect(()=>{
+   function look(){const r=last.current?.isConnected?last.current.getBoundingClientRect():null;if(r)visible.current=r.bottom>0&&r.top<innerHeight}
    function focus(e:FocusEvent){
      const el=e.target as Element
      if(!el.closest('main')||el.closest('dialog')||el.tagName==='MAIN')return
-     last.current=el;path.current=[]
+     last.current=el;path.current=[];busy.current=false;look()
      for(let child=el;child.parentElement&&child.tagName!=='MAIN';child=child.parentElement)path.current.push({parent:child.parentElement,index:[...child.parentElement.children].indexOf(child)})
    }
-   document.addEventListener('focusin',focus)
-   return ()=>document.removeEventListener('focusin',focus)
+   document.addEventListener('focusin',focus);document.addEventListener('scroll',look,{capture:true,passive:true})
+   return ()=>{document.removeEventListener('focusin',focus);document.removeEventListener('scroll',look,{capture:true})}
  },[])
  useEffect(()=>{
    const el=last.current
-   if(!el||el.isConnected&&!(el as HTMLButtonElement).disabled||document.activeElement!==document.body||snapshot().dialog)return
-   last.current=null
+   if(!el||document.activeElement!==document.body||snapshot().dialog)return
+   if(el.isConnected){
+     // A busy button is disabled for a moment and gets its focus back afterwards.
+     if((el as HTMLButtonElement).disabled)busy.current=true
+     else if(busy.current){busy.current=false;(el as HTMLElement).focus({preventScroll:true})}
+     return
+   }
+   last.current=null;busy.current=false
    const usable='button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]'
    const near=path.current.find(p=>p.parent.isConnected&&p.parent.closest('main')),row=near?.parent.children[Math.min(near.index,near.parent.children.length-1)]
    const next=row?.matches(usable)?row:row?.querySelector(usable)
-   ;((next??document.querySelector('main')) as HTMLElement|null)?.focus({preventScroll:!next})
+   ;((next??document.querySelector('main')) as HTMLElement|null)?.focus({preventScroll:!next||!visible.current})
  })
 }
 function App(){

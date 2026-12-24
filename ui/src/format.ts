@@ -32,12 +32,13 @@ export const sorted=(items:Reminder[])=>[...items].sort((a,b)=>Number(a.done)-Nu
 export const trimModel=(name:string)=>name.replace(/\(R\)|\(TM\)|®|™/ig,'').replace(/\s+/g,' ').replace(/( Processor| with Radeon Graphics| \d+-Core| @ .*)/ig,'').trim()
 
 /** Reads "17:30", "5:30 pm", "5pm" or "0930" and returns HH:mm, or null. */
-export function readTime(text:string):string|null{
+export function readTime(text:string,use24Hour=true):string|null{
  const m=/^\s*(\d{1,2})(?:[:.]?(\d\d))?\s*(?:([ap])\.?m?\.?)?\s*$/i.exec(text)
  if(!m||!m[2]&&!m[3])return null
  let hour=+m[1]
  const minute=+(m[2]??0),half=m[3]?.toLowerCase()
  if(minute>59||hour>(half?12:23)||half&&!hour)return null
+ if(!use24Hour&&!half&&hour>=1&&hour<=12)return null // morning or evening? Ask instead of guessing.
  if(half)hour=hour%12+(half==='p'?12:0)
  return String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')
 }
