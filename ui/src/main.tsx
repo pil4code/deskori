@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,Headphones,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,Pin,KeyRound,QrCode,TextQuote,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
@@ -80,8 +80,11 @@ function NavLink({route}:{route:Route}){
    <Icon size={18}/><span className="navLabel">{label}</span>{!!badge&&<span className="navCount">{badge>99?'99+':badge}</span>}
  </button>
 }
+/** The width at which styles.css makes the sidebar narrow by itself. */
+const small=matchMedia('(max-width:1080px)')
+const watchSmall=(changed:()=>void)=>{small.addEventListener('change',changed);return ()=>small.removeEventListener('change',changed)}
 function Sidebar(){
- const {info,page,collapsed}=useHub()
+ const {info,page,collapsed}=useHub(),narrow=useSyncExternalStore(watchSmall,()=>small.matches)||collapsed
  const list=useRef<HTMLElement>(null)
  const [folded,setFolded]=useState<string[]>(()=>{try{const f=JSON.parse(localStorage.getItem('folded')||'[]');return Array.isArray(f)?f:[]}catch{return []}})
  const fold=(name:string)=>{const next=folded.includes(name)?folded.filter(n=>n!==name):[...folded,name];localStorage.setItem('folded',JSON.stringify(next));setFolded(next)}
@@ -93,13 +96,13 @@ function Sidebar(){
    const size=new ResizeObserver(edges)
    size.observe(nav);nav.addEventListener('scroll',edges,{passive:true})
    return ()=>{size.disconnect();nav.removeEventListener('scroll',edges)}
- },[page,collapsed,folded])
+ },[page,narrow,folded])
  return <aside>
    <div className="brand drag"><img src={logo} alt="" draggable={false}/><strong>Deskori</strong></div>
    <nav ref={list} aria-label="Main navigation">
      {groups.map(g=>{
        // The narrow sidebar has no headings to unfold with, so it always shows everything.
-       const closed=folded.includes(g.name)&&!collapsed
+       const closed=folded.includes(g.name)&&!narrow
        return <div key={g.name} role="group" aria-label={g.name} className="navGroup"><button type="button" className="navHeading" aria-expanded={!closed} onClick={()=>fold(g.name)}>{g.name}<ChevronRight size={13}/></button>
          {g.routes.filter(r=>!closed||r.key===page).map(r=><NavLink key={r.key} route={r}/>)}</div>})}
    </nav>

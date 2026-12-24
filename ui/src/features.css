@@ -164,17 +164,19 @@ nav[data-below=true]{--below:26px}
 .navHeading:hover svg,.navHeading:focus-visible svg,.navHeading[aria-expanded=false] svg{opacity:1}
 .navHeading[aria-expanded=false] svg{transform:none}
 [data-motion=reduce] .navHeading svg{transition:none}
+@media (max-width:1080px){.navHeading{display:none}}
 /* Save and Cancel stay in view while a long dialog scrolls. */
 .modal{scroll-padding-bottom:86px}
-.modal>form>.formFoot{position:sticky;bottom:0;z-index:2;background:color-mix(in srgb,var(--panel) 97%,transparent)}
+.modal>.formFoot,.modal>form>.formFoot{position:sticky;bottom:0;z-index:2;background:var(--panel)}
 
 /* Timers, the next reminder and habits in the tray panel. */
-.trayView .glance{padding-block:7px;display:grid;gap:1px}
+.trayView .glance{padding-block:7px;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
 .glanceRow{display:flex;align-items:center;gap:10px;min-height:32px;font-size:12.5px}
 .glanceRow>svg{color:var(--accent);flex-shrink:0}
 .glanceRow>button.grow{text-align:left}
 .glanceRow strong,.glanceRow small{font-variant-numeric:tabular-nums;flex-shrink:0}
 .glanceRow .iconButton{margin-right:-8px}
+.glanceRow .late{color:var(--peach)}
 .trayView .panel.habitStrip{flex-wrap:wrap;gap:8px 10px;padding-block:11px;min-height:0}
 .trayView .habitStrip h2{font-size:13px}
 .trayView .habitChips{flex:1 0 100%;justify-content:flex-start}

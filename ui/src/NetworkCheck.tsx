@@ -22,7 +22,7 @@ export function NetworkCheckPanel(){
    {name:'Internet',icon:Globe2,value:r.internet===null?'Failed':r.signIn?'Sign-in needed':ms(r.internet)},
  ]:[]
  return <section className="panel netCheck" aria-label="Connection check">
-  <PanelTitle title="Connection check" icon={Globe2}><Button small disabled={busy} onClick={run}>{busy?'Checking…':result||error?'Check again':'Check now'}</Button></PanelTitle>
+  <PanelTitle title="Connection check" icon={Globe2}><Button small disabled={busy} aria-busy={busy||undefined} onClick={run}>{busy?'Checking…':result||error?'Check again':'Check now'}</Button></PanelTitle>
   <div aria-live="polite" aria-busy={busy}>
    {error?<p className="errorText" role="alert">{error}</p>:v&&Icon?<div className={busy?'netResult old':'netResult'}>
      <div className={'netVerdict '+v.state}><Icon size={24}/><div><h3>{v.title}</h3><p>{v.advice}</p></div></div>

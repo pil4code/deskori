@@ -1,19 +1,27 @@
 import type {Reminder} from './types'
 import {due} from './format'
 
+/** A time on a day, or the first minute after it when clocks skip it in spring, as Windows does it. */
+function on(day:Date,hour:number,minute:number){
+ for(let extra=0;;extra++){
+   const wall=hour*60+minute+extra,d=new Date(day.getFullYear(),day.getMonth(),day.getDate(),0,wall)
+   if(extra>180||d.getHours()*60+d.getMinutes()===wall%1440)return d
+ }
+}
 /** When a reminder comes up from one day to another, both included. Repeats keep their time of day, also when clocks change. */
 export function occurrences(r:Reminder,from:Date,to:Date):Date[]{
  if(r.done)return []
  const next=new Date(due(r)),end=new Date(to.getFullYear(),to.getMonth(),to.getDate()+1),list:Date[]=[]
- if(next>=from&&next<end)list.push(next)
+ const put=(d:Date)=>{if(d>=from&&d<end)list.push(d)}
+ put(next)
  if(r.repeat==='none')return list
- // A snooze moves only the next one. The routine itself goes on from its own time.
- const base=new Date(r.due),after=Math.max(+next,+base)
- const first=new Date(Math.max(+from,+base))
- for(let d=new Date(first.getFullYear(),first.getMonth(),first.getDate(),base.getHours(),base.getMinutes());d<end;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,base.getHours(),base.getMinutes())){
-   if(+d<=after||d<from)continue
-   const day=d.getDay()
-   if(r.repeat==='daily'||r.repeat==='weekdays'&&day>0&&day<6||r.repeat==='weekly'&&day===base.getDay())list.push(d)
+ // A snooze comes on top. The routine itself goes on from its own time.
+ const base=new Date(r.due),own=/^(\d\d):(\d\d)/.exec(r.at??''),hour=own?+own[1]:base.getHours(),minute=own?+own[2]:base.getMinutes()
+ if(!r.fired&&base>next)put(base)
+ const first=new Date(Math.max(+from,+new Date(base.getFullYear(),base.getMonth(),base.getDate()+1)))
+ for(let day=new Date(first.getFullYear(),first.getMonth(),first.getDate());day<end;day=new Date(day.getFullYear(),day.getMonth(),day.getDate()+1)){
+   const week=day.getDay()
+   if(r.repeat==='daily'||r.repeat==='weekdays'&&week>0&&week<6||r.repeat==='weekly'&&week===base.getDay())put(on(day,hour,minute))
  }
  return list
 }

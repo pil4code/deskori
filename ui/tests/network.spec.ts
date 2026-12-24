@@ -24,3 +24,20 @@ test('the connection check runs on request and explains the result',async({page}
  }
  expect(errors).toEqual([])
 })
+
+test('the check button keeps the keyboard focus while it works',async({page})=>{
+ await start(page)
+ await nav(page,'Network & storage')
+ await page.evaluate(()=>{const w=window as any,post=w.chrome.webview.postMessage;w.chrome.webview.postMessage=(m:any)=>{if(m.command==='net.check')w.finish=()=>post(m);else post(m)};w.replies['net.check']={reading:{connected:false,hasRouter:false,router:null,lost:0,lookup:null,internet:null,signIn:false},verdict:{state:'bad',title:'Not connected',advice:'Turn on Wi-Fi.'}}})
+ await page.getByRole('button',{name:'Check now'}).focus()
+ await page.keyboard.press('Enter')
+ await expect(page.getByRole('button',{name:'Checking…'})).toBeDisabled()
+ // Readings keep coming in from Windows meanwhile and afterwards.
+ const news=()=>page.evaluate(()=>(window as any).send('media',null))
+ await news()
+ await page.waitForTimeout(900)
+ await page.evaluate(()=>(window as any).finish())
+ await expect(page.getByText('Turn on Wi-Fi.')).toBeVisible()
+ await news()
+ await expect(page.getByRole('button',{name:'Check again'})).toBeFocused()
+})
