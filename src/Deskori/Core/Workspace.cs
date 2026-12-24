@@ -58,6 +58,7 @@ public record Workspace
     public WindowLayout[] Layouts { get; init; } = [];
     public Habit[] Habits { get; init; } = [];
     public ClockSet Clocks { get; init; } = new();
+    public Snippet[] Snippets { get; init; } = [];
     public RestorePoint? Active { get; init; }
 
     public static string Id() => Guid.NewGuid().ToString("N");

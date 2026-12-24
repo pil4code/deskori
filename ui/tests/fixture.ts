@@ -33,6 +33,7 @@ export async function start(page: Page, hash='') {
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
      layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],
      habits:sampleHabits(),clocks:sampleClocks(),
+     snippets:[{id:'s1',name:'Meeting follow-up',text:'Hello,\n\nthank you for the call on {date}. Here is a short summary of what we agreed.',group:'Work',pinned:true},{id:'s2',name:'Support reply',text:'Hi {clipboard}, we are looking into it and will write back soon.',group:'Work',pinned:false},{id:'s3',name:'Home address',text:'12 Example Street\nSampletown',group:'',pinned:false}],
      rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
      presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
        {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},

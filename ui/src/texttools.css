@@ -1,1 +1,82 @@
 /* Text tools page */
+.textTabs{margin-bottom:var(--gap)}
+.textTabs .segments button{padding:7px 16px;font-size:12.5px}
+
+.field textarea{color:var(--text);font-weight:450}
+.snippetGroups{gap:6px}
+.snippetGroups .filter{max-width:180px}
+.snippetGrid .noteCard{min-height:184px}
+.snippetGrid .noteContent p{-webkit-line-clamp:4}
+.snippetGrid mark,.snippetBlanks mark{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--text);border-radius:6px;padding:1px 6px;font-size:12px}
+.snippetGroup{text-align:center;font-size:12px;color:var(--muted)}
+.snippetBlanks{display:grid;gap:9px}
+.snippetBlanks .wrap{gap:7px}
+
+.workPane{display:flex;flex-direction:column}
+.workPane textarea{flex:1;height:250px;min-height:150px;max-height:none;resize:none;font-size:13.5px;user-select:text}
+.workPane .hint{margin-top:10px}
+.workProblem{flex:1;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:18px;text-align:center;border-radius:10px;background:color-mix(in srgb,var(--danger) 8%,transparent)}
+.workProblem svg{color:var(--danger)}
+.workProblem p{color:var(--text);max-width:360px;overflow-wrap:anywhere}
+.panel.workFacts{padding-block:14px}
+.workFacts dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.workFacts div{display:flex;flex-direction:column-reverse}
+.workFacts dt{font-size:12px;color:var(--muted)}
+.workFacts dd{font-size:19px;font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.workActions{display:grid;gap:17px}
+.workActions h3{font-size:12px;color:var(--muted);margin-bottom:9px}
+.workActions .wrap{gap:7px}
+.workActions .setting{border-top:1px solid var(--line);padding-bottom:0}
+
+.secretText{padding:26px 22px;border-radius:16px;background:var(--input);border:1px solid var(--line);text-align:center;font:500 22px/1.5 Consolas,'Cascadia Mono',monospace;letter-spacing:.02em;overflow-wrap:anywhere;white-space:pre-wrap;display:block}
+.secretText .digit{color:var(--accent)}
+.secretText .symbol{color:var(--pink)}
+.secretMeter{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:15px 0 10px}
+.secretMeter i{height:5px;border-radius:3px;background:var(--hover);transition:background .2s}
+.secretMeter[data-level='1'] i:first-child{background:var(--danger)}
+.secretMeter[data-level='2'] i:nth-child(-n+2){background:var(--peach)}
+.secretMeter[data-level='3'] i:nth-child(-n+3),.secretMeter[data-level='4'] i{background:var(--ok)}
+.secretStrength{margin-bottom:17px}
+.secretStrength strong{font-size:13px;color:var(--text)}
+.secretOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:34px;margin-top:10px}
+.secretOptions .setting{padding:13px 0;border-top:1px solid var(--line)}
+.secretOptions .setting:nth-child(-n+2){border-top-color:transparent}
+.secretRange{flex:1.4;min-width:60px}
+.secretNumber{min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+.secretNote{display:flex;align-items:center;gap:9px;border-top:1px solid var(--line);padding-top:15px;margin-top:6px}
+.secretNote svg{color:var(--ok)}
+.madeRow{display:flex;align-items:center;gap:8px;padding:13px 0}
+.madeRow+.madeRow{border-top:1px solid var(--line)}
+.madeRow:last-child{padding-bottom:0}
+.madeRow h3{font-size:12px;color:var(--muted)}
+.madeRow output{display:block;margin-top:3px;font:500 15px/1.5 Consolas,'Cascadia Mono',monospace}
+.numberRange{margin-right:6px}
+.numberRange label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--secondary)}
+.numberRange input{width:92px;color:var(--text)}
+
+.qrForm{display:flex;flex-direction:column;gap:16px}
+.qrForm .panelTitle{margin-bottom:0;flex-wrap:wrap}
+.qrForm .field textarea{color:var(--text);font-weight:450}
+.qrForm .field input{color:var(--text);font-weight:450;min-height:40px}
+/* Edge adds its own eye beside our Show button. */
+.qrForm input::-ms-reveal{display:none}
+.qrForm .field .hint{font-weight:450}
+.qrForm .segments{align-self:flex-start}
+.qrForm .setting{padding:0}
+.qrResult{display:flex;flex-direction:column;align-items:center}
+.qrResult .panelTitle{align-self:stretch}
+.qrResult .empty{flex:1}
+.qrCode{width:100%;max-width:330px;border-radius:16px;box-shadow:0 0 0 1px var(--line);margin:auto}
+.qrButtons{margin-top:18px;justify-content:center}
+.qrResult>.hint{margin-top:12px;text-align:center}
+
+@media (max-width:1000px){
+ .secretText{font-size:19px;padding:19px 16px}
+ .secretOptions{column-gap:22px}
+ .qrForm .segments button{padding-inline:9px}
+ .madeRow{flex-wrap:wrap}
+ .workPane textarea{height:170px}
+}
+/* Small colored text needs more contrast on light glass. */
+[data-theme=light] .textPage .filter.selected{color:color-mix(in srgb,var(--accent) 68%,var(--text))}
+[data-theme=light] .secretText .symbol{color:color-mix(in srgb,var(--pink) 82%,var(--text))}

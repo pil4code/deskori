@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,Headphones,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,Pin,type LucideIcon} from 'lucide-react'
+import {Activity,Headphones,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,Pin,KeyRound,QrCode,TextQuote,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
 import {act,close,copy,go,init,isPanel,openTool,report,pop,rpc,settings,snapshot,toast,toggleSidebar,useHub} from './bridge'
@@ -28,7 +28,7 @@ import {TrayView} from './Panel'
 import {capture,loadApps,pickColor,ToolsPage,copyText} from './Tools'
 import {LayoutDialog,placeLast,restoreLayout,WindowsPage} from './Windows'
 import {FilesPage} from './Files'
-import {TextPage} from './TextTools'
+import {copySnippet,openText,SnippetDialog,TextPage} from './TextTools'
 import {CapturesPage,pinArea} from './Captures'
 import {ShotEditor} from './ShotEditor'
 import {HabitDialog,HabitsPage} from './Habits'
@@ -134,6 +134,7 @@ const createItems:Command[]=[
  {name:'New reminder',icon:AlarmClock,run:()=>pop({kind:'reminder'}),hint:'Ctrl R'},
  {name:'New note',icon:SquarePen,run:()=>pop({kind:'note'}),hint:'Ctrl N'},
  {name:'New habit',icon:Flame,run:()=>pop({kind:'habit'}),hint:'Habits'},
+ {name:'New snippet',icon:TextQuote,run:()=>pop({kind:'snippet'}),hint:'Text tools'},
  {name:'New profile',icon:Gamepad2,run:()=>pop({kind:'preset'}),hint:'Game hub'},
  {name:'New rule',icon:Workflow,run:()=>pop({kind:'rule'}),hint:'Automation'},
 ]
@@ -168,6 +169,8 @@ function Finder({add=false}:{add?:boolean}){
    {name:'Copy text from the screen',icon:ScanText,keywords:'ocr read recognize words image',run:()=>{close();copyText().catch(report)},hint:'Tool'},
    {name:'Pick a color',icon:Pipette,run:()=>{close();pickColor().catch(report)},hint:'Tool'},
    ...[['Left half','left'],['Right half','right'],['Full size','full']].map(([name,zone])=>({name:'Last window: '+name.toLowerCase(),icon:Columns2,keywords:'snap move arrange maximize',run:()=>{close();void placeLast(zone)},hint:'Tool'})),
+   {name:'Make a password',icon:KeyRound,keywords:'generate random secure passphrase pin',run:()=>openText('secrets'),hint:'Text tools'},
+   {name:'Make a QR code',icon:QrCode,keywords:'barcode scan link wifi share',run:()=>openText('qr'),hint:'Text tools'},
    ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
  ]
  const destinations:Command[]=routes.map(r=>({name:r.label,icon:r.icon,run:()=>go(r.key),hint:'Open',keywords:r.keywords}))
@@ -178,6 +181,7 @@ function Finder({add=false}:{add?:boolean}){
    ...state.rules.map(r=>({name:r.name,icon:Workflow,run:()=>pop({kind:'rule',item:r}),hint:'Rule',keywords:'automation '+r.value})),
    ...state.shortcuts.map(s=>({name:s.name,icon:Gamepad2,run:()=>{close();void act('shortcut.launch',{id:s.id})},hint:'Launch'})),
    ...state.notes.map(n=>({name:n.title||n.body.slice(0,80),icon:NotebookPen,run:()=>pop({kind:'note',item:n}),hint:'Note',keywords:n.body})),
+   ...state.snippets.map(s=>({name:s.name,icon:TextQuote,run:()=>{close();copySnippet(s).catch(report)},hint:'Copy snippet',keywords:s.group+' '+s.text})),
    ...state.reminders.map(r=>({name:r.title,icon:AlarmClock,run:()=>pop({kind:'reminder',item:r}),hint:'Reminder'})),
    ...(devices??[]).map(d=>({name:d.name,icon:deviceIcon(d),run:()=>pop({kind:'device',item:d}),hint:d.group,keywords:d.className})),
  ]:[]
@@ -224,6 +228,7 @@ function Overlay(){
   case 'note':return <NoteDialog item={dialog.item}/>
   case 'habit':return <HabitDialog item={dialog.item}/>
   case 'city':return <CityDialog/>
+  case 'snippet':return <SnippetDialog item={dialog.item}/>
   case 'preset':return <PresetDialog item={dialog.item}/>
   case 'restore':return <RestoreDialog/>
   case 'steam':return <SteamDialog/>

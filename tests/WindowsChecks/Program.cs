@@ -8,6 +8,8 @@ static void Check(bool success, string name)
     if (!success) throw new Exception("Check failed: " + name);
     Console.WriteLine("PASS  " + name);
 }
+// Only this part, which leaves the real clipboard alone.
+if (args.Contains("--clipboard")) { ClipboardChecks.Run(Check); return; }
 var watch = Stopwatch.StartNew();
 using var monitor = new Telemetry();
 var audio = Audio.Read(true);

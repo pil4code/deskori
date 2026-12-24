@@ -96,7 +96,7 @@ internal sealed class Clipboards(string folder)
         }
     }
 
-    private static bool Private(IDataObject data)
+    public static bool Private(IDataObject data)
     {
         if (data.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || data.GetDataPresent("Clipboard Viewer Ignore")) return true;
         if (!data.GetDataPresent("CanIncludeInClipboardHistory")) return false;
