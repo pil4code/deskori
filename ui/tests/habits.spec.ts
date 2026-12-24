@@ -100,9 +100,9 @@ test('the overview row ticks habits, can be hidden and never makes the page scro
 test('one long habit name leaves room for the others on the overview',async({page})=>{
  await start(page)
  await page.evaluate(()=>{const w=window as any,base=w.testWorkspace.habits[0];w.testWorkspace.habits=['L'.repeat(60),'Walk','Read','Tea','Yoga'].map((name,i)=>({...base,id:'n'+i,name}));w.send('state',{...w.testWorkspace})})
- for(const [width,height] of [[1340,875],[1180,752]]){
+ for(const [width,height] of [[1340,875],[1180,752],[1000,700]]){
    await page.setViewportSize({width,height})
-   const cut=await page.locator('.habitChips button:not(:first-child) .ellipsis').evaluateAll(all=>all.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent))
+   const cut=await page.locator('.habitChips button:not(:first-child) .ellipsis').evaluateAll(all=>all.filter(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect().width>e.getBoundingClientRect().width+.02}).map(e=>e.textContent))
    expect(cut,width+' wide').toEqual([])
  }
 })
