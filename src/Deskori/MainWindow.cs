@@ -26,7 +26,11 @@ internal sealed partial class MainWindow : Form
         store = saves;
         clips = new(folder);
         profiles = new(saves);
-        profiles.Problem += Report;
+        profiles.Problem += e =>
+        {
+            Keep(store.Current.Notify("system", "Brightness not changed", e.Message, DateTimeOffset.Now));
+            Announce(store.Current.Alerts[0]);
+        };
         startHidden = hidden;
         verify = verifyMode;
         Text = "Deskori";
@@ -70,7 +74,7 @@ internal sealed partial class MainWindow : Form
                 catch (Exception ex)
                 {
                     var current = store.Current;
-                    store.Commit(current
+                    store.Keep(current
                         .Notify("system", "Shortcut unavailable", ex.Message, DateTimeOffset.Now));
                 }
             }
@@ -81,7 +85,7 @@ internal sealed partial class MainWindow : Form
                 WatchClipboard(store.Current.Settings.ClipboardHistory);
                 var keys = store.Current.Settings.Hotkeys ?? [];
                 var taken = SyncHotkeys(keys, keys);
-                if (taken.Length > 0) store.Commit(store.Current.Notify("system", "Shortcut unavailable",
+                if (taken.Length > 0) store.Keep(store.Current.Notify("system", "Shortcut unavailable",
                     string.Join(", ", taken) + " is in use by another app. Deskori tries again next time it starts.", DateTimeOffset.Now));
                 ResumeAutomation();
                 profiles.Resume();
@@ -111,6 +115,13 @@ internal sealed partial class MainWindow : Form
         Opacity = 1;
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = lastVisibleState;
+        // The display it was on may have been unplugged while it was hidden.
+        if (!verify && WindowState == FormWindowState.Normal && !Screen.AllScreens.Any(s => Rectangle.Intersect(s.WorkingArea, Bounds) is { Width: >= 160, Height: >= 80 }))
+        {
+            var area = Screen.PrimaryScreen?.WorkingArea ?? Screen.FromHandle(Handle).WorkingArea;
+            var size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+            Bounds = new(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height);
+        }
         Activate();
         if (pageMissing) { pageMissing = false; ReplacePage(); }
         else view.Focus();
@@ -275,6 +286,7 @@ internal sealed partial class MainWindow : Form
     {
         if (modeTrial != null) try { RevertMode(); } catch (InvalidOperationException) { }
         UndoBeforeQuit();
+        store.Save();
         quitting = true;
         ready = false;
         tick.Stop();
@@ -323,7 +335,7 @@ internal sealed partial class MainWindow : Form
 
     protected override void WndProc(ref Message message)
     {
-        const int WmNcCalcSize = 0x83, WmNcHitTest = 0x84, WmDeviceChange = 0x219, WmHotkey = 0x312, WmDisplayChange = 0x7E, WmClipboard = 0x31D;
+        const int WmNcCalcSize = 0x83, WmNcHitTest = 0x84, WmDeviceChange = 0x219, WmHotkey = 0x312, WmDisplayChange = 0x7E, WmClipboard = 0x31D, WmTimeChange = 0x1E;
         switch (message.Msg)
         {
             case WmNcCalcSize when message.WParam != 0:
@@ -361,6 +373,10 @@ internal sealed partial class MainWindow : Form
                 return;
             case WmDisplayChange:
                 if (ready) Push("displays", "refresh");
+                resumeDisplaysAt = Environment.TickCount64 + 4000; // a display that missed its brightness may be back
+                break;
+            case WmTimeChange:
+                TimeZoneInfo.ClearCachedData(); // .NET otherwise keeps the old time zone until the app restarts
                 break;
             case WmDeviceChange:
                 refreshDevicesAt = Environment.TickCount64 + 1200;

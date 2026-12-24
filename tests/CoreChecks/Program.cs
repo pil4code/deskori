@@ -80,6 +80,15 @@ var store = new LocalStore(directory);
 store.Commit(ws);
 store.Commit(ws with { Notes = [] });
 Check(new LocalStore(directory).Current.Notes.Length == 0, "reopen committed workspace");
+var before = store.Current;
+using (File.Open(Path.Combine(directory, "workspace.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+{
+    store.Keep(before with { Pins = ["kept"] });
+    Check(store.Unsaved && store.Current.Pins.Length == 1 && !store.Save(), "background changes survive a failed save");
+}
+Check(store.Save() && !store.Unsaved && new LocalStore(directory).Current.Pins.Length == 1, "and are saved once the disk works again");
+store.Commit(ws);
+store.Commit(before);
 File.WriteAllText(Path.Combine(directory, "workspace.json"), "{");
 var backup = new LocalStore(directory).Current;
 Check(backup.Notes.Single().Body == "✓ updated" && backup.Alerts[0].Title == "Workspace recovered", "recover last valid workspace after damage");
@@ -138,6 +147,12 @@ ws = Change(ws, "rule.save", Timed("20:00", [5, 5, 9]));
 Check(ws.Rules.Single().Days!.SequenceEqual([5]), "tidy rule days");
 var friday = new DateTime(2026, 12, 18, 20, 0, 0);
 Check(Automation.DueTimes(ws.Rules, friday.AddSeconds(-1), friday).Length == 1, "run a scheduled rule on time");
+Rule Night(string time) => new("n", "Night", true, "time", time, "quiet", Days: [0, 1, 2, 3, 4, 5, 6]);
+var springs = new DateTimeOffset(2026, 3, 8, 7, 0, 0, TimeSpan.Zero); // 2:00 jumps to 3:00 in New York
+Check(Automation.DueTimes([Night("02:30")], springs.AddSeconds(-1), springs, eastern).Length == 1, "a rule in the skipped hour runs at the first valid minute");
+var falls = new DateTimeOffset(2026, 11, 1, 5, 30, 0, TimeSpan.Zero); // 1:30 happens twice
+Check(Automation.DueTimes([Night("01:30")], falls.AddSeconds(-1), falls, eastern).Length == 1 &&
+      Automation.DueTimes([Night("01:30")], falls.AddHours(1).AddSeconds(-1), falls.AddHours(1), eastern).Length == 0, "a rule in the repeated hour runs once");
 Check(Automation.DueTimes(ws.Rules, friday, friday.AddSeconds(1)).Length == 0, "run a scheduled rule once");
 Check(Automation.DueTimes(ws.Rules, friday.AddHours(-3), friday.AddHours(2)).Length == 0, "skip schedules missed while asleep");
 Check(Automation.DueTimes(ws.Rules, friday.AddDays(1).AddSeconds(-1), friday.AddDays(1)).Length == 0, "respect rule days");

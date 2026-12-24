@@ -17,27 +17,40 @@ internal sealed partial class MainWindow
 
     private void Step()
     {
-        try
+        long time = Environment.TickCount64;
+        // Each part on its own, so one that fails never stops the others.
+        Guard(() =>
         {
             var prior = store.Current;
             var state = Scheduler.Tick(prior, DateTimeOffset.Now);
-            if (!ReferenceEquals(prior, state))
-            {
-                Commit(state);
-                var fresh = state.Alerts.TakeWhile(a => prior.Alerts.Length == 0 || a.Id != prior.Alerts[0].Id).ToArray();
-                if (fresh.Length == 1) Announce(fresh[0]);
-                else if (fresh.Length > 1) // Windows shows one banner at a time, so name them all in it
-                    Announce(fresh[0] with { Title = fresh.Length + " new alerts", Body = string.Join(", ", fresh.Reverse().Select(a => a.Title)) });
-            }
-            long time = Environment.TickCount64;
-            FeatureStep(time);
-            AutomationStep(time);
-            if (refreshDevicesAt != 0 && time >= refreshDevicesAt && !readingDevices)
-            {
-                refreshDevicesAt = 0;
-                _ = GetDevices();
-            }
+            if (ReferenceEquals(prior, state)) return;
+            Keep(state);
+            var fresh = state.Alerts.TakeWhile(a => prior.Alerts.Length == 0 || a.Id != prior.Alerts[0].Id).ToArray();
+            if (fresh.Length == 1) Announce(fresh[0]);
+            else if (fresh.Length > 1) // Windows shows one banner at a time, so name them all in it
+                Announce(fresh[0] with { Title = fresh.Length + " new alerts", Body = string.Join(", ", fresh.Reverse().Select(a => a.Title)) });
+        });
+        Guard(() => FeatureStep(time));
+        Guard(() => AutomationStep(time));
+        Guard(() => SaveAgain(time));
+        if (refreshDevicesAt != 0 && time >= refreshDevicesAt && !readingDevices)
+        {
+            refreshDevicesAt = 0;
+            _ = GetDevices();
+        }
+        if (resumeDisplaysAt != 0 && time >= resumeDisplaysAt)
+        {
+            resumeDisplaysAt = 0;
+            profiles.Resume(true);
+        }
+        Guard(() =>
+        {
             if (!ready || !VisibleDashboard) return;
+            if (staleInfo && !readingInfo)
+            {
+                staleInfo = false;
+                _ = GetInfo();
+            }
             if (time >= nextSample && !sampling)
             {
                 nextSample = time + (PanelOpen || page is "home" or "performance" or "network" or "gaming" ? 1400 : 4500);
@@ -53,8 +66,31 @@ internal sealed partial class MainWindow
                 nextMedia = time + 2000;
                 _ = GetMedia();
             }
-        }
+        });
+    }
+
+    private void Guard(Action part)
+    {
+        try { part(); }
         catch (Exception e) { Report(e); }
+    }
+
+    private long nextSave, resumeDisplaysAt;
+    private bool warnedUnsaved;
+    private void SaveAgain(long time)
+    {
+        if (!store.Unsaved) { warnedUnsaved = false; return; }
+        if (!warnedUnsaved)
+        {
+            warnedUnsaved = true;
+            nextSave = time + 30000;
+            if (!verify) tray.ShowBalloonTip(10000, "Deskori cannot save", "The disk may be full. Reminders and rules still run, and saving is tried again every 30 seconds.", ToolTipIcon.Warning);
+        }
+        else if (time >= nextSave)
+        {
+            nextSave = time + 30000;
+            store.Save();
+        }
     }
 
     private async Task SampleAsync(long time)
@@ -139,14 +175,14 @@ internal sealed partial class MainWindow
             {
                 var added = latest.ExceptBy(devices.Select(d => d.Id), d => d.Id).ToArray();
                 var removed = devices.ExceptBy(latest.Select(d => d.Id), d => d.Id).ToArray();
-                DevicesChanged(added, removed, latest);
+                await DevicesChanged(added, removed, latest);
                 var changed = added.Concat(removed).Where(x => x.Group != "System").ToArray();
                 if (changed.Length > 0 && store.Current.Settings.DeviceAlerts)
                 {
                     string title = changed.Length > 1 ? "Connected devices changed" :
                         added.Contains(changed[0]) ? "Device connected" : "Device disconnected";
                     string body = changed[0].Name + (changed.Length > 1 ? $" and {changed.Length - 1} more" : "");
-                    Commit(store.Current.Notify("device", title, body, DateTimeOffset.Now));
+                    Keep(store.Current.Notify("device", title, body, DateTimeOffset.Now));
                     Announce(store.Current.Alerts[0]);
                 }
             }

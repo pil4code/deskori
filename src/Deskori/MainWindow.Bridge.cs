@@ -45,6 +45,13 @@ internal sealed partial class MainWindow
         Push("state", store.Current);
     }
 
+    /// <summary>For changes made in the background. They carry on even when the disk is full.</summary>
+    private void Keep(Workspace state)
+    {
+        store.Keep(state);
+        Push("state", store.Current);
+    }
+
     private long nextError;
     private void Report(Exception error)
     {
@@ -227,7 +234,7 @@ internal sealed partial class MainWindow
             {
                 try
                 {
-                    if (command == "preset.activate") profiles.Activate(id);
+                    if (command == "preset.activate") await profiles.Start(id);
                     else if (command == "preset.restore") profiles.Restore();
                     else store.Commit(state with { Active = null });
                 }
@@ -267,7 +274,7 @@ internal sealed partial class MainWindow
                 bool activated = item.ProfileId != null && item.ProfileId != state.Active?.ProfileId;
                 try
                 {
-                    if (activated) profiles.Activate(item.ProfileId!);
+                    if (activated) await profiles.Start(item.ProfileId!);
                     try { Integration.Launch(item); }
                     catch
                     {
@@ -293,6 +300,7 @@ internal sealed partial class MainWindow
         Push("runtime", Runtime());
         nextSample = nextAudio = 0;
         audioRevision++;
-        _ = GetInfo();
+        staleInfo = true;
     }
+    private bool staleInfo; // read again once someone looks, so a rule in the tray never wakes a sleeping drive
 }

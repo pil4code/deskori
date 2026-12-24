@@ -13,6 +13,7 @@ internal sealed partial class MainWindow
     private (string Id, DisplayMode Previous, DisplayMode Wanted, long Deadline, int Tries)? modeTrial;
     private bool picking, savingClips;
     private long nextClipTry;
+    private bool changingMode;
     private int clipTries;
 
     private const int LongestPreview = 1200;
@@ -51,18 +52,24 @@ internal sealed partial class MainWindow
             {
                 int level = p.GetProperty("level").GetInt32();
                 await Task.Run(() => Displays.SetBrightness(id, level));
+                profiles.Chosen(id);
                 return null;
             }
             case "display.mode":
             {
-                if (modeTrial != null) throw new InvalidOperationException("Keep or undo the last display change first.");
+                if (modeTrial != null || changingMode) throw new InvalidOperationException("Keep or undo the last display change first.");
                 var wanted = p.GetProperty("mode").Read<DisplayMode>();
-                var screen = (await Task.Run(Displays.Read)).SingleOrDefault(d => d.Id == id) ?? throw new InvalidOperationException("That display is no longer connected.");
-                if (!screen.Modes.Contains(wanted)) throw new ArgumentException("Choose a listed display mode.");
-                if (screen.Current == wanted) return null;
-                Displays.SetMode(id, wanted, false);
-                modeTrial = (id, screen.Current, wanted, Environment.TickCount64 + 15500, 0);
-                return 15;
+                changingMode = true; // a second change during the wait would lose the way back for the first
+                try
+                {
+                    var screen = (await Task.Run(Displays.Read)).SingleOrDefault(d => d.Id == id) ?? throw new InvalidOperationException("That display is no longer connected.");
+                    if (!screen.Modes.Contains(wanted)) throw new ArgumentException("Choose a listed display mode.");
+                    if (screen.Current == wanted) return null;
+                    Displays.SetMode(id, wanted, false);
+                    modeTrial = (id, screen.Current, wanted, Environment.TickCount64 + 15500, 0);
+                    return 15;
+                }
+                finally { changingMode = false; }
             }
             case "display.keep":
             {

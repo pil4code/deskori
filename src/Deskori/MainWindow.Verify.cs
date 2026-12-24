@@ -125,10 +125,10 @@ internal sealed partial class MainWindow
         Commit(new Workspace());
         await Api("rule.save", new { name = "Notice", enabled = true, when = "app", value = "example", @do = "quiet", target = "", undo = true });
         var rule = store.Current.Rules.Single();
-        RunRule(rule);
+        await RunRule(rule);
         Check(store.Current.Settings.Quiet && store.Current.Alerts[0].Kind == "automation", "automation rule applied");
         await Api("rule.save", new { name = "Second", enabled = true, when = "app", value = "other", @do = "quiet", target = "", undo = true });
-        RunRule(store.Current.Rules[1]);
+        await RunRule(store.Current.Rules[1]);
         Check(new LocalStore(directory).Current.Holds.Length == 2, "active rules survive a restart");
         UndoRule(store.Current.Holds[0]);
         Check(store.Current.Settings.Quiet, "quiet mode stays while another rule needs it");

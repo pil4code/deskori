@@ -70,14 +70,19 @@ public static class Automation
         return r;
     }
 
-    public static Rule[] DueTimes(IEnumerable<Rule> rules, DateTime last, DateTime now) => rules.Where(r =>
+    public static Rule[] DueTimes(IEnumerable<Rule> rules, DateTimeOffset last, DateTimeOffset now, TimeZoneInfo? zone = null) => rules.Where(r =>
     {
         if (!r.Enabled || r.When != "time" || now <= last ||
             !TimeOnly.TryParseExact(r.Value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)) return false;
-        foreach (var day in new[] { now.Date.AddDays(-1), now.Date })
+        zone ??= TimeZoneInfo.Local;
+        var today = TimeZoneInfo.ConvertTime(now, zone).Date;
+        foreach (var day in new[] { today.AddDays(-1), today })
         {
-            var at = day + time.ToTimeSpan();
-            if (at > last && at <= now && now - at < Grace && r.Days?.Contains((int)at.DayOfWeek) == true) return true;
+            // Summer time skips an hour once a year and repeats one. Use the first valid minute, and only the first of two.
+            var local = day + time.ToTimeSpan();
+            while (zone.IsInvalidTime(local)) local = local.AddMinutes(1);
+            var at = new DateTimeOffset(local, zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local));
+            if (at > last && at <= now && now - at < Grace && r.Days?.Contains((int)day.DayOfWeek) == true) return true;
         }
         return false;
     }).ToArray();

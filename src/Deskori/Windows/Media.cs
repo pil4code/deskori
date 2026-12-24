@@ -48,6 +48,12 @@ internal static class Media
 
     public static async Task<NowPlaying?> Read()
     {
+        try { return await ReadNow(); }
+        catch { manager = null; throw; } // its Windows service may have restarted, so connect again next time
+    }
+
+    private static async Task<NowPlaying?> ReadNow()
+    {
         manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
         if (manager.GetCurrentSession() is not { } session) return null;
         var info = await session.TryGetMediaPropertiesAsync();

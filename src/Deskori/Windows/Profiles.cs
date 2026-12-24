@@ -10,42 +10,75 @@ internal sealed class Profiles(LocalStore store)
     public Task Idle { get; private set; } = Task.CompletedTask;
 
     // Displays can take seconds to answer, so they are changed in order in the background.
-    private async Task Dim(Task earlier, Dictionary<string, int>? levels, int everywhere = 0, bool restoring = false)
+    private async Task Dim(Task earlier, Dictionary<string, int>? levels, int everywhere = 0, bool restoring = false, bool quiet = false)
     {
         await earlier;
         List<string> failed = [];
+        HashSet<string> done = [];
         try
         {
             await Task.Run(() =>
             {
                 int level;
-                // A display that was unplugged since then keeps its own setting.
                 foreach (var screen in Displays.Read())
                     if (levels == null ? (level = everywhere) >= 0 && screen.Brightness != null : levels.TryGetValue(Displays.Key(screen.Id), out level))
-                        try { Displays.SetBrightness(screen.Id, level); }
+                        try { Displays.SetBrightness(screen.Id, level); done.Add(Displays.Key(screen.Id)); }
                         catch (Exception e) when (e is InvalidOperationException or System.Management.ManagementException) { failed.Add(screen.Name); }
             });
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); failed.Add("a display"); }
         try
         {
-            // One try per restore: never change a display again later, when the person may have set it.
-            if (restoring && ReferenceEquals(store.Current.Dimmed, levels)) store.Commit(store.Current with { Dimmed = null });
-            if (failed.Count > 0) Problem?.Invoke(new InvalidOperationException($"Could not {(restoring ? "restore" : "set")} the brightness of {string.Join(" and ", failed)}. You can set it in Displays."));
+            // A display that is off or unplugged stays on the list for when it returns.
+            if (restoring && store.Current.Dimmed is { } waiting)
+            {
+                var left = waiting.Where(d => !(done.Contains(d.Key) && levels!.GetValueOrDefault(d.Key) == d.Value)).ToDictionary();
+                store.Keep(store.Current with { Dimmed = left.Count > 0 ? left : null });
+            }
+            if (failed.Count > 0 && !quiet) Problem?.Invoke(new InvalidOperationException($"Could not {(restoring ? "restore" : "set")} the brightness of {string.Join(" and ", failed)}. You can set it in Displays."));
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
     }
 
-    /// <summary>Finishes a brightness restore that was cut short by quitting.</summary>
-    public void Resume()
+    private static Dictionary<string, int>? Pending(Dictionary<string, int>? older, Dictionary<string, int>? newer)
     {
-        if (store.Current.Dimmed is { } levels) Idle = Dim(Idle, levels, restoring: true);
+        if (older == null || newer == null) return newer ?? older;
+        var both = new Dictionary<string, int>(older);
+        foreach (var (display, level) in newer) both[display] = level;
+        return both;
+    }
+
+    /// <summary>Someone set this display by hand, so nothing should change it back later.</summary>
+    public void Chosen(string id)
+    {
+        if (store.Current.Dimmed is not { } waiting || !waiting.ContainsKey(Displays.Key(id))) return;
+        var left = waiting.Where(d => d.Key != Displays.Key(id)).ToDictionary();
+        store.Keep(store.Current with { Dimmed = left.Count > 0 ? left : null });
+    }
+
+    /// <summary>Finishes a brightness restore that was cut short by quitting or by a display that was off.</summary>
+    public void Resume(bool quiet = false)
+    {
+        if (store.Current.Dimmed is { } levels) Idle = Dim(Idle, levels, restoring: true, quiet: quiet);
     }
 
     /// <summary>Changes every display that allows it.</summary>
     public void SetBrightness(int level) => Idle = Dim(Idle, null, level);
 
-    public void Activate(string id)
+    private bool starting;
+    public async Task Start(string id)
+    {
+        if (starting) throw new InvalidOperationException("Another profile is still being applied. Try again in a moment.");
+        starting = true;
+        try
+        {
+            bool dims = store.Current.Presets.SingleOrDefault(x => x.Id == id)?.Brightness != null;
+            Activate(id, dims ? await Task.Run(Displays.Read) : []);
+        }
+        finally { starting = false; }
+    }
+
+    private void Activate(string id, DisplayInfo[] displays)
     {
         var state = store.Current;
         if (state.Active != null) throw new InvalidOperationException("Restore the active profile before starting another.");
@@ -55,7 +88,7 @@ internal sealed class Profiles(LocalStore store)
         var input = selected.MicMute != true ? null : audio?.Input ?? throw new InvalidOperationException("Connect a default microphone first.");
         var scheme = selected.Scheme.HasValue ? Power.Current() : null;
         if (selected.Scheme.HasValue && scheme == null) throw new InvalidOperationException("The active power scheme is unavailable.");
-        var screens = selected.Brightness == null ? null : Displays.Read().Where(d => d.Brightness != null).ToArray();
+        var screens = selected.Brightness == null ? null : displays.Where(d => d.Brightness != null).ToArray();
         if (screens is { Length: 0 }) throw new InvalidOperationException("None of your displays accept brightness changes.");
         var restore = new RestorePoint(selected.Id, scheme, output?.Volume, output?.Id, input?.Muted, input?.Id,
             state.Settings.Quiet, Power.Awake, DateTimeOffset.Now,
@@ -105,7 +138,7 @@ internal sealed class Profiles(LocalStore store)
         if (errors.Count != 0)
         {
             // Remember only what is still to do, so trying again never undoes changes made in the meantime.
-            store.Commit(state with { Dimmed = previous.Brightness ?? state.Dimmed, Active = previous with
+            store.Keep(state with { Dimmed = Pending(state.Dimmed, previous.Brightness), Active = previous with
             {
                 Scheme = errors.Contains("power plan") ? previous.Scheme : null,
                 Volume = errors.Contains("output volume") ? previous.Volume : null,
@@ -116,9 +149,9 @@ internal sealed class Profiles(LocalStore store)
             if (previous.Brightness != null) Resume();
             throw new InvalidOperationException("Could not restore " + string.Join(", ", errors.Distinct()) + ". Reconnect missing devices and retry.");
         }
-        store.Commit(state with
+        store.Keep(state with
         {
-            Active = null, Dimmed = previous.Brightness ?? state.Dimmed,
+            Active = null, Dimmed = Pending(state.Dimmed, previous.Brightness),
             Settings = state.Settings with { Quiet = preset.Quiet.HasValue ? previous.Quiet || Holds.Shared(state, "quiet") : state.Settings.Quiet }
         });
         if (previous.Brightness != null) Resume();

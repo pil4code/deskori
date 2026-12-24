@@ -32,7 +32,7 @@ public sealed class LocalStore
     }
 
     public static void Export(Workspace value, string file) =>
-        File.WriteAllText(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
+        WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
 
     /// <summary>Reads a backup and checks every part. What is running right now stays as it is.</summary>
     public static Workspace Import(string file, Workspace now)
@@ -104,9 +104,56 @@ public sealed class LocalStore
             "Deskori started fresh. The unreadable files were kept in its data folder.", DateTimeOffset.Now) : new();
     }
 
+    /// <summary>The latest changes are only in memory because the disk refused them.</summary>
+    public bool Unsaved { get; private set; }
+
+    /// <summary>For background work such as reminders and rules: a full disk must not stop them. Saving is tried again later.</summary>
+    public void Keep(Workspace value)
+    {
+        try { Commit(value); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine(e.Message);
+            Current = value;
+            Unsaved = true;
+        }
+    }
+
+    /// <summary>Tries again to save what <see cref="Keep"/> could not.</summary>
+    public bool Save()
+    {
+        if (!Unsaved) return true;
+        try { Write(Current); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public void Commit(Workspace value)
     {
-        if (ReferenceEquals(value, Current)) return;
+        if (!ReferenceEquals(value, Current)) Write(value);
+    }
+
+    /// <summary>An older backup stays intact until the new one is complete.</summary>
+    private static void WriteWhole(string file, string text)
+    {
+        var temporary = file + "." + Workspace.Id() + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(System.Text.Encoding.UTF8.GetBytes(text));
+                stream.Flush(true);
+            }
+            File.Move(temporary, file, true);
+        }
+        catch
+        {
+            try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
+    }
+
+    private void Write(Workspace value)
+    {
         var temporary = path + ".tmp";
         using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
         {
@@ -116,5 +163,6 @@ public sealed class LocalStore
         if (File.Exists(path)) File.Replace(temporary, path, path + ".bak", true);
         else File.Move(temporary, path);
         Current = value;
+        Unsaved = false;
     }
 }
