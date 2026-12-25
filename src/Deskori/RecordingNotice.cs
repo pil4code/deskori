@@ -13,7 +13,7 @@ internal sealed class RecordingNotice : Form
     public bool LeftOut { get; private set; }
 
     /// <param name="unseen">For checks on a PC someone is using: off every screen.</param>
-    public RecordingNotice(Icon? icon, Rectangle screen, bool unseen, Action pause, Action stop)
+    public RecordingNotice(Icon? icon, Rectangle screen, bool unseen, bool microphone, Action pause, Action stop)
     {
         this.unseen = unseen;
         Text = "Deskori recording";
@@ -32,7 +32,7 @@ internal sealed class RecordingNotice : Form
         ClientSize = new(S(286), S(48));
         Location = unseen ? new(-16000, -16000) : new(screen.X + (screen.Width - Width) / 2, screen.Y + S(14));
         time.Font = new Font("Segoe UI Semibold", 11);
-        time.Bounds = new(S(38), 0, S(92), S(48));
+        time.Bounds = new(S(38), 0, S(66), S(48));
         Button Make(string text, int x, int width, Color back, Action run)
         {
             var button = new RoundButton
@@ -45,6 +45,12 @@ internal sealed class RecordingNotice : Form
         hold = Make("Pause", 132, 78, Color.FromArgb(58, 59, 74), pause);
         end = Make("Stop", 216, 60, Color.FromArgb(196, 48, 66), stop);
         Controls.AddRange([time, hold, end]);
+        if (microphone)
+        {
+            var sign = new Label { Text = "\uE720", AccessibleName = "The microphone is recorded", TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe MDL2 Assets", 10), ForeColor = Color.FromArgb(255, 150, 160), Bounds = new(S(104), 0, S(24), S(48)) };
+            sign.MouseDown += (_, e) => Drag(e);
+            Controls.Add(sign);
+        }
         time.MouseDown += (_, e) => Drag(e);
         FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; stop(); } };
     }

@@ -217,6 +217,7 @@ internal sealed partial class MainWindow
                     break;
                 case "sleep":
                     if (bedtime != null) return; // an earlier choice counts
+                    if (rule.When == "away" && tapePhase != "idle") { result = "Your PC stays awake because a recording is running"; break; } // stepping away is normal then
                     bedtime = SleepTimer.Start("sleep", 5, DateTimeOffset.Now);
                     if (rule.When == "away") awayTimer = bedtime;
                     result = rule.When == "away" ? "Your PC goes to sleep in 5 minutes unless you come back" : "Your PC goes to sleep in 5 minutes. Cancel it in Tools or from the tray";

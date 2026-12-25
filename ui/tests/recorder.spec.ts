@@ -25,8 +25,8 @@ test('a screen, a window or an area is recorded with the chosen options',async({
  await expect.poll(()=>sent(page,'recorder.start')).toEqual([{what:'screen',id:'s2'},{what:'window',id:'12'},{what:'area',id:''},{what:'voice'}])
  await page.getByRole('switch',{name:'Microphone'}).click()
  await nav(page,'60');await nav(page,'Best')
- const base={fps:30,quality:'normal',pointer:true,sound:true,mic:false}
- await expect.poll(()=>sent(page,'recorder.choices')).toEqual([{...base,mic:true},{...base,fps:60},{...base,quality:'high'}])
+ // Only the change itself, so a quick second click cannot switch the microphone back on.
+ await expect.poll(()=>sent(page,'recorder.choices')).toEqual([{mic:true},{fps:60},{quality:'high'}])
  expect(errors).toEqual([])
 })
 
@@ -52,6 +52,8 @@ test('a running recording can be paused, continued and stopped',async({page})=>{
  await nav(page,'Stop and save')
  expect([await sent(page,'recorder.cancel'),await sent(page,'recorder.pause'),await sent(page,'recorder.resume'),await sent(page,'recorder.stop')].map(c=>c.length)).toEqual([1,1,1,1])
  expect(await sent(page,'recorder.stop')).toEqual([{title:'Lines for the play'}])
+ // Known to Windows while typing, for a stop in the small window or with the shortcut.
+ expect(await sent(page,'recorder.name')).toEqual([{title:'Lines for the play'}])
  await tell(page,'recorder',idle)
  await tell(page,'recorderDone',{name:'Ideas for spring.m4a',trimmed:false})
  await expect(page.getByText('Recording saved',{exact:true}).first()).toBeVisible()
@@ -109,6 +111,9 @@ test('the tray panel shows a running recording and stops it',async({page})=>{
  await expect(page.getByRole('region',{name:'Recording'})).toHaveCount(0)
  await tell(page,'recorder',{...idle,phase:'recording',title:'Screen 1',before:61000,since:await page.evaluate(()=>Date.now())})
  await expect(page.getByRole('region',{name:'Recording'})).toContainText('Recording 1:0')
+ await expect(page.getByLabel('The microphone is recorded')).toHaveCount(0)
+ await tell(page,'recorder',{...idle,phase:'recording',title:'Screen 1',mic:true,before:61000,since:await page.evaluate(()=>Date.now())})
+ await expect(page.getByLabel('The microphone is recorded')).toBeVisible()
  await nav(page,'Pause recording');await nav(page,'Stop recording')
  expect(await sent(page,'recorder.stop')).toHaveLength(1)
  if(process.env.SHOTS){mkdirSync('../artifacts/previews/pages',{recursive:true});await page.screenshot({path:'../artifacts/previews/pages/recorder-tray.png'})}

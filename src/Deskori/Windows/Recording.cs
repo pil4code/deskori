@@ -31,6 +31,9 @@ internal sealed class Recording
     private long nextPicture, nextSound, end = long.MaxValue;
     private volatile bool finished;
     private Exception? error;
+    /// <summary>A recording keeps the screen on right now, so that says nothing about someone watching.</summary>
+    public static bool Lit => lit > 0;
+    private static int lit;
 
     /// <summary>Set when the recording ended by itself.</summary>
     public string? Reason { get; private set; }
@@ -83,6 +86,7 @@ internal sealed class Recording
     public async Task<string> Run(Action started)
     {
         bool saved = false;
+        MediaStreamSource? source = null;
         try
         {
             if (pictures != null)
@@ -96,7 +100,7 @@ internal sealed class Recording
                     await Task.Delay(10);
                 }
             }
-            await Task.Run(() => { foreach (var (source, track) in sounds) source.Start((when, data, frames) => Hear(track, when, data, frames)); });
+            await Task.Run(() => { foreach (var (device, track) in sounds) device.Start((when, data, frames) => Hear(track, when, data, frames)); });
 
             var descriptors = new List<IMediaStreamDescriptor>();
             if (pictures is { Size: var size })
@@ -107,18 +111,10 @@ internal sealed class Recording
                 descriptors.Add(new VideoStreamDescriptor(raw));
             }
             if (sounds.Length > 0) descriptors.Add(new AudioStreamDescriptor(AudioEncodingProperties.CreatePcm(Rate, 2, 16)));
-            var source = descriptors.Count == 2 ? new MediaStreamSource(descriptors[0], descriptors[1]) : new MediaStreamSource(descriptors[0]);
+            source = descriptors.Count == 2 ? new MediaStreamSource(descriptors[0], descriptors[1]) : new MediaStreamSource(descriptors[0]);
             source.BufferTime = TimeSpan.Zero;
-            source.Starting += (_, e) => e.Request.SetActualStartPosition(TimeSpan.Zero);
-            source.SampleRequested += (_, e) =>
-            {
-                lock (gate)
-                {
-                    if (finished) return;
-                    if (e.Request.StreamDescriptor is VideoStreamDescriptor) (askedPicture, waitPicture) = (e.Request, e.Request.GetDeferral());
-                    else (askedSound, waitSound) = (e.Request, e.Request.GetDeferral());
-                }
-            };
+            source.Starting += Begin;
+            source.SampleRequested += Asked;
             var ready = await new MediaTranscoder { HardwareAccelerationEnabled = true }.PrepareMediaStreamSourceTranscodeAsync(source, file.AsRandomAccessStream(), profile);
             if (!ready.CanTranscode)
             {
@@ -126,27 +122,45 @@ internal sealed class Recording
                 ready = await new MediaTranscoder { HardwareAccelerationEnabled = false }.PrepareMediaStreamSourceTranscodeAsync(source, file.AsRandomAccessStream(), profile);
                 if (!ready.CanTranscode) throw new InvalidOperationException($"Windows has no video encoder for this ({first}).");
             }
-            if (!Stopping) clock.Run(Now);
+            if (Stopping) throw Reason == "gone" ? new InvalidOperationException("What you wanted to record is gone.") : new OperationCanceledException(); // ended before it began
+            clock.Run(Now);
             var pump = new Thread(Pump) { IsBackground = true, Name = "Recording", Priority = ThreadPriority.AboveNormal };
             pump.Start();
             started();
-            try { await ready.TranscodeAsync(); }
-            catch (Exception e) when (error == null) { error = e; }
+            bool written = false;
+            try { await ready.TranscodeAsync(); written = true; }
+            catch (Exception e) { error ??= e; }
             finished = true;
             await Task.Run(pump.Join);
-            if (error != null) throw new InvalidOperationException("The recording stopped because of a problem and could not be finished: " + error.Message, error);
-            file.Flush(true);
+            if (written) file.Flush(true);
+            // When only the pictures or the sound broke off, the encoder still finished the file with everything up to there.
+            if (error != null && !(written && nextPicture + nextSound > 0 && MovieInfo.Read(file) != null))
+                throw new InvalidOperationException(error.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) ? "The disk is full, so the recording could not be finished." :
+                    "The recording stopped because of a problem and could not be finished." + (error is InvalidOperationException ? " " + error.Message : ""), error);
             saved = true;
         }
         finally
         {
             finished = true;
+            // Windows would otherwise keep this whole recording in memory until the app ends.
+            if (source != null) { source.Starting -= Begin; source.SampleRequested -= Asked; }
             await Task.Run(Release);
             file.Dispose();
             // Nothing was recorded yet, so what is left is an empty file made a moment ago.
             if (!saved && nextPicture == 0 && nextSound == 0) try { File.Delete(final + Recordings.Unfinished); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         return Recordings.Finish(final);
+    }
+
+    private static void Begin(MediaStreamSource _, MediaStreamSourceStartingEventArgs e) => e.Request.SetActualStartPosition(TimeSpan.Zero);
+    private void Asked(MediaStreamSource _, MediaStreamSourceSampleRequestedEventArgs e)
+    {
+        lock (gate)
+        {
+            if (finished) return;
+            if (e.Request.StreamDescriptor is VideoStreamDescriptor) (askedPicture, waitPicture) = (e.Request, e.Request.GetDeferral());
+            else (askedSound, waitSound) = (e.Request, e.Request.GetDeferral());
+        }
     }
 
     private void Hear(SoundTrack track, long when, float[] data, int frames)
@@ -185,27 +199,42 @@ internal sealed class Recording
     private void Pump()
     {
         nint timer = CreateWaitableTimerExW(0, 0, 2, 0x1F0003); // the usual timer is too coarse for 60 frames per second
-        SetThreadExecutionState(0x80000001 | (pictures != null ? 2u : 0)); // no falling asleep meanwhile. Ends with this thread.
+        bool light = false;
+        SetThreadExecutionState(0x80000001); // no falling asleep meanwhile. Ends with this thread.
+        void Light(bool on)
+        {
+            if (light == on) return;
+            light = on;
+            Interlocked.Add(ref lit, on ? 1 : -1);
+            SetThreadExecutionState(0x80000001 | (on ? 2u : 0));
+        }
         try
         {
             while (!finished)
             {
                 long pause = -20_000;
                 if (timer == 0 || !SetWaitableTimer(timer, in pause, 0, 0, 0, false) || WaitForSingleObject(timer, 100) != 0) Thread.Sleep(5);
+                Light(pictures != null && clock.Running); // the screen may go dark during a pause, also behind the lock screen
                 GivePicture();
                 GiveSound();
             }
         }
         catch (Exception e)
         {
-            // Without this the encoder would wait for ever.
+            // Without this the encoder would wait for ever. It finishes the file with what it has.
             error = e;
+            Stop("broken");
             finished = true;
-            Answer(ref askedPicture, ref waitPicture, null);
-            Answer(ref askedSound, ref waitSound, null);
+            try
+            {
+                Answer(ref askedPicture, ref waitPicture, null);
+                Answer(ref askedSound, ref waitSound, null);
+            }
+            catch (Exception late) { System.Diagnostics.Debug.WriteLine(late); } // the encoder is gone too
         }
         finally
         {
+            Light(false);
             SetThreadExecutionState(0x80000000);
             if (timer != 0) CloseHandle(timer);
         }
@@ -231,7 +260,11 @@ internal sealed class Recording
         long due = Math.Min(now, last - 1) / step;
         if (due > nextPicture + 1) { Skipped += (int)(due - nextPicture); nextPicture = due; at = nextPicture * 10_000_000 / fps; if (at >= last) at = last - 1; }
         var frame = pictures!.Draw();
-        if (frame == null) return; // the encoder is busy, so this moment is skipped
+        if (frame == null) // the encoder is busy, so this moment is skipped
+        {
+            if (Stopping && Now > stopped + 50_000_000) Answer(ref askedPicture, ref waitPicture, null); // it never gave one back
+            return;
+        }
         frame.Busy = true;
         var sample = MediaStreamSample.CreateFromBuffer(frame.Buffer, new(at));
         sample.Duration = new(step);
@@ -243,7 +276,7 @@ internal sealed class Recording
     private void GiveSound()
     {
         if (askedSound == null) return;
-        long last = Interlocked.Read(ref end), total = last == long.MaxValue ? long.MaxValue : last / 1000 * Rate / 10_000;
+        long last = Interlocked.Read(ref end), total = last == long.MaxValue ? long.MaxValue : Math.Max(pictures == null ? 4096 : 1, last / 1000 * Rate / 10_000); // never nothing, because the encoder would ask for ever, and a memo needs a few pieces to be a file
         if (nextSound >= total && nextSound > 0) { Answer(ref askedSound, ref waitSound, null); return; }
         long heard = clock.At(Now - Late) * Rate / 10_000_000;
         int frames = (int)Math.Min(Piece, total - nextSound);

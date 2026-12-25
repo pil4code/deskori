@@ -30,6 +30,24 @@ static class RecorderChecks
             late.Dispose();
             File.WriteAllText(wanted, "someone else");
             check(Path.GetFileName(Recordings.Finish(wanted)) == "late (2).mp4" && File.ReadAllText(wanted) == "someone else", "also when the name was taken meanwhile");
+            // A complete file that only kept its unfinished name, and one that was really cut off.
+            string saved = Path.Combine(root, "saved");
+            Directory.CreateDirectory(saved);
+            byte[] index = [0, 0, 0, 116, .. "moov"u8, 0, 0, 0, 108, .. "mvhd"u8, .. new byte[12], 0, 0, 3, 232, 0, 0, 7, 208, .. new byte[80]];
+            check(MovieInfo.Read(new MemoryStream(index)) is { Seconds: 2 }, "the sample has an index");
+            File.WriteAllBytes(Path.Combine(saved, "whole.mp4" + Recordings.Unfinished), index);
+            File.WriteAllBytes(Path.Combine(saved, "whole.mp4"), [1]);
+            File.WriteAllText(Path.Combine(saved, "cut.mp4" + Recordings.Unfinished), "cut off");
+            File.WriteAllBytes(Path.Combine(saved, "busy.mp4" + Recordings.Unfinished), index);
+            using (new FileStream(Path.Combine(saved, "busy.mp4" + Recordings.Unfinished), FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) Recordings.Rescue(saved);
+            check(File.ReadAllBytes(Path.Combine(saved, "whole (2).mp4")).SequenceEqual(index) && new FileInfo(Path.Combine(saved, "whole.mp4")).Length == 1, "a complete recording gets its name back and replaces nothing");
+            check(Recordings.Leftovers(saved).Length == 2 && File.Exists(Path.Combine(saved, "cut.mp4" + Recordings.Unfinished)), "a file that is cut off or still being written is left alone");
+            var (scanned, slow) = Recordings.Begin(saved, "slow", ".mp4");
+            scanned.Dispose();
+            var scanner = new FileStream(slow + Recordings.Unfinished, FileMode.Open, FileAccess.Read, FileShare.Read);
+            _ = Task.Delay(400).ContinueWith(_ => scanner.Dispose());
+            check(Recordings.Finish(slow) == slow && File.Exists(slow), "a virus scanner that looks at the new file does not lose it");
+            check(Tidy.Look(saved, false, default) is { Left.Unfinished: >= 2, Files: var loose } && loose.All(f => !f.Path.EndsWith(Recordings.Unfinished, StringComparison.Ordinal)), "Tidy up leaves unfinished recordings alone");
             File.WriteAllText(Path.Combine(folder, "note.m4a"), "x");
             File.WriteAllText(Path.Combine(folder, "note.txt"), "x");
             File.WriteAllText(Path.Combine(root, "secret.mp4"), "x");

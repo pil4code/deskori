@@ -54,7 +54,7 @@ internal static class FrontApps
     }
 
     /// <summary>Something asks Windows to keep the screen on. While Deskori itself does that, nobody can tell.</summary>
-    internal static bool Held() => !Power.Awake && CallNtPowerInformation(16, 0, 0, out uint state, 4) == 0 && (state & 2) != 0;
+    internal static bool Held() => !Power.Awake && !Recording.Lit && CallNtPowerInformation(16, 0, 0, out uint state, 4) == 0 && (state & 2) != 0;
 
     /// <summary>Locked, or this account is not the one on the screen.</summary>
     internal static bool Away()

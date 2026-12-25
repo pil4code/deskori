@@ -40,6 +40,19 @@ public static class Recordings
     public static string[] Leftovers(string folder) => !Directory.Exists(folder) ? [] :
         [.. new DirectoryInfo(folder).EnumerateFiles("*" + Unfinished).Where(f => Safe(f.Name[..^Unfinished.Length]) && !CaptureFiles.Link(f)).Select(f => f.FullName)];
 
+    /// <summary>A leftover that is complete after all, because only its name was missing, becomes a recording again. One still being written is in use.</summary>
+    public static void Rescue(string folder)
+    {
+        foreach (var path in Leftovers(folder))
+            try
+            {
+                if (CaptureFiles.Online(new FileInfo(path))) continue;
+                using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) if (MovieInfo.Read(file) == null) continue;
+                Finish(path[..^Unfinished.Length], 0);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+    }
+
     /// <summary>What a person typed, as a file name without its ending.</summary>
     public static string Clean(string? text)
     {
@@ -66,7 +79,8 @@ public static class Recordings
     }
 
     /// <summary>Gives a finished file its real name, or the next free one. Nothing is ever replaced.</summary>
-    public static string Finish(string final)
+    /// <param name="patience">How often to try again when something else, such as a virus scanner, looks at the new file.</param>
+    public static string Finish(string final, int patience = 30)
     {
         string kind = Path.GetExtension(final), stem = final[..^kind.Length];
         for (int i = 1; i < 1000; i++)
@@ -75,6 +89,7 @@ public static class Recordings
             if (Path.Exists(to)) continue;
             try { File.Move(final + Unfinished, to, false); return to; }
             catch (IOException) when (Path.Exists(to)) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && patience-- > 0 && File.Exists(final + Unfinished)) { i--; Thread.Sleep(100); }
         }
         throw new InvalidOperationException("There are already too many recordings with this name.");
     }

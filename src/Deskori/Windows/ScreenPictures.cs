@@ -117,11 +117,12 @@ internal sealed class ScreenPictures : IDisposable
             pool.FrameArrived += Arrived;
             session = pool.CreateCaptureSession(item);
             if (!pointer) session.IsCursorCaptureEnabled = false;
-            item.Closed += (_, _) => Gone?.Invoke();
+            item.Closed += Closed;
         }
         catch { Dispose(); throw; }
     }
 
+    private void Closed(GraphicsCaptureItem _, object __) => Gone?.Invoke();
     public static bool Supported => GraphicsCaptureSession.IsSupported();
     public static ScreenPictures OfWindow(nint window, bool pointer) => new(window, true, null, pointer);
     /// <param name="area">Part of the display, counted from its own corner.</param>
@@ -268,6 +269,7 @@ internal sealed class ScreenPictures : IDisposable
     {
         lock (gate) { if (closed) return; closed = true; }
         // Outside the lock, because a picture may be arriving on another thread right now.
+        if (item != null) item.Closed -= Closed; // Windows would otherwise keep all of this in memory
         if (pool != null) pool.FrameArrived -= Arrived;
         session?.Dispose();
         pool?.Dispose();

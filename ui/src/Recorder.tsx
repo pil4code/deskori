@@ -39,7 +39,7 @@ export function TapeRow(){const {tape}=useHub();return active(tape)?<Row tape={t
 function Row({tape}:{tape:Tape}){
  const time=useLength(tape),busy=tape.phase==='starting'||tape.phase==='saving'
  return <section className="panel tapeRow" aria-label="Recording">
-  <i className={'tapeDot '+tape.phase}/><span className="grow ellipsis">{tape.phase==='starting'?'Starting':tape.phase==='saving'?'Saving':(tape.phase==='paused'?'Paused ':'Recording ')+length(time)}</span>
+  <i className={'tapeDot '+tape.phase}/><span className="grow ellipsis">{tape.phase==='starting'?'Starting':tape.phase==='saving'?'Saving':(tape.phase==='paused'?'Paused ':'Recording ')+length(time)}</span>{tape.mic&&!busy&&<Mic size={15} role="img" aria-label="The microphone is recorded"/>}
   {!busy&&<><IconButton icon={tape.phase==='paused'?Play:Pause} label={tape.phase==='paused'?'Continue recording':'Pause recording'} onClick={()=>pause(tape)}/><IconButton icon={Square} label="Stop recording" onClick={()=>act('recorder.stop')}/></>}
  </section>
 }
@@ -62,7 +62,7 @@ function Now({tape}:{tape:Tape}){
   </div>
   {tape.locked&&<p className="tapeNote"><Lock size={15}/>The lock screen cannot be recorded. The recording goes on when you unlock the PC.</p>}
   {tape.low&&<p className="tapeNote warning"><HardDrive size={15}/>The disk is getting full. Deskori saves the recording before no space is left.</p>}
-  {tape.voice&&!starting&&!saving&&<label className="field tapeName">Name<input value={name} maxLength={120} placeholder="Optional" autoComplete="off" onChange={e=>setName(e.target.value)}/></label>}
+  {tape.voice&&!starting&&!saving&&<label className="field tapeName">Name<input value={name} maxLength={120} placeholder="Optional" autoComplete="off" onChange={e=>{setName(e.target.value);void rpc('recorder.name',{title:e.target.value.trim()}).catch(()=>{/* stopping sends it again */})}}/></label>}
   <div className="tapeKeys">
    {starting&&!tape.voice?<Button onClick={()=>act('recorder.cancel')}>Cancel</Button>:<>
     <Button icon={paused?Play:Pause} disabled={starting||saving} onClick={()=>pause(tape)}>{paused?'Continue':'Pause'}</Button>
@@ -75,13 +75,14 @@ const places=[['screen','Whole screen'],['window','Window'],['area','Area']] as 
 const qualities=[['small','Small file'],['normal','Normal'],['high','Best']] as const
 const speeds=[['30','30'],['60','60']] as const
 function Screen({choices}:{choices:RecorderChoices}){
+ const {audio}=useHub(),input=audio?.devices.find(d=>d.input&&d.primary)
  const [what,setWhat]=useState<What>('screen'),[id,setId]=useState(''),[sources,setSources]=useState<Sources|null>(null),[error,setError]=useState('')
  const alive=useRef(true)
  const load=useCallback(async()=>{
    try{const next=await rpc<Sources>('recorder.sources');if(alive.current){setSources(next);setError('')}}catch(e){if(alive.current)setError(e instanceof Error?e.message:'Try again.')}
  },[])
  useEffect(()=>{alive.current=true;void load();return ()=>{alive.current=false}},[load])
- const set=(change:Partial<RecorderChoices>)=>act('recorder.choices',{...choices,...change})
+ const set=(change:Partial<RecorderChoices>)=>act('recorder.choices',change)
  const list=what==='screen'?sources?.screens.map(s=>({id:s.id,text:s.name+(s.primary?' (main)':'')+', '+s.width+' × '+s.height}))??[]:sources?.windows.map(w=>({id:w.id,text:w.title===w.name?w.name:w.name+': '+w.title}))??[]
  const chosen=list.find(x=>x.id===id)?.id??(what==='screen'?sources?.screens.find(s=>s.primary)?.id:'')??list[0]?.id??''
  if(sources&&!sources.supported)return <section className="panel"><PanelTitle title="Screen" icon={Video}/><Empty compact icon={Video} title="Not possible on this PC" sub="This version of Windows does not let apps record the screen. Voice memos still work."/></section>
@@ -98,7 +99,7 @@ function Screen({choices}:{choices:RecorderChoices}){
    </div>
    <div className="tapeOptions">
     <Toggle icon={Volume2} label="PC sound" sub="Everything you hear" value={choices.sound} onChange={sound=>set({sound})}/>
-    <Toggle icon={Mic} label="Microphone" sub={choices.mic?'Your voice is recorded too':'Off, nothing you say is recorded'} value={choices.mic} onChange={mic=>set({mic})}/>
+    <Toggle icon={Mic} label="Microphone" sub={choices.mic&&input?.muted?input.name+' is muted, so your voice is not heard':choices.mic?'Your voice is recorded too':'Off, nothing you say is recorded'} value={choices.mic} onChange={mic=>set({mic})}/>
     <Toggle icon={MousePointer2} label="Mouse pointer" value={choices.pointer} onChange={pointer=>set({pointer})}/>
     <div className="setting"><div className="grow"><h3>Quality</h3></div><Segments label="Quality" items={qualities} value={choices.quality} set={quality=>set({quality})}/></div>
     <div className="setting"><div className="grow"><h3>Pictures per second</h3></div><Segments label="Pictures per second" items={speeds} value={choices.fps===60?'60':'30'} set={fps=>set({fps:fps==='60'?60:30})}/></div>
