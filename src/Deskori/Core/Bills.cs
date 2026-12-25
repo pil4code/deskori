@@ -141,6 +141,8 @@ public static class Bills
             {
                 bool value = p.GetProperty("value").GetBoolean();
                 if (value == bill!.Paused) return s;
+                // A pause moves on to the next payment, which would lose one that is still owed.
+                if (value && !bill.Auto && Date(bill.Next, out var owed) && owed < today) throw new InvalidOperationException("A payment is still open. Mark it as paid or skipped first, then pause.");
                 var next = bill.Next;
                 // Payments that would have come during the pause never happened.
                 if (!value && bill.Repeat != "once" && Date(next, out var due))

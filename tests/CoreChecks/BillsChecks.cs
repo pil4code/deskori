@@ -70,6 +70,7 @@ static class BillsChecks
         check(rolled.Bills.Items[0] is { Next: "2026-04-30", History: [{ Due: "2026-01-31" }, { Due: "2026-02-28" }, { Due: "2026-03-31", On: "2026-03-31" }] } && rolled.Alerts.Length == 0, "payments count by themselves, also after a long break");
         var manual = Do(new(), "bills.save", Entry("2026-01-31", auto: false));
         check(ReferenceEquals(manual, Bills.Tick(manual, At("2026-04-02"), zone)), "other payments wait for an answer");
+        reject(() => Do(manual, "bills.pause", new { id = manual.Bills.Items[0].Id, value = true }, "2026-02-05"), "a pause cannot lose a payment that is still owed");
         var paused = Do(quiet, "bills.pause", new { id = quiet.Bills.Items[0].Id, value = true });
         check(ReferenceEquals(paused, Bills.Tick(paused, At("2026-06-02"), zone)) && Bills.Totals(paused.Bills, D("2026-01-10")).Length == 0, "a paused bill costs nothing and stays silent");
         reject(() => Do(paused, "bills.paid", new { id = paused.Bills.Items[0].Id, due = "2026-01-31" }), "a paused bill cannot be paid");
