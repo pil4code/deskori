@@ -19,7 +19,8 @@ public record Preferences(
     string[]? Hotkeys = null,
     string[]? Widgets = null,
     string[]? Tiles = null,
-    bool HealthAlerts = true);
+    bool HealthAlerts = true,
+    string[]? Favorites = null);
 
 /// <param name="At">Its own time of day, while the next one had to move because the clocks change.</param>
 public record Reminder(string Id, string Title, DateTimeOffset Due, string Repeat,

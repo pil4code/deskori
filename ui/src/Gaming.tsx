@@ -101,7 +101,7 @@ export function GamingPage(){
    {state.active&&<div className="callout"><Gauge size={18}/>A profile is active. Restore it when finished. Power and sound changes persist if you quit.<span className="grow"/><Button small onClick={()=>pop({kind:'restore'})}>Restore settings</Button></div>}
    <section className="panel">
     <PanelTitle title="Game & app shortcuts" icon={LayoutGrid}><Button small icon={Gamepad2} onClick={()=>pop({kind:'steam'})}>Steam</Button><AsyncButton icon={FolderPlus} small run={browse}>Add app</AsyncButton></PanelTitle>
-    {!state.shortcuts.length?<Empty icon={Gamepad2} title="Your launch library" sub="Choose a local app or Steam game. Link a profile using the edit menu." compact><AsyncButton run={browse} icon={Plus}>Choose a game or app</AsyncButton></Empty>:
+    {!state.shortcuts.length?<Empty icon={Gamepad2} title="Your launch library" sub="Choose a local app or Steam game. The three dots on a shortcut link it to a profile." compact><AsyncButton run={browse} icon={Plus}>Choose a game or app</AsyncButton></Empty>:
       <div className="shortcutGrid">{state.shortcuts.map(item=>{
        const linked=state.presets.find(p=>p.id===item.profileId)
        return <div className="shortcut" key={item.id}>
@@ -115,7 +115,7 @@ export function GamingPage(){
    <section className="panel">
      <PanelTitle title="Windows controls" icon={Monitor}><PlanSelector/></PanelTitle>
      <div className="wrap">
-      <Tool tool="gaming" icon={Gamepad2}>Game Mode</Tool><Tool tool="graphics" icon={Monitor}>Graphics</Tool><Tool tool="capture" icon={Video}>Captures</Tool>
+      <Tool tool="gaming" icon={Gamepad2}>Game Mode</Tool><Tool tool="graphics" icon={Monitor}>Graphics</Tool><Tool tool="capture" icon={Video}>Game captures</Tool>
       <Tool tool="plans" icon={Bolt}>Power options</Tool>
      </div>
    </section>

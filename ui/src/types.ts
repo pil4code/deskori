@@ -4,7 +4,7 @@ export type Preferences = {
   closeToTray:boolean; banners:boolean; deviceAlerts:boolean; quiet:boolean; hotkey:boolean
   use24Hour:boolean; reducedMotion:boolean; accent:Accent; theme:'dark'|'light'|'system'
   focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; clipboardImages:boolean; hotkeys:HotkeyName[]|null
-  widgets?:string[]|null; tiles?:string[]|null; healthAlerts?:boolean
+  favorites?:string[]|null; widgets?:string[]|null; tiles?:string[]|null; healthAlerts?:boolean
 }
 export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'|'winLeft'|'winRight'|'winFull'|'winCenter'
 export type WindowLayout={id:string;name:string;saved:string;windows:{app:string;name:string;title:string}[]}

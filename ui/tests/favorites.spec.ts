@@ -1,0 +1,120 @@
+import {test,expect,type Page} from '@playwright/test'
+import {audit} from './audit'
+import {nav,sent,start} from './fixture'
+
+const row=(page:Page,key:string,pinned=false)=>page.locator((pinned?'[data-favorite]':'.navRow:not([data-favorite])')+' .navLink[data-page='+key+']')
+const list=(page:Page)=>page.locator('[data-favorite] .navLink').evaluateAll(all=>all.map(e=>(e as HTMLElement).dataset.page))
+const pin=async(page:Page,favorites:unknown)=>{await page.evaluate(f=>{const w=window as any,s=w.testWorkspace;s.settings.favorites=f;w.send('state',{...s,settings:{...s.settings}})},favorites)}
+
+test('a star pins a page, which stays in its own group too, and only one place is marked',async({page})=>{
+ const errors=await start(page)
+ await expect(page.getByRole('button',{name:'Favorites',exact:true})).toHaveCount(0)
+ await row(page,'sound').hover()
+ await page.getByRole('button',{name:'Add Sound to Favorites'}).click()
+ await expect.poll(()=>list(page)).toEqual(['sound'])
+ await expect(page.locator('.soundPage')).toHaveCount(0) // the star does not open the page
+ expect((await sent(page,'settings')).at(-1)).toMatchObject({favorites:['sound'],theme:'dark'})
+ await row(page,'sound',true).click()
+ await expect(row(page,'sound',true)).toHaveAttribute('aria-current','page')
+ await row(page,'sound').click()
+ await expect(page.locator('[aria-current=page]')).toHaveCount(1)
+ await expect(row(page,'sound')).toHaveAttribute('aria-current','page')
+ await page.locator('[data-favorite]').hover()
+ await page.locator('[data-favorite] .navStar').click()
+ await expect(page.locator('[data-favorite]')).toHaveCount(0)
+ await expect(page.locator('[aria-current=page]')).toHaveCount(1)
+ expect(errors).toEqual([])
+})
+
+test('the keyboard pins, moves and unpins, and the focus never gets lost',async({page})=>{
+ const errors=await start(page)
+ for(const key of ['notes','tasks']){
+   await row(page,key).focus();await page.keyboard.press('Shift+F10')
+   await expect(page.getByRole('menuitem',{name:'Add to Favorites'})).toBeFocused()
+   await page.keyboard.press('Enter')
+   await expect(row(page,key)).toBeFocused()
+ }
+ await expect.poll(()=>list(page)).toEqual(['notes','tasks'])
+ await row(page,'notes',true).focus();await page.keyboard.press('Alt+ArrowDown')
+ await expect.poll(()=>list(page)).toEqual(['tasks','notes'])
+ await expect(row(page,'notes',true)).toBeFocused()
+ await expect(page.locator('aside [role=status]')).toHaveText('Notes is now 2 of 2')
+ await page.keyboard.press('Shift+F10')
+ await expect(page.getByRole('menuitem',{name:'Move down'})).toHaveAttribute('aria-disabled','true')
+ await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter')
+ await expect.poll(()=>list(page)).toEqual(['notes','tasks'])
+ await expect(row(page,'notes',true)).toBeFocused()
+ await page.keyboard.press('Shift+F10');await page.keyboard.press('Escape')
+ await expect(page.getByRole('menu')).toHaveCount(0)
+ await expect(row(page,'notes',true)).toBeFocused()
+ await page.keyboard.press('Shift+F10');await page.keyboard.press('Enter')
+ await expect(row(page,'tasks',true)).toBeFocused()
+ await page.keyboard.press('Shift+F10');await page.keyboard.press('Enter')
+ await expect(row(page,'tasks')).toBeFocused()
+ expect((await sent(page,'settings')).at(-1).favorites).toEqual([])
+ // The open page can be pinned from the search too.
+ await page.keyboard.press('Control+k');await page.keyboard.type('favorites')
+ await expect(page.getByRole('dialog').getByRole('option').first()).toContainText('Add Overview to Favorites')
+ await page.keyboard.press('Enter')
+ await expect.poll(()=>list(page)).toEqual(['home'])
+ expect(errors).toEqual([])
+})
+
+test('dragging puts favorites in order without opening them, and Escape stops it',async({page})=>{
+ await start(page);await pin(page,['sound','notes','tasks'])
+ const middle=async(key:string)=>{const b=(await row(page,key,true).boundingBox())!;return {x:b.x+40,y:b.y+b.height/2}}
+ const drag=async(key:string,to:string,by:number)=>{const a=await middle(key),b=await middle(to);await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(a.x,a.y+9);await page.mouse.move(b.x,b.y+by)}
+ await drag('sound','tasks',6)
+ await expect(page.locator('.dropAfter')).toHaveCount(1)
+ await page.mouse.up()
+ await expect.poll(()=>list(page)).toEqual(['notes','tasks','sound'])
+ await drag('sound','notes',-6);await page.keyboard.press('Escape');await page.mouse.up()
+ expect(await list(page)).toEqual(['notes','tasks','sound'])
+ await drag('sound','notes',-6);await page.mouse.up()
+ await expect.poll(()=>list(page)).toEqual(['sound','notes','tasks'])
+ await expect(page.locator('.homePage')).toBeVisible()
+})
+
+test('unknown names are skipped, eight is the most, and a failed save is taken back',async({page})=>{
+ await start(page)
+ await pin(page,['sound','gone','sound','home','notes','tasks','clock','files','text'])
+ expect(await list(page)).toEqual(['sound','home','notes','tasks','clock','files','text'])
+ await page.evaluate(()=>{(window as any).fail={settings:'The disk is full.'}})
+ await row(page,'care').click({button:'right'})
+ await page.getByRole('menuitem',{name:'Add to Favorites'}).click()
+ await expect(page.locator('.toast')).toContainText('The disk is full.')
+ await expect(page.locator('[data-favorite]')).toHaveCount(7)
+ await page.evaluate(()=>{(window as any).fail={}})
+ await row(page,'care').click({button:'right'})
+ await page.getByRole('menuitem',{name:'Add to Favorites'}).click()
+ await expect(page.locator('[data-favorite]')).toHaveCount(8)
+ await row(page,'devices').hover();await page.getByRole('button',{name:'Add Devices to Favorites'}).click()
+ await expect(page.locator('.toast')).toContainText('Favorites are full')
+ await row(page,'devices').click({button:'right'})
+ await expect(page.getByRole('menuitem',{name:'Favorites are full'})).toHaveAttribute('aria-disabled','true')
+})
+
+test('favorites work folded, in the narrow sidebar and in both themes',async({page})=>{
+ await start(page);await pin(page,['reminders','sound','network'])
+ const heading=page.getByRole('button',{name:'Favorites',exact:true})
+ for(const theme of ['light','dark']){
+   await page.evaluate(t=>{const w=window as any,s=w.testWorkspace;s.settings.theme=t;w.send('state',{...s,settings:{...s.settings}})},theme)
+   await row(page,'network',true).hover()
+   expect(await audit(page)).toEqual([])
+   if(process.env.SHOTS)await page.screenshot({path:'../artifacts/previews/look/favorites-'+theme+'.png'})
+   await row(page,'network',true).click({button:'right'})
+   if(process.env.SHOTS)await page.screenshot({path:'../artifacts/previews/look/favorites-menu-'+theme+'.png'})
+   await page.keyboard.press('Escape')
+ }
+ await heading.click();await expect(page.locator('[data-favorite]')).toHaveCount(0)
+ await row(page,'sound').click();await expect(row(page,'sound')).toHaveAttribute('aria-current','page')
+ await page.setViewportSize({width:850,height:575})
+ await expect(page.locator('[data-favorite]')).toHaveCount(3)
+ await row(page,'network',true).hover();await expect(page.locator('.navStar:visible')).toHaveCount(0)
+ await row(page,'network',true).click({button:'right'})
+ await expect(page.getByRole('menu')).toBeInViewport({ratio:1})
+ if(process.env.SHOTS)await page.screenshot({path:'../artifacts/previews/look/favorites-narrow.png'})
+ await page.getByRole('menuitem',{name:'Remove from Favorites'}).click()
+ await expect(page.locator('[data-favorite]')).toHaveCount(2)
+ expect(await page.locator('nav').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0)
+})

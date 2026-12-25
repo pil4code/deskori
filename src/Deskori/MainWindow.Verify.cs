@@ -81,6 +81,13 @@ internal sealed partial class MainWindow
         await Js("document.querySelector('.navLink[aria-label=\"Overview\"]').click()");
         await WaitFor("document.querySelector('.homePage')");
         await Capture("warm");
+        await Js("document.querySelector('.navRow:has([data-page=\"tasks\"]) .navStar').click()");
+        await WaitFor("document.querySelector('[data-favorite] [data-page=\"tasks\"]')");
+        for (int i = 0; i < 20 && store.Current.Settings.Favorites is not ["tasks"]; i++) await Task.Delay(50);
+        Check(store.Current.Settings.Favorites is ["tasks"], "a page pinned in the sidebar is saved");
+        await Capture("favorites");
+        await Js("document.querySelector('[data-favorite] .navStar').click()");
+        await WaitFor("!document.querySelector('[data-favorite]')");
         await Js("document.querySelector('.plus').click()");
         await WaitFor("document.querySelector('dialog[open]')");
         await Capture("dialog");

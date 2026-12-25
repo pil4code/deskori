@@ -75,7 +75,7 @@ export function HistoryPanel(){
    <Line name="CPU" color="var(--iris)" get={p=>p.cpu} {...share}/>
    <Line name="Memory" color="var(--blue)" get={p=>p.ram} {...share}/>
    <Line name="GPU" color="var(--aqua)" get={p=>p.gpu} {...share}/>
-   <div className={'trendAxis '+range} aria-hidden="true">{marks.map((m,i)=><span key={i}>{m}</span>)}</div>
+   <div className={'trendAxis'+(range==='week'?' perDay':'')} aria-hidden="true">{marks.map((m,i)=><span key={i}>{m}</span>)}</div>
    <div className="row trendFoot"><p className="hint grow">Kept on this PC for 7 days. Empty stretches mean the PC was off or Deskori was not running.</p>
     <Button small tone="quiet" onClick={()=>confirmAction('Clear history?','Performance history and data use so far will be removed from this PC.','Clear history',async()=>{await rpc('trends.clear');reload()},true)}>Clear</Button></div></>}
  </section>

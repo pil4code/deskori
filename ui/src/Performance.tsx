@@ -99,7 +99,7 @@ export function NetworkPage(){
         const used=100-d.free/d.total*100
         return <div className="drive" key={d.root}>
           <div className="row"><BadgeIcon icon={HardDrive} color={used>90?'peach':'blue'}/>
-           <div className="grow"><h3>{d.name} ({d.root.slice(0,2)})</h3><p>{d.format} · {d.type}</p></div>
+           <div className="grow"><h3 className="ellipsis" title={d.name}>{d.name} ({d.root.slice(0,2)})</h3><p>{d.format} · {d.type}</p></div>
            <span>{capacity(d.free)} free of {capacity(d.total)}</span>
            <IconButton icon={FolderOpen} label={'Open drive '+d.root} onClick={()=>act('drive',{root:d.root})}/>
           </div>

@@ -225,7 +225,7 @@ function Result({shown,busy}:{shown:Shown;busy:boolean}){
    <Details entry={picked} shown={v} busy={busy||moving} enter={enter} remove={remove}/>
   </section>
   <div className="twoColumns"><KindsPanel shown={v}/><GrowthPanel shown={shown}/></div>
-  <p className="hint storageNote">{count(shown.folders,'folder')} scanned {when(shown.at,use24Hour)}.{skipped.length?' Left out: '+skipped.join(', ')+'.':''}{v.crumbs.length===1&&unseen>1e9?` Windows counts ${capacity(unseen)} more as used, for example in closed folders and restore points.`:''}{v.crumbs.length===1&&unseen<-1e9?' Some Windows files have two names and are counted twice.':''}</p>
+  <p className="hint storageNote">{count(shown.folders,'folder')} scanned {when(shown.at,use24Hour).replace('Today','today')}.{skipped.length?' Left out: '+skipped.join(', ')+'.':''}{v.crumbs.length===1&&unseen>1e9?` Windows counts ${capacity(unseen)} more as used, for example in closed folders and restore points.`:''}{v.crumbs.length===1&&unseen<-1e9?' Some Windows files have two names and are counted twice.':''}</p>
  </>
 }
 
