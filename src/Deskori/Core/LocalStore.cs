@@ -28,13 +28,13 @@ public sealed class LocalStore
             state.Notes is null || state.Presets is null || state.Shortcuts is null ||
             state.Pins is null || state.Sessions is null ||
             state.Rules is null || state.Holds is null || state.Colors is null || state.Layouts is null || state.Snippets is null ||
-            state.Habits is null || state.Bills is not { Items: not null } || state.Clocks is not { Timers: not null, Cities: not null, Watch: not null }) throw new JsonException("Invalid workspace.");
+            state.Habits is null || state.Stickies is null || state.Bills is not { Items: not null } || state.Clocks is not { Timers: not null, Cities: not null, Watch: not null }) throw new JsonException("Invalid workspace.");
         if (state.Version != 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
         return state;
     }
 
     public static void Export(Workspace value, string file) =>
-        WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null, Clocks = new() { Cities = value.Clocks.Cities } }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
+        WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Stickies = [], Clock = null, Dimmed = null, Clocks = new() { Cities = value.Clocks.Cities } }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
 
     /// <summary>Reads a backup and checks every part. What is running right now stays as it is.</summary>
     public static Workspace Import(string file, Workspace now)
@@ -79,6 +79,7 @@ public sealed class LocalStore
             Snippets = snippets ? Snippets.Clean(saved.Snippets) : now.Snippets,
             Active = now.Active, Holds = now.Holds, Clock = now.Clock, Dimmed = now.Dimmed
         };
+        saved = saved with { Stickies = Stickies.Keep(now.Stickies, saved.Notes) };
         // The profile in use must stay available so it can be restored.
         if (now.Active is { } active)
             saved = saved with { Presets = [now.Presets.Single(p => p.Id == active.ProfileId), .. saved.Presets.Where(p => p.Id != active.ProfileId)] };

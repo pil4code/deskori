@@ -83,8 +83,10 @@ public static class Changes
                 var body = p.GetProperty("body").GetString() ?? "";
                 if (body.Length > 30000 || (title == "" && string.IsNullOrWhiteSpace(body)))
                     throw new ArgumentException("Add some text and keep your note under 30,001 characters.");
+                // The text on the desktop may be newer than the one this editor started from.
+                var other = p.TryGetProperty("base", out var seen) && s.Notes.FirstOrDefault(n => n.Id == id) is { } before ? Stickies.Overtaken(before, seen.GetString(), body, now) : null;
                 Note note = new(id == "" ? Workspace.Id() : id, title, body, p.GetProperty("pinned").GetBoolean(), now);
-                return s with { Notes = [note, .. s.Notes.Where(n => n.Id != id)] };
+                return s with { Notes = [note, .. other == null ? [] : new[] { other }, .. s.Notes.Where(n => n.Id != id)] };
             }
             case "note.check":
             {
@@ -98,7 +100,7 @@ public static class Changes
                 return s with { Notes = s.Notes.Select(n => n.Id == id ? n with { Body = string.Join('\n', lines) } : n).ToArray() };
             }
             case "note.pin": return s with { Notes = s.Notes.Select(n => n.Id == id ? n with { Pinned = !n.Pinned } : n).ToArray() };
-            case "note.delete": return s with { Notes = s.Notes.Where(n => n.Id != id).ToArray() };
+            case "note.delete": return Stickies.Close(s, id) with { Notes = s.Notes.Where(n => n.Id != id).ToArray() };
             case "device.pin":
                 if (id.Length == 0) throw new ArgumentException("Choose a device.");
                 var names = new Dictionary<string, string>(s.PinNames);

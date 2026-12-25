@@ -42,6 +42,7 @@ public record Workspace
     public Preferences Settings { get; init; } = new();
     public Reminder[] Reminders { get; init; } = [];
     public Note[] Notes { get; init; } = [];
+    public Sticky[] Stickies { get; init; } = [];
     public Alert[] Alerts { get; init; } = [];
     public FocusClock? Clock { get; init; }
     public Session[] Sessions { get; init; } = [];

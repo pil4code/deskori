@@ -70,7 +70,7 @@ const groups:{name:string;routes:Route[]}[]=[
  {name:'Personal',routes:[
   {key:'tasks',label:'Tasks',icon:CircleCheckBig,view:TasksPage,keywords:'to-do list today plan day projects due agenda'},
   {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks calendar month'},
-  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
+  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list sticky desktop'},
   {key:'habits',label:'Habits',icon:Flame,view:HabitsPage,keywords:'streak daily routine goals track'},
   {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
   {key:'clock',label:'Clock',icon:Clock3,view:ClockPage,keywords:'stopwatch countdown timer world clock time zone'},

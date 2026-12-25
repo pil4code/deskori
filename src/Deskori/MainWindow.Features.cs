@@ -160,6 +160,7 @@ internal sealed partial class MainWindow
 
     private void Restore(string file)
     {
+        FlushStickies();
         var now = store.Current;
         var saved = LocalStore.Import(file, now);
         LocalStore.Export(now, Path.Combine(directory, $"before-restore {DateTime.Now:yyyy-MM-dd HH-mm-ss-fff}.json"));

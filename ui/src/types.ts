@@ -21,6 +21,7 @@ export type DriveHealth={name:string;kind:string;health:string;size:number}
 export type BigFile={path:string;size:number;modified:string}
 export type Reminder = {id:string;title:string;due:string;repeat:'none'|'daily'|'weekdays'|'weekly';done:boolean;fired:boolean;snoozeUntil:string|null;at?:string|null}
 export type Note = {id:string; title:string;body:string;pinned:boolean;updated:string}
+export type Sticky = {id:string;color:Accent;front:boolean}
 export type Snippet = {id:string;name:string;text:string;group:string;pinned:boolean}
 export type AppAlert = {id:string;kind:string;title:string;body:string;at:string;related?:string;read:boolean}
 export type Clock = {mode:'focus'|'break';seconds:number;remaining:number;end:string|null}
@@ -33,7 +34,7 @@ export type StopClock = {since:string|null;before:number;laps:number[]|null}
 export type Shortcut = {id:string;name:string;target:string;profileId:string|null;icon:string|null}
 export type RestorePoint = {profileId:string;scheme:string|null;volume:number|null;micMute:boolean|null;quiet:boolean;wasAwake:boolean;started:string;brightness?:Record<string,number>|null}
 export type Workspace = {
-  settings:Preferences; reminders:Reminder[]; notes:Note[]; alerts:AppAlert[]; clock:Clock|null
+  settings:Preferences; reminders:Reminder[]; notes:Note[]; stickies?:Sticky[]; alerts:AppAlert[]; clock:Clock|null
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
   rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null; layouts?:WindowLayout[]; snippets:Snippet[]
   bills:{items:Bill[];currency:string}

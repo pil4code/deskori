@@ -44,6 +44,7 @@ internal sealed partial class MainWindow
     {
         store.Commit(state);
         Push("state", store.Current);
+        SyncStickies();
     }
 
     /// <summary>For changes made in the background. They carry on even when the disk is full.</summary>
@@ -51,6 +52,7 @@ internal sealed partial class MainWindow
     {
         store.Keep(state);
         Push("state", store.Current);
+        SyncStickies();
     }
 
     private long nextError;
@@ -94,6 +96,7 @@ internal sealed partial class MainWindow
 
     private async Task<object?> Dispatch(string command, JsonElement p)
     {
+        FlushStickies(); // typing on the desktop comes first, so no command works with an older text
         var state = store.Current;
         var id = p.Text("id", 4096, false);
         switch (command)
@@ -314,6 +317,7 @@ internal sealed partial class MainWindow
             case var _ when command.StartsWith("recorder."): return await RecorderFeature(command, p);
             case var _ when command.StartsWith("usage."): return await UsageFeature(command, p);
             case var _ when command.StartsWith("bills."): return await BillsFeature(command, p);
+            case var _ when command.StartsWith("sticky."): return StickyFeature(command, id);
             case var _ when command.StartsWith("clock."): return await ClockFeature(command, p);
             case var _ when command.Split('.')[0] is "sleep" or "clip" or "media" or "display" or "apps" or "capture" or "care" or "backup" or "panel" || command == "color.pick":
                 return await Feature(command, p);
