@@ -45,7 +45,7 @@ public static class Tidy
         ("Apps and installers", "exe msi msix msixbundle appx appxbundle appinstaller msp msu bat cmd ps1 jar apk xapk dmg pkg deb rpm")
     ];
     private static readonly Dictionary<string, string> Kinds = Groups.SelectMany(g => g.Endings.Split(' ').Select(e => (e, g.Name))).ToDictionary(x => "." + x.e, x => x.Name, StringComparer.OrdinalIgnoreCase);
-    private static readonly string[] Partial = [".crdownload", ".part", ".partial", ".tmp", ".temp", ".download", ".opdownload", ".aria2", ".!ut", ".!qb", SafeMove.Unfinished];
+    private static readonly string[] Partial = [".crdownload", ".part", ".partial", ".tmp", ".temp", ".download", ".opdownload", ".aria2", ".!ut", ".!qb", SafeMove.Unfinished, Recordings.Unfinished];
     private static readonly string[] Links = [".lnk", ".url", ".appref-ms", ".website"];
 
     public static string Kind(string name) => Kinds.GetValueOrDefault(System.IO.Path.GetExtension(name), "Other");

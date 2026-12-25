@@ -9,6 +9,9 @@ namespace Deskori;
 
 internal sealed partial class MainWindow
 {
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private WeakReference Track() => new(tape);
+
     /// <summary>
     /// Drives the Recorder page in the real app. It only ever records a window made here, which stays off every screen,
     /// and a tone made here. No display, no other window, no microphone and no sound of the PC.
@@ -202,7 +205,68 @@ internal sealed partial class MainWindow
         afterTape = null;
         t.Check(left, "and goes on afterwards");
         await Ended("with a complete file");
+        // Windows holds on to its own parts of a recording, which once kept all of it in memory until the app ended.
         await Start();
+        var kept = Track();
+        TapePower(this, new(PowerModes.Suspend));
+        await Ended("one more recording");
+        for (int i = 0; i < 20 && kept.IsAlive; i++) { await Task.Delay(100); GC.Collect(); GC.WaitForPendingFinalizers(); }
+        t.Check(!kept.IsAlive, "a finished recording leaves the memory");
+
+        // The graphics card was reset: everything up to there is kept.
+        await Start();
+        var pictures = (ScreenPictures)typeof(Recording).GetField("pictures", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(tape)!;
+        typeof(ScreenPictures).GetProperty("Error")!.GetSetMethod(true)!.Invoke(pictures, [new InvalidOperationException("The graphics card was reset.")]);
+        await Ended("a graphics card that was reset ends the recording and saves it");
+        t.Check(store.Current.Alerts[0].Body.Contains("saved up to that moment"), "and the person is told that too");
+
+        // The disk fills up. The free space is only made up here.
+        freeSpace = _ => 1_000_000_000;
+        await Start();
+        for (int i = 0; i < 60 && !tapeLow; i++) await Task.Delay(50);
+        t.Check(tapeLow && tapePhase == "recording", "little free space is said while it goes on");
+        freeSpace = _ => 300_000_000;
+        await Ended("a disk that is almost full ends the recording and saves it");
+        await Refused("recorder.start", new { what = "window", id }, "and no other one starts");
+        freeSpace = null;
+
+        // Stopping before it began, in every way.
+        int files = Directory.GetFiles(VideoFolder).Length;
+        async Task Never(string what, Action act)
+        {
+            var start = t.Api("recorder.start", new { what = "window", id });
+            for (int i = 0; i < 400 && tapeCountdown == null; i++) await Task.Delay(10);
+            await Refused("recorder.start", new { what = "voice", id = "" }, "only one at a time");
+            act();
+            t.Check(await start.WaitAsync(TimeSpan.FromSeconds(10)) is false && tapePhase == "idle" && tape == null && tapeNotice == null && Directory.GetFiles(VideoFolder).Length == files, what);
+            Fold(false);
+        }
+        await Never("the shortcut stops the countdown", () => OnHotkey(1286));
+        await Never("locking the PC stops the countdown", () => TapeSession(this, new(SessionSwitchReason.SessionLock)));
+        await Never("going to sleep stops the countdown", () => TapePower(this, new(PowerModes.Suspend)));
+
+        // A name that was typed counts when the shortcut ends the memo.
+        await t.Api("recorder.start", new { what = "voice", id = "" });
+        await Phase("recording");
+        t.Check(tapeNotice!.Controls.OfType<Label>().Any(l => l.AccessibleName == "The microphone is recorded"), "the small window shows that the microphone is recorded");
+        using (var picture = new Bitmap(tapeNotice.Width, tapeNotice.Height)) { tapeNotice.DrawToBitmap(picture, new(Point.Empty, tapeNotice.Size)); picture.Save(Path.Combine(output, "recording-notice-microphone.png")); }
+        await t.Api("recorder.name", new { title = "Typed name" });
+        await Task.Delay(500);
+        OnHotkey(1286);
+        await Phase("idle");
+        t.Check(File.Exists(Path.Combine(VoiceFolder, "Typed name.m4a")), "a typed name is kept when the shortcut ends the memo");
+
+        await t.Api("recorder.choices", new { mic = true });
+        await t.Api("recorder.choices", new { mic = false });
+        await t.Api("recorder.choices", new { fps = 60 });
+        t.Check(store.Current.Recorder is { Mic: false, Fps: 60, Sound: true }, "another option never switches the microphone back on");
+        await t.Api("recorder.choices", new { fps = 30 });
+
+        // Stepping away during a recording is normal, so that rule does not end it. The screen being lit by it does not count as someone watching.
+        await Start();
+        await Run(new Rule(Workspace.Id(), "Check away", true, "away", "10", "sleep"), "");
+        t.Check(bedtime == null && awayTimer == null, "a rule for stepping away does not end a recording");
+        t.Check(Recording.Lit && !FrontApps.Held(), "a lit screen during a recording is not screen time");
         probe.Close();
         await Ended("a closed window ends the recording and saves it");
         await Refused("recorder.stop", new { }, "nothing is left running");

@@ -25,6 +25,7 @@ internal sealed partial class MainWindow
     private CancellationTokenSource? tapeCountdown;
     private RecordingNotice? tapeNotice;
     private System.Windows.Forms.Timer? tapeTimer;
+    private bool tapeWarned;
     private long tapeLook, tapeLevel;
     private (string Name, int Percent, CancellationTokenSource Stop)? trimming;
     private static readonly TimeSpan LongestTape = TimeSpan.FromHours(10);
@@ -61,13 +62,22 @@ internal sealed partial class MainWindow
             }
             case "recorder.sources": return await Task.Run(TapeSources);
             case "recorder.choices":
-                Commit(store.Current with { Recorder = RecorderChoices.Validate(p.Read<RecorderChoices>()) });
+            {
+                // Only what was changed, so a quick second click never brings back an older microphone switch.
+                var now = store.Current.Recorder;
+                bool Is(string key, bool old) => p.TryGetProperty(key, out var given) ? given.GetBoolean() : old;
+                Commit(store.Current with { Recorder = RecorderChoices.Validate(new(p.TryGetProperty("fps", out var fps) ? fps.GetInt32() : now.Fps, p.TryGetProperty("quality", out var quality) ? quality.GetString()! : now.Quality,
+                    Is("pointer", now.Pointer), Is("sound", now.Sound), Is("mic", now.Mic))) });
                 return null;
+            }
             case "recorder.start": return await StartTape(p.Text("what", 10), p.Text("id", 200, false));
             case "recorder.cancel": tapeCountdown?.Cancel(); return null;
             case "recorder.pause": HoldTape(true); return null;
             case "recorder.resume": HoldTape(false); return null;
             case "recorder.stop": return await StopTape(null, p.Text("title", 200, false));
+            case "recorder.name": // while it is typed, so it also counts when the recording ends some other way
+                if (tapePhase is "recording" or "paused") tapeWish = p.Text("title", 200, false);
+                return null;
             case "recorder.wave": return await TapeWave(Recordings.Find(VoiceFolder, name));
             case "recorder.rename":
             {
@@ -124,6 +134,7 @@ internal sealed partial class MainWindow
 
     private object ListTapes(string videos, string voices)
     {
+        if (tapePhase == "idle" && trimming == null) foreach (var folder in new[] { videos, voices }) Recordings.Rescue(folder);
         var all = Recordings.List(videos, Recordings.Video).Concat(Recordings.List(voices, Recordings.Voice)).OrderByDescending(f => f.At).ThenByDescending(f => f.Name, StringComparer.Ordinal).ToArray();
         var items = all.Take(MostTapes).Select(f =>
         {
@@ -267,8 +278,11 @@ internal sealed partial class MainWindow
         windows = (verify && tapeWindows == OpenWindows.Read ? [] : tapeWindows()).Where(w => w.State != "min").Select(w => new { w.Id, w.Name, w.Title })
     };
 
-    private static long Free(string folder)
+    /// <summary>Checks can say here how much room there is.</summary>
+    private Func<string, long>? freeSpace = null;
+    private long Free(string folder)
     {
+        if (freeSpace != null) return freeSpace(folder);
         try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return long.MaxValue; } // a network folder does not tell
     }
@@ -299,8 +313,10 @@ internal sealed partial class MainWindow
         string folder = voice ? VoiceFolder : VideoFolder;
         if (Recordings.Room(Free(folder), 0) == "stop") throw new InvalidOperationException("The disk is almost full. Free some space first.");
         bool shown = Visible && WindowState != FormWindowState.Minimized, folded = false, running = false;
-        (tapePhase, tapeTitle, tapeVoice, tapeSound, tapeMic, tapeLow, tapeLocked) = ("starting", voice ? "Voice memo" : "", voice, !voice && choices.Sound, voice || choices.Mic, false, false);
+        (tapePhase, tapeTitle, tapeVoice, tapeSound, tapeMic, tapeLow, tapeLocked, tapeWarned) = ("starting", voice ? "Voice memo" : "", voice, !voice && choices.Sound, voice || choices.Mic, false, false, false);
         TellTape();
+        SystemEvents.PowerModeChanged += TapePower;
+        SystemEvents.SessionSwitch += TapeSession;
         try
         {
             Func<ScreenPictures>? pictures = null;
@@ -364,27 +380,28 @@ internal sealed partial class MainWindow
             var run = taping = Task.Run(() => made.Run(() => begun.TrySetResult()));
             _ = FollowTape(made, run, voice);
             running = true;
-            SystemEvents.PowerModeChanged += TapePower;
-            SystemEvents.SessionSwitch += TapeSession;
             await Task.WhenAny(begun.Task, run);
             if (run.IsFaulted) await run;
+            if (run.IsCanceled) return false; // stopped before anything was recorded
             if (tape != made) return true; // already over
             tapePhase = "recording";
             (tapeLook, tapeLevel) = (0, 0);
-            tapeNotice = new RecordingNotice(Icon, place, verify, () => HoldTape(!made.Paused), () => StopTape());
+            tapeNotice = new RecordingNotice(Icon, place, verify, tapeMic, () => HoldTape(tape?.Paused == false), () => StopTape());
             tapeNotice.Set(TimeSpan.Zero, false, false);
             tapeNotice.Show();
             tapeTimer = new() { Interval = 100 };
             tapeTimer.Tick += (_, _) => Guard(TapeStep);
             tapeTimer.Start();
             if (made.Stopping) StopTape();
+            else if (tapeLocked) { HoldTape(true); tapeLocked = true; } // locked while it was starting
             TellTape();
             folded = false; // stays out of the way until the person comes back
             return true;
         }
         finally
         {
-            if (!running) { tapePhase = "idle"; TellTape(); }
+            if (!running) { tapePhase = "idle"; SystemEvents.PowerModeChanged -= TapePower; SystemEvents.SessionSwitch -= TapeSession; TellTape(); }
+            else if (tape is { } hidden && tapeTimer is not { Enabled: true }) hidden.Stop(); // never without a sign that something is recorded
             if (folded && !quitting && !IsDisposed) Reveal();
         }
     }
@@ -431,7 +448,8 @@ internal sealed partial class MainWindow
         if (room == "low" == tapeLow) return;
         tapeLow = !tapeLow;
         TellTape();
-        if (tapeLow && !verify && !store.Current.Settings.Quiet) Balloon(7000, "The disk is getting full", "Deskori saves the recording before no space is left.", "recorder", ToolTipIcon.Warning);
+        if (tapeLow && !tapeWarned && !verify && !store.Current.Settings.Quiet) Balloon(7000, "The disk is getting full", "Deskori saves the recording before no space is left.", "recorder", ToolTipIcon.Warning);
+        tapeWarned |= tapeLow; // once is enough when the free space goes up and down
     }
 
     private void HoldTape(bool pause)
@@ -454,7 +472,7 @@ internal sealed partial class MainWindow
         if (tape == null && tapePhase == "starting") { tapeCountdown?.Cancel(); return null; }
         if (tape == null || taping == null || tapePhase == "saving") throw new InvalidOperationException("Nothing is being recorded.");
         if (title.Length > 0) title = Recordings.Clean(title); // a name that cannot be used is refused while there is still time to change it
-        tapeWish = title;
+        if (title.Length > 0) tapeWish = title;
         tape.Stop(reason);
         tapePhase = "saving";
         tapeNotice?.Set(tape.Length, false, true);
@@ -480,10 +498,11 @@ internal sealed partial class MainWindow
         tapeTimer = null;
         tapeNotice?.Dispose();
         tapeNotice = null;
-        if (tape == now) { tape = null; taping = null; tapePhase = "idle"; tapeLocked = false; }
+        if (tape == now) { tape = null; taping = null; tapeAlive = null; tapePhase = "idle"; tapeLocked = false; }
         if (name != null && tapeWish.Length > 0)
             try { name = Recordings.Rename(voice ? VoiceFolder : VideoFolder, name, tapeWish); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+            catch (ArgumentException) { } // half a name, typed when the recording ended by itself
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
                 // The name is taken, so it keeps the one with the date.
                 Push("error", $"Saved as “{name}”, because the other name is already in use.");
@@ -501,13 +520,14 @@ internal sealed partial class MainWindow
                     "full" => "The disk is almost full, so the recording ended early. It is saved.",
                     "large" => "This drive cannot hold a larger file, so the recording ended early. It is saved.",
                     "long" => "The recording reached 10 hours and ended there. It is saved.",
+                    "broken" => "The picture or sound stopped coming, so the recording ended there. It is saved up to that moment.",
                     "sleep" => "The PC went to sleep, so the recording ended there. It is saved.",
                     _ => null
                 };
                 if (why == null) TellIfHidden(voice ? "Voice memo saved" : "Recording saved", name, "recorder");
                 else { Keep(store.Current.Notify("system", "Recording ended early", why, DateTimeOffset.Now)); Announce(store.Current.Alerts[0]); }
             }
-            else if (begun && problem != null)
+            else if (begun && problem is not (null or OperationCanceledException))
             {
                 Keep(store.Current.Notify("system", "Recording could not be saved", problem.Message, DateTimeOffset.Now));
                 Announce(store.Current.Alerts[0]);
@@ -519,7 +539,9 @@ internal sealed partial class MainWindow
 
     private void TapePower(object? sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode != PowerModes.Suspend || tape == null) return;
+        if (e.Mode != PowerModes.Suspend) return;
+        tapeCountdown?.Cancel(); // or it would begin by surprise after waking up
+        if (tape == null) return;
         EndTapeEarly("sleep");
         try { taping?.Wait(1800); } catch (AggregateException) { } // Windows only waits two seconds. If that is too short, it goes on after waking up.
     }
@@ -527,9 +549,11 @@ internal sealed partial class MainWindow
     private void TapeSession(object? sender, SessionSwitchEventArgs e)
     {
         // The lock screen cannot be recorded, so a video waits. A voice memo goes on.
-        if (tape == null || tapeVoice) return;
-        if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect && tapePhase == "recording") { HoldTape(true); tapeLocked = true; TellTape(); }
-        else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect && tapeLocked && tapePhase == "paused") HoldTape(false);
+        if (tapeVoice || tape is { Stopping: true }) return;
+        bool away = e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect, back = e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect;
+        if (tapePhase == "starting" && (away || back)) { tapeLocked = away; if (away) tapeCountdown?.Cancel(); }
+        else if (away && tapePhase == "recording") { HoldTape(true); tapeLocked = true; TellTape(); }
+        else if (back && tapeLocked && tapePhase == "paused") HoldTape(false);
     }
 
     /// <summary>Quitting waits until the file is complete. True when closing goes on later by itself.</summary>
@@ -537,7 +561,7 @@ internal sealed partial class MainWindow
     {
         tapeCountdown?.Cancel();
         trimming?.Stop.Cancel();
-        if (tape is not { } now || taping is not { } run) return false;
+        if (tape is not { } now || taping is not { } run || tapeGivenUp) return false;
         now.Stop();
         if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
         {
@@ -552,10 +576,14 @@ internal sealed partial class MainWindow
         return true;
         async Task Later()
         {
-            try { await run; } catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+            // A driver that never answers must not keep the app open for ever.
+            try { await run.WaitAsync(TimeSpan.FromSeconds(60)); } catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+            tapeGivenUp = !run.IsCompleted;
             if (!IsDisposed) BeginInvoke(afterTape ?? Quit);
         }
     }
+
+    private bool tapeGivenUp;
 
     private void EndTape()
     {

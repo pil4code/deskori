@@ -62,7 +62,7 @@ internal sealed partial class MainWindow
                 nextSample = time + (PanelOpen || page is "home" or "performance" or "network" or "gaming" ? 1400 : 4500);
                 _ = SampleAsync(time);
             }
-            if (time >= nextAudio && !readingAudio && (PanelOpen || page is "home" or "sound" or "gaming"))
+            if (time >= nextAudio && !readingAudio && (PanelOpen || page is "home" or "sound" or "gaming" or "recorder"))
             {
                 nextAudio = time + (page == "sound" ? 1600 : 2900);
                 _ = GetAudio();

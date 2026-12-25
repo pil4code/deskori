@@ -410,7 +410,7 @@ internal sealed partial class MainWindow
                 case "capture": await CaptureScreen(false); break;
                 case "color": await PickColor(); break;
                 case "text": await CopyText(); break;
-                case "record": if (tape != null) StopTape(); else Go("recorder"); break;
+                case "record": if (tapePhase != "idle") StopTape(); else Go("recorder"); break;
                 case "winLeft": await PlaceActive("left"); break;
                 case "winRight": await PlaceActive("right"); break;
                 case "winFull": await PlaceActive("full"); break;
