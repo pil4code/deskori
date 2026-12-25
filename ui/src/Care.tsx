@@ -30,7 +30,7 @@ function Cleanup(){
  }
  return <>
   <section className="panel">
-   <PanelTitle title="Clean up" icon={Eraser}>{!error&&<Button tone="primary" small disabled={!chosen.length} onClick={clean}>{chosen.length?'Clean '+capacity(total):picked.length?'Nothing to clean':'Nothing selected'}</Button>}</PanelTitle>
+   <PanelTitle title="Clean up" icon={Eraser}>{!error&&data&&<Button tone="primary" small disabled={!chosen.length} onClick={clean}>{chosen.length?'Clean '+capacity(total):picked.length?'Nothing to clean':'Nothing selected'}</Button>}</PanelTitle>
    {error?<Failed error={error} retry={load}/>:!data?<Loading label="Measuring"/>:data.map(i=><div className="listRow" key={i.key}>
      <CheckCircle done={picked.includes(i.key)} label={'Include '+i.name} onClick={()=>pick(p=>p.includes(i.key)?p.filter(k=>k!==i.key):[...p,i.key])}/>
      <div className="grow"><h3>{i.name}</h3><p>{i.detail}</p></div><span className="amount">{i.files?capacity(i.bytes):'Empty'}</span></div>)}

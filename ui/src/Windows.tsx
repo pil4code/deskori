@@ -123,7 +123,7 @@ function Arrange({view,picked,run}:{view:View;picked:OpenWindow[];run:(command:s
    </>}
    {!locked&&<>
      <ScreenMap view={view} chosen={ids} target={target} pick={setScreen}/>
-     {view.screens.length>1&&picked.length<2&&<p className="hint mapHint">Choose a screen, then a position.</p>}
+     {view.screens.length>1&&picked.length<2&&<p className="hint placeHint">Choose a screen, then a position.</p>}
      {picked.length<2?<div className="tileGroups">{tiles.map(([name,list])=><div key={name} role="group" aria-label={name}><small>{name}</small><div className="tiles">{list.map(([zone,label,b])=><Tile key={zone} label={label} boxes={[b]} disabled={!only} onClick={()=>void run('wins.place',{id:only!.id,zone,screen:target})}/>)}</div></div>)}</div>:
       picked.length<=6?<div className="ways">{picked.length===2?<><Button icon={Columns2} tone="primary" onClick={go('side')}>Side by side</Button><Button icon={Rows2} onClick={go('stack')}>One above the other</Button></>:
        <><span className="gridPreview" aria-hidden="true">{grids[picked.length].map((b,i)=><i key={i} style={box(b)}/>)}</span><Button icon={Grid2x2} tone="primary" onClick={go('grid')}>Arrange in a grid</Button></>}

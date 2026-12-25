@@ -59,7 +59,7 @@ export function FocusPage(){
  })
  const max=Math.max(...week.map(w=>w.seconds),1800)
  return <>
-   <PageTitle title="Focus timer" sub="Set time aside for one task, then take a break."><Button icon={Timer} onClick={()=>go('settings')}>Timer defaults</Button></PageTitle>
+   <PageTitle title="Focus timer" sub="Set time aside for one task, then take a break."><Button icon={Timer} onClick={()=>{go('settings');requestAnimationFrame(()=>{const at=document.getElementById('timerDefaults');at?.scrollIntoView({block:'center'});at?.querySelector('input')?.focus({preventScroll:true})})}}>Timer defaults</Button></PageTitle>
    <div className="stack">
     <div className="twoColumns focusColumns">
       <FocusCard/>

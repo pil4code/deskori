@@ -36,10 +36,10 @@ export function SnippetDialog({item}:{item?:Snippet}){
  /** Types into the field like a person would, so Ctrl+Z still works. */
  function insert(what:string){if(text.length+what.length>20000)return;area.current!.focus();document.execCommand('insertText',false,what)}
  return <Modal title={item?'Edit snippet':'New snippet'} wide><Form submit="Save snippet" onSave={async()=>{await rpc('text.save',{id:item?.id,name,text:whole(text),group,pinned});toast('Snippet saved')}}>
-   <label className="field">Name<input data-focus required maxLength={80} value={name} placeholder="Support reply" onChange={e=>setName(e.target.value)}/></label>
+   <label className="field">Name<input data-focus required maxLength={80} value={name} placeholder="For example, Support reply" onChange={e=>setName(e.target.value)}/></label>
    <label className="field">Text<textarea ref={area} aria-label="Text" required maxLength={20000} rows={7} value={text} placeholder="The text you use again and again" onChange={e=>setText(e.target.value)}/></label>
    <div className="snippetBlanks"><p className="hint">Add something that is filled in each time you copy:</p><div className="wrap">{[['Today’s date','{date}'],['Current time','{time}'],['Text you copied last','{clipboard}']].map(([label,value])=><Button small key={value} icon={Plus} onClick={()=>insert(value)}>{label}</Button>)}</div></div>
-   <label className="field">Group (optional)<input maxLength={40} list={groups} value={group} placeholder="Work" onChange={e=>setGroup(e.target.value)}/></label>
+   <label className="field">Group (optional)<input maxLength={40} list={groups} value={group} placeholder="For example, Work" onChange={e=>setGroup(e.target.value)}/></label>
    <datalist id={groups}>{[...new Set(snippets.map(s=>s.group).filter(Boolean))].map(g=><option key={g} value={g}/>)}</datalist>
    <Toggle label="Pin to top" value={pinned} onChange={setPinned} icon={Pin}/>
  </Form></Modal>

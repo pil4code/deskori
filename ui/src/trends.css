@@ -12,7 +12,7 @@
 .crosshair{position:absolute;top:0;bottom:0;width:1px;background:var(--secondary);pointer-events:none}
 .trendDot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;box-shadow:0 0 0 2px var(--surface,#16171f);pointer-events:none}
 .trendAxis{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--secondary)}
-.trendAxis.week span{flex:1;text-align:center}
+.trendAxis.perDay span{flex:1;text-align:center}
 .trendFoot{margin-top:14px;align-items:center}
 .trendFoot .hint{margin:0}
 .dataUse{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:30px;align-items:center}

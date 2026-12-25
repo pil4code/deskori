@@ -243,7 +243,8 @@ export function TidyPage(){
  const {tab,host:h,failed,job}=useView(),over=useDrop()
  useEffect(()=>{void load()},[])
  return <>
-  <PageTitle title="Tidy up" sub="Sort a messy folder, or collect files on the shelf."><Segments<Tab> label="Tidy up tool" value={tab} set={tab=>{change({tab});void load()}} items={[['sort','Sort a folder'],['shelf',h?.shelf.length?'Shelf · '+h.shelf.length:'Shelf']]}/></PageTitle>
+  <PageTitle title="Tidy up" sub="Sort a messy folder, or collect files on the shelf."/>
+  <div className="toolbar"><Segments<Tab> label="Tidy up tool" value={tab} set={tab=>{change({tab});void load()}} items={[['sort','Sort a folder'],['shelf',h?.shelf.length?'Shelf · '+h.shelf.length:'Shelf']]}/></div>
   <div className="stack">{job&&<JobPanel key={job.kind} job={job}/>}
    {failed&&!h?<section className="panel"><Failed error={failed} retry={load}/></section>:!h?<section className="panel"><Loading/></section>:tab==='sort'?<SortTab/>:<ShelfTab/>}</div>
   {over&&<Dropping/>}

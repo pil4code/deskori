@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Bell,Clock3,FolderCog,Keyboard,Palette,Power,ShieldCheck,Timer} from 'lucide-react'
+import {Bell,FolderCog,Palette,Power,ShieldCheck,Timer} from 'lucide-react'
 import {act,confirmAction,pop,rpc,settings,toast,useHub,testAlert} from './bridge'
 import {AsyncButton,Button,Modal,PageTitle,PanelTitle,Segments,Setting,Toggle,Tool} from './shared'
 import {Colors} from './Gaming'
@@ -23,7 +23,7 @@ export function SettingsPage(){
  const {state:{settings:p,active},runtime}=useHub()
  const quit=()=>confirmAction('Quit Deskori?', 'Reminders will wait until the next launch.'+(active?' Windows power and audio changes will stay in place until you restore your profile.':''),'Quit',()=>rpc('window',{action:'quit'}))
  return <>
-   <PageTitle title="Settings" sub={'Deskori '+runtime.version+' · '+(runtime.packaged?'MSIX':'Portable')+' · Windows x64'}><Button icon={Power} onClick={quit}>Quit app</Button></PageTitle>
+   <PageTitle title="Settings" sub={'Deskori '+runtime.version+' · '+(runtime.packaged?'Installed':'Portable')+' · Windows x64'}><Button icon={Power} onClick={quit}>Quit app</Button></PageTitle>
    <div className="stack settingsStack">
     <section className="panel">
       <PanelTitle title="Appearance" icon={Palette}/>
@@ -37,21 +37,21 @@ export function SettingsPage(){
       <PanelTitle title="Startup & shortcuts" icon={FolderCog}/>
       <Toggle label="Close to system tray" sub="Keeps reminders and timers active after closing the window." value={p.closeToTray} onChange={closeToTray=>settings({closeToTray})}/>
       {!runtime.packaged?<Toggle label="Start with Windows" sub="Launch quietly in the tray when you sign in." value={runtime.startup} onChange={value=>act('startup',{value})}/>:<Setting label="Windows startup apps"><Tool tool="startup">Startup settings</Tool></Setting>}
-      <Toggle label="Global shortcut" icon={Keyboard} sub="Open search from anywhere with Ctrl + Alt + Space." value={p.hotkey} onChange={hotkey=>settings({hotkey})}/>
+      <Toggle label="Global shortcut" sub="Open search from anywhere with Ctrl + Alt + Space." value={p.hotkey} onChange={hotkey=>settings({hotkey})}/>
       <HotkeySettings/>
       <Setting label="In-app search"><kbd>Ctrl K</kbd></Setting>
     </section>
     <section className="panel">
       <PanelTitle title="Notifications" icon={Bell}><Button small onClick={testAlert}>Send test alert</Button></PanelTitle>
-      <Toggle label="Show banners" sub="In-app while focused, Windows tray alerts in the background." value={p.banners} onChange={banners=>settings({banners})}/>
-      <Toggle label="Quiet mode" sub="Keep alerts in the Deskori inbox without banners." value={p.quiet} onChange={quiet=>settings({quiet})}/>
-      <Toggle label="Device changes" sub="Notify when hardware is added or removed." value={p.deviceAlerts} onChange={deviceAlerts=>settings({deviceAlerts})}/>
+      <Toggle label="Show banners" sub="Inside Deskori while you use it, otherwise next to the Windows clock." value={p.banners} onChange={banners=>settings({banners})}/>
+      <Toggle label="Quiet mode" sub="Alerts wait in Notifications, without banners." value={p.quiet} onChange={quiet=>settings({quiet})}/>
+      <Toggle label="Device changes" sub="Tell you when a device is connected or removed." value={p.deviceAlerts} onChange={deviceAlerts=>settings({deviceAlerts})}/>
       <Toggle label="PC health" sub="Tell you when storage or memory is almost full." value={p.healthAlerts!==false} onChange={healthAlerts=>settings({healthAlerts})}/>
       <Setting label="Other Windows alerts"><Tool tool="notification">Notifications</Tool></Setting>
     </section>
-    <section className="panel">
+    <section className="panel" id="timerDefaults">
       <PanelTitle title="Timer defaults" icon={Timer}/>
-      <Setting icon={Clock3} label="Focus"><Minutes key={"focusMinutes"+p.focusMinutes} label="Default focus length" minutes={p.focusMinutes} save={focusMinutes=>settings({focusMinutes})}/></Setting>
+      <Setting label="Focus"><Minutes key={"focusMinutes"+p.focusMinutes} label="Default focus length" minutes={p.focusMinutes} save={focusMinutes=>settings({focusMinutes})}/></Setting>
       <Setting label="Break"><Minutes key={"breakMinutes"+p.breakMinutes} label="Default break length" minutes={p.breakMinutes} save={breakMinutes=>settings({breakMinutes})}/></Setting>
     </section>
     <section className="panel">

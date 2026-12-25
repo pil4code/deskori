@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ChartPie,CircleCheckBig,FolderSync,Hourglass,Receipt,Video,Activity,Headphones,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,Pin,KeyRound,QrCode,TextQuote,type LucideIcon} from 'lucide-react'
+import {ChartPie,CircleCheckBig,FolderSync,Hourglass,Receipt,Video,Activity,Headphones,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Star,Timer,Usb,Volume2,X,Pin,KeyRound,QrCode,TextQuote,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
 import {act,close,copy,go,init,isPanel,openTool,report,pop,rpc,settings,snapshot,toast,toggleSidebar,useHub} from './bridge'
@@ -24,6 +24,7 @@ import {AutomationPage,RuleDialog} from './Automation'
 import {CarePage} from './Care'
 import {ClipboardPage} from './Clipboard'
 import {DisplaysPage,KeepModeDialog} from './Displays'
+import {FavoriteRows,favorites,PinStar,togglePin,usePageMenu} from './Favorites'
 import {TrayView} from './Panel'
 import {capture,loadApps,pickColor,ToolsPage,copyText} from './Tools'
 import {LayoutDialog,placeLast,restoreLayout,WindowsPage} from './Windows'
@@ -86,13 +87,16 @@ const groups:{name:string;routes:Route[]}[]=[
 const settingsRoute:Route={key:'settings',label:'Settings',icon:Settings,view:SettingsPage,keywords:'appearance dark mode theme startup preferences hotkey backup restore export import accent color 24-hour time clock tray quit banners licenses'}
 const routes:Route[]=[...groups.flatMap(g=>g.routes),settingsRoute]
 
-function NavLink({route}:{route:Route}){
- const {state,page}=useHub()
+const pages=routes.map(r=>r.key),named=(page:Page)=>routes.find(r=>r.key===page)!.label
+
+type RowProps=ReturnType<typeof usePageMenu>['rowProps']
+function NavLink({route,current,rowProps,open,pinned=false,mark=''}:{route:Route;current:boolean;rowProps:RowProps;open:()=>void;pinned?:boolean;mark?:string}){
+ const {state}=useHub()
  const {key,label,icon:Icon}=route
  const badge=key==='alerts'?state.alerts.filter(x=>!x.read).length:key==='reminders'?state.reminders.filter(x=>!x.done).length:0
- return <button aria-current={page===key?'page':undefined} className="navLink" data-page={key} title={label} aria-label={label} onClick={()=>go(key)}>
+ return <div className={'navRow'+mark} data-favorite={pinned||undefined} {...rowProps(key,pinned)}><button aria-current={current?'page':undefined} className="navLink" data-page={key} title={label} aria-label={label} aria-description={badge?badge+(key==='alerts'?' unread':' active'):undefined} onClick={open}>
    <Icon size={18}/><span className="navLabel">{label}</span>{!!badge&&<span className="navCount">{badge>99?'99+':badge}</span>}
- </button>
+ </button><PinStar page={key} label={label} pinned={favorites(pages).includes(key)} known={pages}/></div>
 }
 /** The width at which styles.css makes the sidebar narrow by itself. */
 const small=matchMedia('(max-width:1080px)')
@@ -101,6 +105,12 @@ function Sidebar(){
  const {info,page,collapsed,state}=useHub(),waiting=state.reminders.filter(x=>!x.done).length,narrow=useSyncExternalStore(watchSmall,()=>small.matches)||collapsed
  const list=useRef<HTMLElement>(null)
  const [folded,setFolded]=useState<string[]>(()=>{try{const f=JSON.parse(localStorage.getItem('folded')||'[]');return Array.isArray(f)?f:[]}catch{return []}})
+ const {rowProps,view,say}=usePageMenu(pages,named),pinned=favorites(pages)
+ // A pinned page is listed twice, but only the place it was opened from is marked.
+ const [via,setVia]=useState<{page:Page;group:string}|null>(null),own=groups.find(g=>g.routes.some(r=>r.key===page))?.name??''
+ const place=!pinned.includes(page)||via?.page===page&&via.group===own||via?.page!==page&&folded.includes('Favorites')&&!narrow?own:'Favorites'
+ const linkTo=(route:Route,group:string)=>({route,rowProps,current:route.key===page&&place===group,open:()=>{setVia({page:route.key,group});go(route.key)}})
+ const heading=(name:string,closed:boolean,has:(page:Page)=>boolean)=><button type="button" className="navHeading" aria-expanded={!closed} onClick={()=>fold(name)}>{name}{closed&&page!=='reminders'&&waiting>0&&has('reminders')&&<span className="navCount" title={waiting+' active reminders'}>{waiting>99?'99+':waiting}</span>}<ChevronRight size={13}/></button>
  const fold=(name:string)=>{const next=folded.includes(name)?folded.filter(n=>n!==name):[...folded,name];localStorage.setItem('folded',JSON.stringify(next));setFolded(next)}
  // The list scrolls on small windows. The fades show that there is more, and the open page is always in view.
  useEffect(()=>{
@@ -110,23 +120,26 @@ function Sidebar(){
    const size=new ResizeObserver(edges)
    size.observe(nav);nav.addEventListener('scroll',edges,{passive:true})
    return ()=>{size.disconnect();nav.removeEventListener('scroll',edges)}
- },[page,narrow,folded])
+ },[page,narrow,folded,pinned.length])
  return <aside>
    <div className="brand drag"><img src={logo} alt="" draggable={false}/><strong>Deskori</strong></div>
    <nav ref={list} aria-label="Main navigation">
+     {pinned.length>0&&<div role="group" aria-label="Favorites" className="navGroup">{heading('Favorites',folded.includes('Favorites')&&!narrow,k=>pinned.includes(k))}
+       <FavoriteRows known={pages} name={named} say={say}>{mark=>pinned.filter(k=>narrow||!folded.includes('Favorites')||k===page&&place==='Favorites').map(k=><NavLink key={k} {...linkTo(routes.find(r=>r.key===k)!,'Favorites')} pinned mark={mark(k)}/>)}</FavoriteRows></div>}
      {groups.map(g=>{
        // The narrow sidebar has no headings to unfold with, so it always shows everything.
        const closed=folded.includes(g.name)&&!narrow
-       return <div key={g.name} role="group" aria-label={g.name} className="navGroup"><button type="button" className="navHeading" aria-expanded={!closed} onClick={()=>fold(g.name)}>{g.name}{closed&&page!=='reminders'&&waiting>0&&g.routes.some(r=>r.key==='reminders')&&<span className="navCount" title={waiting+' active reminders'}>{waiting>99?'99+':waiting}</span>}<ChevronRight size={13}/></button>
-         {g.routes.filter(r=>!closed||r.key===page).map(r=><NavLink key={r.key} route={r}/>)}</div>})}
+       return <div key={g.name} role="group" aria-label={g.name} className="navGroup">{heading(g.name,closed,k=>g.routes.some(r=>r.key===k))}
+         {g.routes.filter(r=>!closed||r.key===page&&place===g.name).map(r=><NavLink key={r.key} {...linkTo(r,g.name)}/>)}</div>})}
    </nav>
    <div className="sidebarEnd">
-     <NavLink route={settingsRoute}/>
+     <NavLink {...linkTo(settingsRoute,'')}/>
      <button className="host" onClick={()=>go('performance')} title={info?.computer||'This PC'}>
        <span className="pcIcon"><Monitor size={18}/><i/></span>
        <span className="grow"><strong className="ellipsis">{info?.computer||'This PC'}</strong><small>{info?.os??'Windows'}</small></span>
      </button>
    </div>
+   {view}
  </aside>
 }
 function TitleBar(){
@@ -175,7 +188,7 @@ function rank(name:string,keywords:string,q:string){
  return name.includes(q)?3:4
 }
 function Finder({add=false}:{add?:boolean}){
- const {devices,state,runtime,apps}=useHub(),{playing}=useSounds()
+ const {devices,state,runtime,apps,page}=useHub(),{playing}=useSounds()
  const [query,set]=useState(''),[active,select]=useState(0)
  useEffect(()=>{if(!add)loadApps(false).catch(e=>{if(!apps)report(e)})},[])
  const results=useRef<HTMLDivElement>(null)
@@ -186,6 +199,7 @@ function Finder({add=false}:{add?:boolean}){
    ['Windows Update','updates',PanelsTopLeft],['Storage settings','storage',HardDrive],['File Explorer','files',FolderOpen],
    ['Game Mode','gaming',Gamepad2],['Startup apps','startup',Keyboard],['Graphics settings','graphics',Monitor],
  ]
+ const starred=favorites(pages).includes(page)
  const actions:Command[]=[
    {name:runtime.awake?'Turn off keep awake':'Keep PC awake',keywords:'keep pc awake allow sleep caffeine',icon:Coffee,run:()=>{close();void act('awake',{value:!runtime.awake})},hint:'Toggle'},
    {name:state.settings.quiet?'Turn off quiet mode':'Quiet mode',keywords:'quiet mode resume alerts mute banners do not disturb',icon:BellOff,run:()=>{close();void settings({quiet:!state.settings.quiet})},hint:'Toggle'},
@@ -197,6 +211,7 @@ function Finder({add=false}:{add?:boolean}){
    ...[['Left half','left','snap'],['Right half','right','snap'],['Full size','full','maximize']].map(([name,zone,words])=>({name:'Last window: '+name.toLowerCase(),icon:Columns2,keywords:words+' move arrange',run:()=>{close();void placeLast(zone)},hint:'Tool'})),
    {name:'Make a password',icon:KeyRound,keywords:'generate random secure passphrase pin',run:()=>openText('secrets'),hint:'Text tools'},
    {name:'Make a QR code',icon:QrCode,keywords:'barcode scan link wifi share',run:()=>openText('qr'),hint:'Text tools'},
+   {name:(starred?'Remove ':'Add ')+named(page)+(starred?' from':' to')+' Favorites',icon:Star,keywords:'pin unpin favourites sidebar bookmark this page',run:()=>{close();togglePin(page,pages)},hint:'Sidebar'},
    ...tools.map(([name,key,icon])=>({name,icon,run:()=>{close();void openTool(key)},hint:'Windows'})),
  ]
  const destinations:Command[]=routes.map(r=>({name:r.label,icon:r.icon,run:()=>go(r.key),hint:'Open',keywords:r.keywords}))
@@ -277,10 +292,11 @@ function Overlay(){
 function Welcome(){
  const {state:{settings:p},runtime}=useHub()
  const finish=()=>{localStorage.setItem('welcomed','yes');close()}
- return <Modal title="Welcome to Deskori" onClose={finish}>
+ return <Modal wide title="Welcome to Deskori" onClose={finish}>
   <div className="formBody welcome">
-   <p>Sound, displays, reminders, habits and timers, with tools for windows, files, text and screenshots. A few things to know:</p>
-   <Setting icon={Search} label="Find anything with Ctrl + K" sub="Open apps and settings, do sums or type “Call Sam tomorrow at 5pm”."/>
+   <p>Your PC, your day and many small tools in one place. You will not need all of it, so here is how to find your way.</p>
+   <Setting icon={Search} label="Find anything with Ctrl + K" sub="Open pages, apps and settings, do sums or type “Call Sam tomorrow at 5pm”."/>
+   <Setting icon={Star} label="Keep your pages on top" sub="Right-click a page in the sidebar to add it to Favorites. Click a heading to fold its group."/>
    <Setting icon={PanelsTopLeft} label="Quick panel in the tray" sub="Click the Deskori icon next to the clock. Closing the window keeps Deskori there."/>
    <Toggle icon={ClipboardList} label="Save clipboard history" sub="Text you copy is kept, encrypted, on this PC only." value={p.clipboardHistory} onChange={clipboardHistory=>settings({clipboardHistory})}/>
    {!runtime.packaged&&<Toggle icon={Rocket} label="Start with Windows" sub="Opens quietly in the tray when you sign in." value={runtime.startup} onChange={value=>act('startup',{value})}/>}

@@ -20,7 +20,7 @@ export function SteamDialog(){
  }
  return <Modal title="Add from Steam" wide>
   <Form submit={'Add selected ('+picked.length+')'} onSave={submit}>
-   <p className="description">Choose shortcuts from local Steam manifests. Launching a game opens it through Steam.</p>
+   <p className="description">Choose from the Steam games on this PC. They open through Steam.</p>
    {error?<p className="errorText">{error}</p>:!games?<Loading label="Checking local Steam libraries"/>:
     !games.length?<Empty icon={Gamepad2} title="No local Steam games found" sub="You can still use Add app to select an executable." compact/>:<>
      <SearchBox placeholder="Find a Steam game" value={query} set={setQuery}/>

@@ -182,3 +182,42 @@ nav[data-below=true]{--below:26px}
 .trayView .habitChips{flex:1 0 100%;justify-content:flex-start}
 .trayView .habitStrip>.button{margin-left:auto;margin-block:-6px}
 .trayView .habitChips{order:1}
+
+/* Favorites in the sidebar: a star on each page, a small menu and dragging. */
+.navRow{position:relative;min-width:0}
+.navStar{position:absolute;right:5px;top:50%;width:26px;height:24px;margin-top:-12px;border-radius:8px;display:none;place-items:center;color:var(--muted)}
+.navStar:hover{background:var(--hover);color:var(--text)}
+.navStar.on svg{fill:currentColor}
+.navRow:is(:hover,:has(:focus-visible)) .navStar{display:grid}
+.navRow:is(:hover,:has(:focus-visible)) .navCount{visibility:hidden}
+.navRow:is(:hover,:has(:focus-visible)) .navLink{padding-right:29px}
+.navLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.favoriteRows{display:grid;gap:inherit}
+.favoriteRows.dragging,.favoriteRows.dragging *{cursor:grabbing}
+.favoriteRows.dragging .navStar{display:none}
+.navRow.held{opacity:.45}
+.navRow:is(.dropBefore,.dropAfter)::after{content:'';position:absolute;left:6px;right:6px;height:2px;border-radius:2px;background:var(--accent);top:-2px}
+.navRow.dropAfter::after{top:auto;bottom:-2px}
+.pageMenu{position:fixed;inset:auto;margin:0;min-width:214px;padding:6px;color:var(--text);border:1px solid var(--lineBold);border-radius:15px;background:color-mix(in srgb,var(--lift) 88%,transparent);backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 12px 36px #0004}
+.pageMenu button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border-radius:10px;font-size:13px}
+.pageMenu button svg{color:var(--muted)}
+.pageMenu button:is(:hover,:focus-visible){background:var(--hover);outline-offset:-2px}
+.pageMenu button[aria-disabled=true]{color:var(--muted);cursor:default}
+.collapsed .navStar{display:none!important}
+.collapsed .navRow .navLink{padding-right:0!important}
+@media (max-width:1080px){.navStar{display:none!important}.navRow .navLink{padding-right:0!important}}
+
+/* White panels turn gray over the dimmed page, and the bar with Save would stand out. */
+[data-theme=light] .modal{background:color-mix(in srgb,var(--panel) 97%,transparent)}
+.modal:not(.wide) .commandList{max-height:none}
+/* A long name in a menu shortens before the title next to it wraps. */
+.panelTitle>.heading:has(+.row>select){flex-shrink:0}
+.panelTitle>.row>select{min-width:0;flex-shrink:1;text-overflow:ellipsis}
+.modal .welcome{gap:0;padding-block:8px 14px}
+.modal .welcome>p{margin-bottom:6px}
+.modal .welcome .setting{padding:11px 0}
+[data-theme=light] .miniTimer{color:color-mix(in srgb,var(--accent) 68%,var(--text))}
+.trayView .brightness{margin-top:7px}
+.shortcut .launch:disabled{opacity:1}
+.shortcut .launch:disabled strong{color:var(--secondary)}
+nav :is(.navLink,.navHeading):focus-visible{outline-offset:-2px}

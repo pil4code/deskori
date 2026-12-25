@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import {AlarmClock,Bell,BellOff,Check,CheckCheck,Clock3,Flame,Hourglass,Inbox as InboxIcon,Monitor,PlugZap,Receipt,RefreshCw,ShieldCheck,Timer,X} from 'lucide-react'
 import {act,confirmAction,report,rpc,settings,useHub,testAlert} from './bridge'
 import {when} from './format'
@@ -8,8 +8,10 @@ import {BadgeIcon,Button,Empty,Failed,IconButton,Loading,PageTitle,PanelTitle,Se
 function SystemInbox(){
  const {state}=useHub()
  const [inbox,set]=useState<Inbox|null>(null),[error,setError]=useState('')
+ // Once the list is there, a failure is told in a message. Before that the page itself says it.
+ const shown=useRef(false);shown.current=!!inbox
  const load=useCallback(async(command='inbox.read',data={})=>{
-   try{setError('');set(await rpc<Inbox>(command,data))}catch(e){setError(e instanceof Error?e.message:'Try again.');report(e)}
+   try{setError('');set(await rpc<Inbox>(command,data))}catch(e){setError(e instanceof Error?e.message:'Try again.');if(shown.current)report(e)}
  },[])
  useEffect(()=>{
    if(!inbox)void load()
@@ -27,9 +29,9 @@ function SystemInbox(){
  if(inbox.status!=='allowed'){
    const portable=inbox.status==='portable',ask=inbox.status==='ask'
    return <section className="panel"><Empty icon={ShieldCheck} title={portable?'Windows inbox unavailable in this build':ask?'Connect your Windows inbox':'Notification access unavailable'}
-     sub={portable?'This PC requires the MSIX edition for inbox access. Deskori alerts will still work. You can also use Win + N on Windows 11.':
-     ask?'Allow Deskori to show notifications from other apps for this session. They are never saved. Some Windows versions require the MSIX edition.':
-     'Check notification access in Windows privacy settings, then retry. Some PCs require the MSIX edition.'}>
+     sub={portable?'This PC needs the installed version of Deskori for this. Deskori alerts will still work. You can also use Win + N on Windows 11.':
+     ask?'Allow Deskori to show notifications from other apps for this session. They are never saved. Some PCs need the installed version of Deskori.':
+     'Check notification access in Windows privacy settings, then retry. Some PCs need the installed version of Deskori.'}>
       <div className="wrap">{!portable&&<Button tone="primary" onClick={()=>load('inbox.request')}>{ask?'Request access':'Try again'}</Button>}<Tool tool={ask||portable?'notification':'listener'}>Windows settings</Tool></div>
    </Empty></section>
  }
