@@ -112,6 +112,8 @@ Check(LocalStore.Import(exported, mine with { Presets = [new("play", "Mine", "ir
 File.WriteAllText(exported, """{"version":1,"settings":{"quiet":true},"reminders":[],"notes":[null,{"id":"x"}],"rules":[{"id":"r","name":"Bad","enabled":true,"when":"app","value":"a","do":"launch"}],"presets":[{"id":"p","name":"Loud","color":"iris","volume":900}],"colors":["red;","#112233"]}""");
 var repaired = LocalStore.Import(exported, new Workspace());
 Check(repaired.Notes.Length == 0 && repaired.Rules.Length == 0 && repaired.Presets.Length == 0 && !repaired.Settings.Quiet && repaired.Colors.Single() == "#112233", "drop invalid parts of a backup");
+LocalStore.Export(new Workspace { Notes = [new("n", "First", "", false, start), new("n", "Again", "", false, start)], Reminders = [new("r", "One", start, "none"), new("r", "Two", start, "none")] }, exported);
+Check(LocalStore.Import(exported, new Workspace()) is { Notes: [{ Title: "First" }], Reminders: [{ Title: "One" }] }, "two items with one ID in a backup become one");
 File.WriteAllText(exported, """{"name":"demo","private":true}""");
 Reject(() => LocalStore.Import(exported, mine), "refuse an unrelated JSON file");
 File.WriteAllText(exported, "[1,2]");
@@ -239,6 +241,7 @@ StorageChecks.Run(Check, Reject);
 TidyChecks.Run(Check, Reject);
 RecorderChecks.Run(Check, Reject);
 FavoritesChecks.Run(Check);
+BannerChecks.Run(Check);
 Console.WriteLine($"{passes} checks passed.");
 
 /// <summary>Also sets the hidden "changed" time, which normal file calls cannot.</summary>

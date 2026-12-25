@@ -353,10 +353,7 @@ internal sealed partial class MainWindow
             if (quitting || count <= state.Tidy.Most || state.Settings.Quiet || !Tidy.Due(state.Tidy, DateTimeOffset.Now)) return;
             Keep((state with { Tidy = state.Tidy with { Suggested = DateTimeOffset.Now } })
                 .Notify("tidy", "Time for a tidy?", $"Downloads has {count} loose files. Tidy up shows you where they could go. Nothing moves until you say so.", DateTimeOffset.Now));
-            var alert = store.Current.Alerts[0];
-            if (verify || !state.Settings.Banners) return;
-            if (ready && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) Push("banner", alert);
-            else Balloon(7000, alert.Title, alert.Body, "tidy");
+            Announce(store.Current.Alerts[0], "tidy");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { System.Diagnostics.Debug.WriteLine(e); } // never interrupts anyone
         finally { countingTidy = false; }

@@ -144,3 +144,17 @@ test('pictures of the rest of the page',async({page})=>{
  await page.waitForTimeout(200)
  await page.screenshot({path:'../artifacts/previews/pages/usage-off.png',animations:'disabled'})
 })
+
+test('break reminders say so when banners are off, because nothing would be seen',async({page})=>{
+ await answer(page,{...off,breaks:true})
+ const errors=await start(page)
+ const note=page.getByText('these reminders stay hidden')
+ await nav(page,'Screen time')
+ await expect(page.getByRole('switch',{name:'Remind me to take a break'})).toBeVisible()
+ await expect(note).toHaveCount(0)
+ await nav(page,'Settings')
+ await page.getByRole('switch',{name:'Show banners'}).click()
+ await nav(page,'Screen time')
+ await expect(note).toBeVisible()
+ expect(errors).toEqual([])
+})

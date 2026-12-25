@@ -115,12 +115,14 @@ function KindList({rows}:{rows:Row[]}){
  </section>
 }
 function BreakPanel({data,change}:{data:Usage;change:Change}){
+ const {state:{settings:{banners}}}=useHub()
  const set=(next:Partial<{on:boolean;every:number;eyes:boolean}>)=>change('usage.breaks',{on:data.breaks,every:data.every,eyes:data.eyes,...next})
  const choices=[...new Set([30,45,50,60,90,120,data.every])].sort((a,b)=>a-b)
  return <section className="panel"><PanelTitle title="Breaks" icon={Coffee}/>
   <Toggle label="Remind me to take a break" sub="Starts again after 3 minutes away." value={data.breaks} onChange={on=>set({on})}/>
   {data.breaks&&<Setting label="After"><select aria-label="Remind me after" value={data.every} onChange={e=>set({every:+e.target.value})}>{choices.map(m=><option key={m} value={m}>{span(m*60)}</option>)}</select></Setting>}
   <Toggle label="Rest my eyes" sub="Every 20 minutes, look 6 meters (20 feet) away for 20 seconds." value={data.eyes} onChange={eyes=>set({eyes})}/>
+  {!banners&&(data.breaks||data.eyes)&&<p className="usageState" role="status">Banners are turned off in Settings, so these reminders stay hidden.</p>}
   <p className="hint usageNote">Works without screen time. Silent in quiet mode, full screen apps and while a focus timer runs.</p>
  </section>
 }

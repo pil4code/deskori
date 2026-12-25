@@ -65,6 +65,7 @@ internal sealed partial class MainWindow
         await t.WaitFor("document.querySelector('dialog')");
         await Click("Do not track");
         await Until(() => Usage.Skipped.Length == 1 && store.Current.Alerts.All(a => a.Kind != "usage"), "an app that is not tracked leaves the list and Notifications");
+        await Until(() => Directory.GetFiles(directory, "workspace.json*").All(f => !File.ReadAllText(f).Contains("Sample chat")), "its name is also gone from the older copy of the workspace");
         await t.WaitFor("document.querySelectorAll('.usageApp').length===1");
 
         await t.Js("document.querySelector('[role=switch][aria-label=\"Remind me to take a break\"]').click()");

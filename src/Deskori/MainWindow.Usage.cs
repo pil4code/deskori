@@ -69,9 +69,7 @@ internal sealed partial class MainWindow
             alert = store.Current.Alerts[0];
         }
         usageHeard?.Invoke(alert);
-        if (verify || store.Current.Settings.Quiet || !store.Current.Settings.Banners) return;
-        if (ready && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) Push("banner", alert);
-        else Balloon(7000, alert.Title, alert.Body, "usage");
+        Announce(alert, "usage");
     }
 
     /// <summary>Before closing. The last minutes are lost when the disk refuses, and that must not stop anyone.</summary>
@@ -86,6 +84,7 @@ internal sealed partial class MainWindow
     {
         var left = store.Current.Alerts.Where(a => a.Kind != "usage" || !which(a)).ToArray();
         if (left.Length != store.Current.Alerts.Length) Commit(store.Current with { Alerts = left });
+        Commit(store.Current with { }); // the file keeps one older copy of itself, and that one still had the names
     }
 
     private async Task<object?> UsageFeature(string command, JsonElement p)

@@ -27,10 +27,7 @@ internal sealed partial class MainWindow
             if (ReferenceEquals(prior, state)) return;
             Keep(state);
             var known = prior.Alerts.Select(a => a.Id).ToHashSet();
-            var fresh = state.Alerts.TakeWhile(a => !known.Contains(a.Id)).ToArray();
-            if (fresh.Length == 1) Announce(fresh[0]);
-            else if (fresh.Length > 1) // Windows shows one banner at a time, so name them all in it
-                Announce(fresh[0] with { Title = fresh.Length + " new alerts", Body = string.Join(", ", fresh.Reverse().Select(a => a.Title)) });
+            foreach (var alert in state.Alerts.TakeWhile(a => !known.Contains(a.Id)).Reverse()) Announce(alert);
         });
         Guard(() => FeatureStep(time));
         Guard(() => AutomationStep(time));
@@ -39,6 +36,7 @@ internal sealed partial class MainWindow
         Guard(() => UsageStep(time));
         Guard(() => StorageStep(time));
         Guard(() => TidyStep(time));
+        Guard(() => BannerStep(time)); // after everything that may have news
         if (refreshDevicesAt != 0 && time >= refreshDevicesAt && !readingDevices)
         {
             refreshDevicesAt = 0;
@@ -175,7 +173,7 @@ internal sealed partial class MainWindow
         readingDevices = true;
         try
         {
-            var latest = await Task.Run(Devices.Read);
+            var latest = await Task.Run(() => { Audio.ForgetNames(); return Devices.Read(); });
             if (devices == null && latest.Length != 0 && !quitting) ReleaseDeviceHolds(latest);
             if (devices != null && latest.Length != 0 && !quitting)
             {
