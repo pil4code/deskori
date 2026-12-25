@@ -1,0 +1,102 @@
+.taskColumns{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:var(--gap);align-items:start}
+.panel.quickTask{padding-block:12px 13px}
+.quickTask .row>svg{color:var(--accent)}
+.quickTask .row input:not([type=range]){flex:1;border:0;background:none;box-shadow:none;padding:8px 2px;font-size:15px}
+.quickTask:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.taskRead{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-height:26px;margin:3px 0 0 31px;font-size:12.5px;color:var(--muted)}
+.taskRead strong{max-width:100%;margin-right:3px;color:var(--text)}
+.taskChip{display:inline-flex;align-items:center;gap:6px;max-width:220px;height:25px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:530;color:var(--secondary);background:var(--wash);border:1px solid var(--line)}
+.taskChip.on{color:var(--text)} .taskChip.on svg{color:var(--accent)}
+.flagged svg,svg.flagged{color:var(--peach);fill:color-mix(in srgb,var(--peach) 30%,transparent)}
+.taskChip.flagged{color:var(--text)}
+.taskTimed{display:flex;align-items:center;gap:10px;margin:11px 0 1px 31px;padding:8px 8px 8px 12px;border-radius:11px;background:var(--wash);font-size:12.5px;color:var(--secondary)}
+.taskTimed>svg{color:var(--peach)}
+
+.taskRows{position:relative}
+.taskRow{position:relative}
+.taskRow+.taskRow{border-top:1px solid var(--line)}
+.taskLine{display:flex;align-items:center;gap:12px;min-height:56px;padding:7px 0}
+.taskRow:last-of-type .taskLine{margin-bottom:-7px}
+.taskLine .itemTitle p{flex-wrap:nowrap;gap:12px;min-width:0;margin-top:2px}
+.taskLine .itemTitle p>span{display:flex;align-items:center;gap:5px;flex-shrink:0;color:inherit}
+.taskLine .itemTitle p>.late{color:var(--peach)}
+.taskLine .itemTitle p>.taskList{flex-shrink:1;min-width:0}
+.grip{display:grid;place-items:center;flex-shrink:0;width:14px;height:32px;margin:0 -12px 0 -14px;border-radius:6px;color:var(--muted);cursor:grab;touch-action:none;opacity:0;transition:opacity .15s}
+.dragging,.dragging *{cursor:grabbing!important}
+.taskTools{display:flex;gap:1px}
+.taskTools:last-child{margin-right:-7px}
+.taskLine h3{display:flex;align-items:center;gap:7px}
+.taskTools .iconButton{width:30px;opacity:0;color:var(--muted);transition:opacity .15s,background .15s,color .15s}
+.taskTools .on{color:var(--accent)}
+.taskLine:is(:hover,:focus-within) .grip,.taskLine:is(:hover,:focus-within) .taskTools .iconButton{opacity:1}
+.taskLine:is(:hover,:focus-within) .taskTools .iconButton:disabled{opacity:.4}
+@media (hover:none){.grip,.taskTools .iconButton{opacity:1}}
+.held{opacity:.45}
+.dropBefore::before,.dropAfter::after{content:'';position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent);z-index:1}
+.dropBefore::before{top:-2px} .dropAfter::after{bottom:-2px}
+.stepCount{display:flex;align-items:center;gap:4px;height:26px;padding:0 7px 0 10px;border-radius:13px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--secondary);background:var(--wash);border:1px solid var(--line)}
+.stepCount:hover{background:var(--hover)}
+.stepCount svg{transition:transform .18s} .stepCount[aria-expanded=true] svg{transform:rotate(180deg)}
+.taskSteps{display:grid;justify-items:start;gap:1px;padding:0 0 13px 31px}
+.taskSteps span{overflow-wrap:anywhere;font-size:13px}
+.taskDaysPanel{display:grid;gap:24px}
+.taskDaysPanel h2{font-size:13px;color:var(--secondary);margin-bottom:3px}
+.taskDays{margin-top:-6px}
+.taskNote textarea{min-height:66px}
+.stepFields{display:grid;gap:7px;justify-items:start}
+.stepFields .row{width:100%;gap:5px}
+.stepFields input{flex:1;color:var(--text);font-weight:450}
+
+.dayPart{margin:20px 0 6px;font-size:12px;color:var(--muted)}
+.moment{display:flex;align-items:center;gap:11px;width:calc(100% + 16px);margin:0 -8px;padding:7px 8px;border-radius:11px}
+.moment:hover{background:var(--wash)}
+.moment time,.nowLine time{flex:0 0 58px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--secondary);white-space:nowrap}
+.moment .late{color:var(--peach)}
+.moment i{display:grid;place-items:center;flex-shrink:0;width:27px;height:27px;border-radius:9px;color:var(--ink);background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.moment strong{font-size:13px}
+.moment small{display:block;font-size:11.5px}
+.loose .moment{padding-block:4px}
+.loose .grow{display:flex;align-items:baseline;gap:9px}
+.loose strong{flex:1}
+.moment.done strong{color:var(--muted);text-decoration:line-through}
+.nowLine{display:flex;align-items:center;gap:11px;margin:4px 0}
+.nowLine time{color:var(--accent);font-weight:600}
+.nowLine i{flex:1;height:2px;border-radius:1px;background:color-mix(in srgb,var(--accent) 45%,transparent)}
+.moreToday{margin-top:7px}
+@media (max-width:1180px){
+ .taskColumns{grid-template-columns:minmax(0,1fr)}
+ .loose{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+}
+
+.panel.taskStrip{display:flex;align-items:center;gap:12px;padding-block:10px;min-height:52px}
+.taskStrip .heading{flex-shrink:0}
+.taskStrip>p{white-space:nowrap}
+.taskChips{display:flex;gap:8px;flex:1;min-width:0;justify-content:flex-end}
+.taskChips button{display:flex;align-items:center;gap:7px;min-width:78px;max-width:230px;height:32px;padding:0 12px;border-radius:16px;font-size:12.5px;font-weight:530;background:var(--wash);border:1px solid var(--line)}
+.taskChips button:hover{background:var(--hover)}
+.taskChips svg{color:var(--muted)}
+.taskChips svg.flagged{color:var(--peach)}
+/* Like the habits row, it borrows its height from the cards above. Together the two rows share one panel. */
+.homeStack:has(.taskStrip){--gap:14px}
+.homeStack:has(.taskStrip) :is(.soundPanel,.smallFocus){min-height:200px}
+.homeStack:has(.taskStrip) :is(.controls,.upcoming){min-height:168px}
+.habitStrip:has(+.taskStrip){border-bottom:0;border-radius:var(--r) var(--r) 0 0;margin-bottom:calc(-1*var(--gap));min-height:46px;padding-block:9px 4px}
+.habitStrip+.taskStrip{border-top:0;border-radius:0 0 var(--r) var(--r);min-height:46px;padding-block:4px 9px}
+.homeStack:has(.habitStrip+.taskStrip){--gap:11px}
+.homeStack:has(.habitStrip+.taskStrip) .overviewGrid>.panel{padding-block:18px}
+.homeStack:has(.habitStrip+.taskStrip) .control{min-height:82px;padding-block:11px;gap:8px}
+.homeStack:has(.habitStrip+.taskStrip) .miniList .reminderRow{padding-block:6px}
+.homeStack:has(.habitStrip+.taskStrip) .smallFocus .focusMain{gap:16px}
+@media (max-height:800px){
+ .panel.taskStrip{padding-block:7px;min-height:46px}
+ .homeStack:has(.taskStrip){--gap:9px}
+ .homeStack:has(.taskStrip) :is(.soundPanel,.smallFocus){min-height:180px}
+ .homeStack:has(.taskStrip) :is(.controls,.upcoming){min-height:138px}
+ .habitStrip:has(+.taskStrip){min-height:0;padding-block:6px 2px}
+ .habitStrip+.taskStrip{min-height:0;padding-block:2px 6px}
+ .homeStack:has(.habitStrip+.taskStrip){--gap:8px}
+ .homeStack:has(.habitStrip+.taskStrip) .overviewGrid>.panel{padding-block:13px}
+ .homeStack:has(.habitStrip+.taskStrip) .panel.metric{padding-block:12px;gap:6px}
+ .homeStack:has(.habitStrip+.taskStrip) .control{min-height:74px;padding-block:9px}
+ .homeStack:has(.habitStrip+.taskStrip) .miniList .reminderRow{padding-block:4px}
+}

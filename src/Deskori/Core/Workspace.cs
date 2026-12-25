@@ -58,6 +58,7 @@ public record Workspace
     public string[] Colors { get; init; } = [];
     public WindowLayout[] Layouts { get; init; } = [];
     public Habit[] Habits { get; init; } = [];
+    public TaskBook Tasks { get; init; } = new();
     public ClockSet Clocks { get; init; } = new();
     public Snippet[] Snippets { get; init; } = [];
     public RestorePoint? Active { get; init; }

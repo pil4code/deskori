@@ -9,7 +9,7 @@ import type {Accent,Habit} from './types'
 import './habits.css'
 
 const icons:Record<string,[LucideIcon,string]>={flame:[Flame,'Flame'],water:[Droplets,'Water'],book:[BookOpen,'Book'],walk:[Footprints,'Walk'],gym:[Dumbbell,'Gym'],sleep:[Moon,'Sleep'],pill:[Pill,'Pill'],heart:[Heart,'Heart'],music:[Music,'Music'],leaf:[Leaf,'Leaf'],pen:[PenLine,'Pen'],brain:[Brain,'Mind']}
-const iconOf=(h:Habit)=>(icons[h.icon]??icons.flame)[0]
+export const iconOf=(h:Habit)=>(icons[h.icon]??icons.flame)[0]
 const dayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],week=[1,2,3,4,5,6,0]
 const longDay=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'})
 function dayText(days:number[]){
@@ -20,7 +20,7 @@ function dayText(days:number[]){
 }
 const clock=(value:string,use24Hour:boolean)=>{const [h,m]=value.split(':').map(Number);return time(new Date(2026,0,1,h,m),use24Hour)}
 /** The local date. It moves on by itself at midnight, after sleep and when the time zone changes. */
-function useToday(){
+export function useToday(){
  const [today,set]=useState(()=>dateKey(new Date()))
  useEffect(()=>{const look=()=>set(dateKey(new Date())),timer=window.setInterval(look,1000);look();return ()=>clearInterval(timer)},[])
  return today

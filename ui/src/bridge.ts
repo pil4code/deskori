@@ -28,7 +28,7 @@ type Store = {
   clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number;shotsRevision:number;asking:boolean
   processes:Task[]|null;collapsed:boolean;widgets:Widget[];loaded:boolean;problem:string
 }
-export const allWidgets:Widget[] = ['metrics','media','sound','focus','controls','reminders','habits','pins']
+export const allWidgets:Widget[] = ['metrics','media','sound','focus','controls','reminders','habits','tasks','pins']
 /** Older versions kept the layout in the page. The saved one wins, so backups include it. */
 function visibleWidgets(saved?:string[]|null){
   try{

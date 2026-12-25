@@ -7,6 +7,7 @@ internal sealed partial class MainWindow
 {
     private Task<object?> TasksFeature(string command, JsonElement p)
     {
-        throw new ArgumentException("This action is not available.");
+        Commit(Tasks.Apply(store.Current, command, p, DateTimeOffset.Now));
+        return Task.FromResult<object?>(null);
     }
 }
