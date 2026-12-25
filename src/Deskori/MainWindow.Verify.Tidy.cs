@@ -69,6 +69,25 @@ internal sealed partial class MainWindow
             plan = Json(await t.Api("tidy.plan", new { place = "downloads", by = "rules", shortcuts = false }));
             t.Check(plan.GetProperty("stay").GetInt32() == 3 && plan.GetProperty("folders")[0].GetProperty("name").GetString() == away, "a rule can send files to a chosen folder");
 
+            // The same folder under another name. Its files must not get a new name on every tidy.
+            string loop = Path.Combine(root, "loop");
+            using (var make = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{loop}\" \"{downloads}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!) make.WaitForExit();
+            tidyRuleFolder = ("loop", loop);
+            await t.Api("tidy.rule.save", new { id = "", when = "ending", value = "pdf", to = "", folder = "loop" });
+            plan = Json(await t.Api("tidy.plan", new { place = "downloads", by = "rules", shortcuts = false }));
+            t.Check(Directory.Exists(loop) && plan.GetProperty("stay").GetInt32() == 3 && plan.GetProperty("rows").GetArrayLength() == 1, "a rule that leads back to this folder leaves its files alone");
+            // The chosen folder is swapped for a protected one between the preview and the move.
+            Directory.Move(away, away + "-old");
+            using (var make = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{away}\" \"{Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!) make.WaitForExit();
+            var swapped = Json(await t.Api("tidy.run", new { plan = plan.GetProperty("plan").GetString(), off = Array.Empty<int>() })).GetProperty("report");
+            Directory.Delete(away);
+            Directory.Delete(loop);
+            Directory.Move(away + "-old", away);
+            t.Check(swapped.GetProperty("done").GetInt32() == 0 && File.Exists(Path.Combine(downloads, "Photos.zip")), "a folder that became a link to a protected place gets no files");
+            File.WriteAllText(Path.Combine(away, "Dot.txt"), "");
+            t.Check(Json(await PutOnShelf([Path.Combine(away, "Dot.txt.")])).GetProperty("refused").GetInt32() == 1 && store.Current.Tidy.Shelf.Length == 0, "a name that Windows reads as another file stays off the shelf");
+            File.Delete(Path.Combine(away, "Dot.txt"));
+
             // The shelf: a real drop, through the browser, with real paths on the Windows side only.
             string one = Path.Combine(away, "One ü.txt"), two = Path.Combine(away, "Two.txt");
             File.WriteAllText(one, "1"); File.WriteAllText(two, "2");

@@ -76,6 +76,14 @@ public static partial class BatchRename
         return text.ToUpper(name[..length]) + text.ToLower(name[length..]);
     }
 
+    private static bool Encodes(string name)
+    {
+        for (int i = 0; i < name.Length; i++)
+            if (i + 1 < name.Length && char.IsSurrogatePair(name, i)) i++;
+            else if (char.IsSurrogate(name[i])) return false;
+        return true;
+    }
+
     /// <summary>What Windows would refuse or quietly change, in plain words.</summary>
     public static string? Problem(string folder, string name)
     {
@@ -83,6 +91,8 @@ public static partial class BatchRename
         if (string.IsNullOrWhiteSpace(stem)) return "The name would be empty.";
         if (name.IndexOfAny(['<', '>', ':', '"', '/', '\\', '|', '?', '*']) is >= 0 and var at) return $"Windows does not allow {name[at]} in a name.";
         if (name.Any(c => c < 32)) return "The name has a hidden character that Windows does not allow.";
+        // Half of a character cannot be written down, so undo would not find the file again.
+        if (!Encodes(name)) return "The name has a damaged character.";
         if (name[^1] is '.' or ' ') return "A name cannot end with a dot or a space.";
         if (Reserved().IsMatch(name)) return "Windows keeps this name for itself.";
         if (name.Length > LongestName) return "The name is too long.";

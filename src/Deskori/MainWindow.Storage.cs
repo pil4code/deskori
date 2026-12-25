@@ -63,11 +63,13 @@ internal sealed partial class MainWindow
                 string id = p.Text("id", 64);
                 var now = Current();
                 if (storageJob != null || storageMoving) throw new InvalidOperationException("Wait until the current scan is done, or stop it first.");
-                if (now.Locked(now.Scan.Find(id).Path) is { } why) throw new InvalidOperationException(why);
+                NotBusy(); // a tidy may be moving files into this folder
+                var item = now.Scan.Find(id);
+                if (now.Locked(item.Path) is { } why) throw new InvalidOperationException(why);
                 storageMoving = true;
                 try
                 {
-                    await Task.Run(() => recycleFile(now.Scan.Unchanged(id, CancellationToken.None)));
+                    await Task.Run(() => (item.File == null ? recycleFolder : recycleFile)(now.Scan.Unchanged(id, CancellationToken.None)));
                     return now.Show(now.Scan.Remove(id));
                 }
                 finally { storageMoving = false; }
@@ -135,9 +137,13 @@ internal sealed partial class MainWindow
         string profile = At(Environment.SpecialFolder.UserProfile), local = At(Environment.SpecialFolder.LocalApplicationData), users = Path.GetDirectoryName(profile) ?? "";
         string[] accounts = [];
         try { if (users.Length > 3) accounts = Directory.GetDirectories(users); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return new([At(Environment.SpecialFolder.Windows), At(Environment.SpecialFolder.ProgramFiles), At(Environment.SpecialFolder.ProgramFilesX86), At(Environment.SpecialFolder.CommonApplicationData), Path.GetFullPath(directory)],
-            [.. accounts, profile, local, Path.Combine(profile, "AppData", "LocalLow"), Path.Combine(profile, "Downloads"), At(Environment.SpecialFolder.ApplicationData), At(Environment.SpecialFolder.DesktopDirectory),
+        static string Set(string name) => Environment.GetEnvironmentVariable(name) ?? "";
+        string roaming = At(Environment.SpecialFolder.ApplicationData);
+        // Scans show real places, so folders that were moved or linked elsewhere are named by both.
+        return new(SafeMove.WithReal([At(Environment.SpecialFolder.Windows), At(Environment.SpecialFolder.ProgramFiles), At(Environment.SpecialFolder.ProgramFilesX86), At(Environment.SpecialFolder.CommonApplicationData), Path.GetFullPath(directory), Path.Combine(roaming, "Microsoft")]),
+            SafeMove.WithReal([.. accounts, profile, local, Path.Combine(profile, "AppData", "LocalLow"), Path.Combine(profile, "Downloads"), Places.Downloads() ?? "", Set("OneDrive"), Set("OneDriveConsumer"), Set("OneDriveCommercial"),
+                roaming, Path.Combine(local, "Microsoft"), Path.Combine(local, "Packages"), At(Environment.SpecialFolder.DesktopDirectory),
                 At(Environment.SpecialFolder.MyDocuments), At(Environment.SpecialFolder.MyPictures), At(Environment.SpecialFolder.MyMusic), At(Environment.SpecialFolder.MyVideos),
-                Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), Environment.ProcessPath ?? ""]);
+                Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), Environment.ProcessPath ?? ""]));
     }
 }

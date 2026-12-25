@@ -10,6 +10,25 @@ static void Check(bool success, string name)
 }
 // Only this part, which leaves the real clipboard alone.
 if (args.Contains("--clipboard")) { ClipboardChecks.Run(Check); return; }
+// Nothing here reaches the Recycle Bin unless asked for with --recycle, which leaves one tiny folder in it.
+{
+    string place = Path.Combine(Path.GetFullPath(Path.GetTempPath()), "deskori-bin-check-" + Workspace.Id()), file = Path.Combine(place, "tiny.txt");
+    Directory.CreateDirectory(place);
+    File.WriteAllText(file, "Made by a Deskori check. Safe to delete.");
+    bool Refused(string path, bool folder) { try { StartMenu.OnShellThread(() => { Integration.Recycle(path, folder); return true; }).GetAwaiter().GetResult(); return false; } catch (InvalidOperationException) { return true; } }
+    try
+    {
+        Check(Refused(place, false) && Refused(file, true) && Directory.Exists(place) && File.Exists(file), "a folder is only recycled when a folder is meant");
+        Check(Refused(place + ".", true) && Refused(place + " ", true) && Refused(place + "\\", true) && Refused(file + ".", false) && File.Exists(file), "a path that Windows would read as another one is refused");
+        if (args.Contains("--recycle"))
+        {
+            Check(!Refused(place, true) && !Directory.Exists(place), "a real folder goes to the real Recycle Bin");
+            Console.WriteLine("Now in the Recycle Bin: " + place);
+            return;
+        }
+    }
+    finally { if (Directory.Exists(place)) Directory.Delete(place, true); }
+}
 var watch = Stopwatch.StartNew();
 using var monitor = new Telemetry();
 var audio = Audio.Read(true);

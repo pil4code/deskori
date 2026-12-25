@@ -53,7 +53,8 @@ public sealed class TidyLog
     public int Count(Func<string, bool> exists) => Moved(exists).Length;
 
     /// <summary>The original and current place of every file that moved.</summary>
-    public Dictionary<string, string> Places => Enumerable.Range(0, now.Length).Where(i => now[i] != null).ToDictionary(i => head.Files[i], i => now[i]!, StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> Places => Enumerable.Range(0, now.Length).Where(i => now[i] != null)
+        .DistinctBy(i => head.Files[i], StringComparer.OrdinalIgnoreCase).ToDictionary(i => head.Files[i], i => now[i]!, StringComparer.OrdinalIgnoreCase); // some folders tell a.txt and A.txt apart
 
     private static void Write(FileStream log, object value)
     {
@@ -144,14 +145,18 @@ public sealed class TidyLog
     {
         SafeMove.Sweep(Folders);
         var moved = Moved(exists);
-        int gone = Enumerable.Range(0, now.Length).Count(i => now[i] is { } to && !exists(to) && !exists(head.Files[i])), done = 0;
-        List<TidyTrouble> problems = [];
+        // A chosen folder that is not there is most likely on a drive that is not connected. Those files can still come back later.
+        bool Away(string to) => Path.GetDirectoryName(to)! is var at && !Directory.Exists(at) && !head.Made.Contains(at, StringComparer.OrdinalIgnoreCase);
+        var lost = Enumerable.Range(0, now.Length).Where(i => now[i] is { } to && !exists(to) && !exists(head.Files[i])).ToArray();
+        var away = lost.Where(i => Away(now[i]!)).ToArray();
+        int gone = lost.Length - away.Length, done = 0, total = moved.Length + away.Length;
+        List<TidyTrouble> problems = [.. away.Select(i => new TidyTrouble(Path.GetFileName(now[i]!), "Its folder cannot be found. If it is on another drive, connect it and undo again."))];
         long bytes = 0;
         bool stopped = false;
         using (var stream = Open())
             foreach (int i in moved)
             {
-                progress(done + problems.Count, moved.Length);
+                progress(done + problems.Count, total);
                 if (stop.IsCancellationRequested) { stopped = true; break; }
                 string from = now[i]!, to = head.Files[i], name = Path.GetFileName(from);
                 try
@@ -170,7 +175,7 @@ public sealed class TidyLog
                 catch (Exception e) when (Expected(e)) { problems.Add(new(name, FileReads.Why(e))); }
             }
         Empty(head.Made);
-        if (Moved(exists).Length == 0) Forget();
-        return new(done, moved.Length, bytes, [.. problems.Take(MostProblems)], problems.Count, stopped, gone);
+        if (away.Length == 0 && Moved(exists).Length == 0) Forget();
+        return new(done, total, bytes, [.. problems.Take(MostProblems)], problems.Count, stopped, gone);
     }
 }

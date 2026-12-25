@@ -20,6 +20,7 @@ internal sealed partial class MainWindow
     private readonly ConcurrentDictionary<string, DateTime?> taken = new(StringComparer.OrdinalIgnoreCase);
     private (string Kind, CancellationTokenSource Stop)? fileJob;
     private Action<string> recycleFile = path => StartMenu.OnShellThread(() => { Integration.Recycle(path); return true; }).GetAwaiter().GetResult();
+    private Action<string> recycleFolder = path => StartMenu.OnShellThread(() => { Integration.Recycle(path, true); return true; }).GetAwaiter().GetResult();
     private string UndoFile => Path.Combine(directory, "rename-undo.json");
 
     private static object Show(Picked file)
@@ -185,7 +186,7 @@ internal sealed partial class MainWindow
 
     private void NotBusy()
     {
-        if (fileJob != null) throw new InvalidOperationException("Wait until the current file task is done, or stop it first.");
+        if (fileJob != null || storageMoving) throw new InvalidOperationException("Wait until the current file task is done, or stop it first.");
     }
 
     /// <summary>Runs one file task at a time, away from the window. The page gets its progress a few times a second.</summary>
@@ -268,14 +269,16 @@ internal sealed partial class MainWindow
         return new { Plan = renameToken, Rows = rows.Select(r => new { r.Id, Folder = Path.GetDirectoryName(r.Path), r.From, r.To, r.Problem }) };
     }
 
-    private static string[] SystemFolders()
+    private static readonly Lazy<string[]> systemFolders = new(FindSystemFolders);
+    private static string[] SystemFolders() => systemFolders.Value;
+    private static string[] FindSystemFolders()
     {
         static string At(Environment.SpecialFolder place) => Environment.GetFolderPath(place);
-        return [.. new[]
+        return SafeMove.WithReal(new[]
         {
             At(Environment.SpecialFolder.Windows), At(Environment.SpecialFolder.ProgramFiles), At(Environment.SpecialFolder.ProgramFilesX86), At(Environment.SpecialFolder.CommonApplicationData),
             Path.GetDirectoryName(At(Environment.SpecialFolder.ApplicationData)) ?? "" // app data, both kinds
-        }.Where(f => f.Length > 3)];
+        }.Where(f => f.Length > 3));
     }
 
     /// <summary>Only drives with a Recycle Bin, and never folders that belong to Windows or to programs.</summary>
@@ -287,7 +290,7 @@ internal sealed partial class MainWindow
         if (path.StartsWith(@"\\", StringComparison.Ordinal) || new DriveInfo(Path.GetPathRoot(path)!).DriveType != DriveType.Fixed)
             throw new InvalidOperationException("That drive has no Recycle Bin. Choose a folder on a drive inside this PC.");
         if (info.LinkTarget != null) throw new InvalidOperationException("That is a link to another folder. Choose the real folder.");
-        if (Duplicates.Inside(path, SystemFolders())) throw new InvalidOperationException("That folder belongs to Windows or your apps. Choose one with your own files.");
+        if (Duplicates.Inside(path, SystemFolders()) || Duplicates.Inside(SafeMove.Real(path), SystemFolders())) throw new InvalidOperationException("That folder belongs to Windows or your apps. Choose one with your own files.");
         return path;
     }
 

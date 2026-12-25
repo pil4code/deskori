@@ -57,6 +57,8 @@ public static class Tidy
 
     private static string[] Endings(string value) => [.. value.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries).Select(e => e.TrimStart('*').Trim('.').ToLowerInvariant()).Where(e => e.Length > 0).Distinct()];
 
+    private static bool Network(string path) => path.Length > 2 && path[0] is ('\\' or '/') && path[1] is ('\\' or '/');
+
     public static TidyRule Validate(TidyRule rule)
     {
         string value = (rule.Value ?? "").Trim(), to = (rule.To ?? "").Trim();
@@ -81,7 +83,7 @@ public static class Tidy
         }
         if (rule.Folder != null)
         {
-            if (rule.Folder.Length > 1000 || rule.Folder.Any(char.IsControl) || !System.IO.Path.IsPathFullyQualified(rule.Folder)) throw new ArgumentException("Choose the folder again.");
+            if (rule.Folder.Length > 1000 || rule.Folder.Any(char.IsControl) || !System.IO.Path.IsPathFullyQualified(rule.Folder) || Network(rule.Folder) && rule.Folder[2] is ('?' or '.')) throw new ArgumentException("Choose the folder again.");
             to = "";
         }
         else
@@ -138,6 +140,13 @@ public static class Tidy
             Shelf = [.. (set.Shelf ?? []).Where(s => s is { Id.Length: > 0 and <= 64, Path: { Length: > 0 and <= 32000 } path } && System.IO.Path.IsPathFullyQualified(path)).DistinctBy(s => s.Id).Take(MostShelf)]
         };
     }
+
+    /// <summary>A backup may come from someone else. It cannot switch on a rule that sends files to another computer.</summary>
+    public static TidySet Restore(TidySet saved, TidySet now) => Clean(saved) with
+    {
+        Rules = [.. Clean(saved).Rules.Select(r => r.Folder is { } f && Network(f) && !now.Rules.Any(o => string.Equals(o.Folder, f, StringComparison.OrdinalIgnoreCase)) ? r with { Enabled = false } : r)],
+        Shelf = now.Shelf, Suggested = now.Suggested // the shelf is not in backups
+    };
 
     // The shelf
 

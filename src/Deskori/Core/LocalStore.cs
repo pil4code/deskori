@@ -83,7 +83,7 @@ public sealed class LocalStore
             Tasks = tasks ? Tasks.Clean(saved.Tasks) : now.Tasks,
             Clocks = now.Clocks with { Cities = clocks ? Clocks.CleanCities(saved.Clocks.Cities) : now.Clocks.Cities },
             Snippets = snippets ? Snippets.Clean(saved.Snippets) : now.Snippets,
-            Tidy = tidy ? Tidy.Clean(saved.Tidy) with { Shelf = now.Tidy.Shelf, Suggested = now.Tidy.Suggested } : now.Tidy, // the shelf is not in backups
+            Tidy = tidy ? Tidy.Restore(saved.Tidy, now.Tidy) : now.Tidy,
             Active = now.Active, Holds = now.Holds, Clock = now.Clock, Dimmed = now.Dimmed
         };
         saved = saved with { Stickies = Stickies.Keep(now.Stickies, saved.Notes) };

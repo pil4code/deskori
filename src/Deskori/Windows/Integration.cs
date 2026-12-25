@@ -57,9 +57,12 @@ internal static class Integration
         if (!Path.Exists(path)) throw new InvalidOperationException("That item has moved or was deleted.");
         Shell(Explorer, $"/select,\"{path}\"");
     }
-    public static void Recycle(string path)
+    /// <param name="folder">Says that a folder with everything in it is meant. Without it only a file goes, also when a folder took its name.</param>
+    public static void Recycle(string path, bool folder = false)
     {
-        if (!Path.Exists(path)) throw new InvalidOperationException("That item has moved or was deleted.");
+        if (!(folder ? Directory.Exists(path) : File.Exists(path))) throw new InvalidOperationException("That item has moved or was deleted.");
+        // Windows would drop a dot or space at the end and take the item without it.
+        if (path.Length >= 259 || Path.GetFullPath(path) != path || Path.EndsInDirectorySeparator(path)) throw new InvalidOperationException("Its name or path is too long or unusual for the Recycle Bin.");
         if (new DriveInfo(Path.GetPathRoot(path)!).DriveType != DriveType.Fixed)
             throw new InvalidOperationException("This drive has no Recycle Bin. Remove it in File Explorer yourself.");
         var job = new FileJob { Operation = 3, From = path + "\0\0", Flags = 0x40 | 0x10 | 0x4000 }; // undo, no prompt, but still warn before a permanent delete

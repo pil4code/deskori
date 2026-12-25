@@ -9,7 +9,7 @@ static class TidyChecks
     {
         var folder = Path.Combine(Path.GetTempPath(), "deskori-tidy-" + Workspace.Id());
         Directory.CreateDirectory(folder);
-        try { Rules(check, reject); Places(check); Looking(folder, check); Planning(check, reject); Moves(folder, check, reject); Undoing(folder, check); Copies(folder, check); Shelf(folder, check, reject); Saved(folder, check); }
+        try { Rules(check, reject); Places(check); Looking(folder, check); Planning(check, reject); Moves(folder, check, reject); Undoing(folder, check); Away(folder, check); Copies(folder, check); Shelf(folder, check, reject); Saved(folder, check); }
         finally
         {
             foreach (var f in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
@@ -189,6 +189,27 @@ static class TidyChecks
         }
         File.Delete(log);
     }
+    /// <summary>A rule sent files to a drive that is not connected when the person wants to undo.</summary>
+    private static void Away(string root, Action<bool, string> check)
+    {
+        string at = New(root, "away"), drive = New(root, "stick"), log = Path.Combine(root, "away.json");
+        Put(Path.Combine(at, "a.jpg"), "a"); Put(Path.Combine(at, "b.pdf"), "b");
+        TidyRule[] rules = [new("1", "ending", "jpg", "", drive), new("2", "ending", "pdf", "Papers")];
+        TidyLog.Run(log, at, Tidy.Plan(at, Tidy.Look(at, false, default).Files, "rules", rules, DateTime.UtcNow, _ => null, Path.Exists).Rows, DateTimeOffset.Now, Move, _ => null, (_, _) => { }, default);
+        Directory.Move(drive, drive + "-out");
+        var report = TidyLog.Load(log)!.Undo(Path.Exists, Move, SafeMove.Busy, (_, _) => { }, default);
+        check(report is { Done: 1, Total: 2, Failed: 1, Gone: 0 } && report.Problems[0].Why.Contains("connect") && File.Exists(Path.Combine(at, "b.pdf")), "undo says that a drive is missing");
+        check(TidyLog.Load(log)!.Count(Path.Exists) == 0, "nothing is offered while it is away");
+        Directory.Move(drive + "-out", drive);
+        check(TidyLog.Load(log) is { } again && again.Count(Path.Exists) == 1 && again.Undo(Path.Exists, Move, SafeMove.Busy, (_, _) => { }, default) is { Done: 1, Failed: 0 } && File.ReadAllText(Path.Combine(at, "a.jpg")) == "a" && !File.Exists(log), "and undo finishes once it is back");
+
+        // Two names that only differ in capitals, from a folder that tells them apart.
+        string both = JsonSerializer.Serialize(new { Version = 1, At = DateTimeOffset.Now, Folder = at, Files = new[] { Path.Combine(at, "x"), Path.Combine(at, "X") }, Made = Array.Empty<string>() });
+        File.WriteAllLines(log, [both, JsonSerializer.Serialize(new { File = 0, To = Path.Combine(drive, "x"), Done = true }), JsonSerializer.Serialize(new { File = 1, To = Path.Combine(drive, "X (2)"), Done = true })]);
+        check(TidyLog.Load(log)!.Places.Count == 1, "names that only differ in capitals are no reason to fail");
+        File.Delete(log);
+        check(BatchRename.Problem(@"C:\D", "a\ud83d.txt") != null && BatchRename.Problem(@"C:\D", "\udd25a.txt") != null && BatchRename.Problem(@"C:\D", "a\ud83d\udd25.txt") == null, "a name that the undo file cannot hold is left alone");
+    }
     private sealed class Crash : Exception;
     private static byte[] Shared(string file)
     {
@@ -229,6 +250,25 @@ static class TidyChecks
             SafeMove.Copy(file, to, false, _ => { }, default);
             check(File.Exists(file) && File.Exists(to), "but it can be copied");
         }
+        string odd = Path.Combine(at, "odd.txt"), plain = Path.Combine(at, "plain.txt"), moved = Path.Combine(there, "odd.txt");
+        Put(odd); Put(plain);
+        File.WriteAllText(odd + ":Zone.Identifier", "[ZoneTransfer]");
+        check(SafeMove.KeepsExtras(odd, plain), "the origin mark may get lost on a drive without room for it");
+        File.WriteAllText(odd + ":notes", "hidden");
+        check(!SafeMove.KeepsExtras(odd, plain) && SafeMove.KeepsExtras(plain, odd), "lost hidden parts are noticed");
+        SafeMove.Copy(odd, moved, true, _ => { }, default);
+        check(!File.Exists(odd) && File.ReadAllText(moved + ":notes") == "hidden", "hidden parts move along");
+        string aim = Path.Combine(at, "aim.txt"), pointer = Path.Combine(at, "pointer.txt");
+        Put(aim, "aim");
+        bool linked = true;
+        try { File.CreateSymbolicLink(pointer, aim); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { linked = false; Console.WriteLine("INFO  SKIPPED file links, Windows does not allow making them here"); }
+        if (linked)
+        {
+            bool refused = false;
+            try { SafeMove.Copy(pointer, Path.Combine(there, "pointer.txt"), true, _ => { }, default); } catch (InvalidOperationException) { refused = true; }
+            check(refused && File.ReadAllText(aim) == "aim" && !File.Exists(Path.Combine(there, "pointer.txt")), "moving a link to another drive never removes the file behind it");
+            File.Delete(pointer);
+        }
         string half = Path.Combine(there, "~0a1b2c3d" + SafeMove.Unfinished), mine = Path.Combine(there, "~notes" + SafeMove.Unfinished);
         Put(half); Put(mine);
         SafeMove.Sweep([there, Path.Combine(at, "gone")]);
@@ -237,6 +277,7 @@ static class TidyChecks
         string link = Path.Combine(at, "link");
         using (var make = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{there}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!) make.WaitForExit();
         check(SafeMove.Real(link) == SafeMove.Real(there), "links are followed to the real folder");
+        check(SafeMove.WithReal(["", link]).SequenceEqual([link, SafeMove.Real(there)]) && SafeMove.WithReal([Path.Combine(at, "none")]).Length >= 1, "protected folders are known by both names");
         Directory.Delete(link);
 
         // A real second drive, when this PC has one.
@@ -279,6 +320,9 @@ static class TidyChecks
         var text = File.ReadAllText(backup).Replace("Papers", "..\\\\..\\\\up");
         File.WriteAllText(backup, text);
         check(LocalStore.Import(backup, here).Tidy.Rules.Length == 0, "a changed backup cannot send files elsewhere");
+        TidySet far = new() { Rules = [new("1", "name", "a", "", @"\\server\share"), new("2", "name", "b", "", @"D:\Files")] };
+        check(Tidy.Restore(far, new()).Rules.Select(r => r.Enabled).SequenceEqual([false, true]) && Tidy.Restore(far, far).Rules.All(r => r.Enabled), "a backup cannot switch on a rule that sends files to another computer");
+        check(Tidy.Clean(new() { Rules = [new("1", "name", "a", "", @"\\?\C:\x"), new("2", "name", "a", "", @"\\.\C:\x"), new("3", "name", "a", "", "//?/C:/x")] }).Rules.Length == 0, "device paths are refused");
         var old = JsonSerializer.SerializeToNode(here, Workspace.Json)!.AsObject();
         old.Remove("tidy");
         File.WriteAllText(backup, old.ToJsonString());

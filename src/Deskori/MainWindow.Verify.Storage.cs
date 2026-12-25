@@ -11,7 +11,7 @@ internal sealed partial class MainWindow
         string root = StorageScan.RealPath(Path.GetTempPath(), true).TrimEnd('\\') + @"\deskori-map-" + Workspace.Id();
         void Make(string path, int size) { path = Path.Combine(root, path); Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllBytes(path, new byte[size]); }
         Task Click(string text) => t.Js($"[...document.querySelectorAll('main button, dialog button')].filter(b=>(b.ariaLabel||b.textContent).startsWith('{text}')&&!b.disabled).at(-1).click()");
-        var real = recycleFile;
+        var (real, realFolder) = (recycleFile, recycleFolder);
         List<string> bin = [];
         try
         {
@@ -32,7 +32,8 @@ internal sealed partial class MainWindow
             await t.WaitFor("document.querySelector('.crumbs strong').textContent==='Films'");
 
             // A file that changed stays. An unchanged folder goes, but only to our own list here.
-            recycleFile = path => { bin.Add(path); Directory.Move(path, root + "-gone"); };
+            recycleFile = _ => throw new Exception("A folder is not a file.");
+            recycleFolder = path => { bin.Add(path); Directory.Move(path, root + "-gone"); };
             await t.Js("[...document.querySelectorAll('.mapTile')].find(b=>b.ariaLabel.startsWith('Lake')).click()");
             Make(@"Films\Lake.mp4", 6_000_001);
             await Click("Move to Recycle Bin");
@@ -58,6 +59,10 @@ internal sealed partial class MainWindow
             var guard = SafeStorage();
             foreach (var place in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.MyDocuments })
                 t.Check(guard.Why(Environment.GetFolderPath(place)) != null, "stays: " + place);
+            if (Windows.Places.Downloads() is { } downloads) t.Check(guard.Why(downloads) != null && guard.Why(SafeMove.Real(downloads)) != null, "stays: Downloads, wherever it is");
+            fileJob = ("tidy", new());
+            try { await t.Api("storage.recycle", new { id = stored!.Scan.View(null, _ => null).Items[0].Id }); throw new Exception("Moved during a file task."); } catch (InvalidOperationException) { }
+            finally { fileJob = null; }
             t.Check(guard.Why(Path.Combine(directory, "workspace.json")) != null && guard.Why(Path.Combine(root, "New.zip")) == null, "Deskori's own data stays, other files may go");
             foreach (var bad in new object[] { new { id = "made-up" }, new { id = root } })
                 try { await t.Api("storage.recycle", bad); throw new Exception("A made up item was accepted."); } catch (Exception e) when (e is InvalidOperationException or ArgumentException) { }
@@ -68,7 +73,7 @@ internal sealed partial class MainWindow
         }
         finally
         {
-            recycleFile = real;
+            (recycleFile, recycleFolder) = (real, realFolder);
             (stored, storageFolder) = (null, null);
             foreach (var folder in new[] { root, root + "-gone" }) if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }

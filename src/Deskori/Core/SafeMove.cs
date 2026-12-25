@@ -17,6 +17,24 @@ public static partial class SafeMove
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern SafeFileHandle CreateFileW(string path, uint access, uint share, nint security, uint mode, uint flags, nint template);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool SetFileInformationByHandle(SafeFileHandle file, int kind, ref uint value, int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, [Out] char[] path, uint length, uint flags);
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] private struct Part { public long Size; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 296)] public string Name; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern nint FindFirstStreamW(string path, int level, out Part part, uint flags);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool FindNextStreamW(nint find, out Part part);
+    [DllImport("kernel32.dll")] private static extern bool FindClose(nint find);
+
+    /// <summary>Hidden parts of a file besides its content. The mark "came from the internet" does not count.</summary>
+    private static HashSet<(string, long)> Extras(string path)
+    {
+        HashSet<(string, long)> found = [];
+        nint find = FindFirstStreamW(Long(path), 0, out var part, 0);
+        if (find == -1) return found; // none, or a drive that has no such thing
+        do if (part.Name is not ("::$DATA" or ":Zone.Identifier:$DATA")) found.Add((part.Name, part.Size)); while (FindNextStreamW(find, out part));
+        FindClose(find);
+        return found;
+    }
+
+    /// <summary>False when a copy lost hidden parts, as on a USB stick that has no place for them.</summary>
+    public static bool KeepsExtras(string original, string copy) => Extras(original).IsSubsetOf(Extras(copy));
 
     private static string Long(string path) => path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path : path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
     private static Exception Error(int code) => code switch
@@ -61,6 +79,13 @@ public static partial class SafeMove
         return path;
     }
 
+    /// <summary>The same folders, and where they really are when a link leads to them.</summary>
+    public static string[] WithReal(IEnumerable<string> folders)
+    {
+        static string Find(string f) { try { return Real(f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return f; } }
+        return [.. folders.Where(f => f.Length > 0).SelectMany(f => new[] { f, Find(f) }).Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
     /// <summary>On one drive this is a single step of Windows. To another drive the file is copied, compared and only then removed here.</summary>
     public static void Move(string from, string to, Action<long> progress, CancellationToken stop)
     {
@@ -79,6 +104,8 @@ public static partial class SafeMove
         if (handle.IsInvalid) throw Error(Marshal.GetLastPInvokeError());
         using var source = new FileStream(handle, FileAccess.Read, 0);
         var info = new FileInfo(from);
+        // Its content lives elsewhere, and that is what would be removed.
+        if (remove && info.LinkTarget != null) throw new InvalidOperationException("It is only a link to another file, so it stays.");
         var (attributes, created) = (info.Attributes, info.CreationTimeUtc);
         string part = Path.Combine(Path.GetDirectoryName(to)!, "~" + Guid.NewGuid().ToString("N")[..8] + Unfinished);
         bool named = false;
@@ -93,6 +120,7 @@ public static partial class SafeMove
                 if (copy.Length != source.Length || FileReads.Hash(copy, _ => { }, stop) != FileReads.Hash(source, _ => { }, stop))
                     throw new InvalidOperationException("The copy did not match the original, so the original stays.");
             }
+            if (remove && !KeepsExtras(from, part)) throw new InvalidOperationException("That drive cannot keep every hidden part of this file, so the original stays. You can copy it instead.");
             File.SetCreationTimeUtc(part, created);
             var keep = attributes & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive);
             File.SetAttributes(part, keep == 0 ? FileAttributes.Normal : keep);

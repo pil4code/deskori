@@ -49,14 +49,10 @@ internal sealed partial class MainWindow
                 string log = TidyUndoFile;
                 var (report, places) = await RunFileJob("tidy", (progress, stop) =>
                 {
-                    TidyFolder(plan.Folder);
+                    // Every check is made again for every file, because folders can be swapped for links meanwhile.
+                    if (!string.Equals(TidyFolder(plan.Folder), plan.Folder, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("That folder leads somewhere else now. Look at it again first.");
                     var at = DateTimeOffset.Now;
-                    var refused = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                    string? Check(TidyRow row)
-                    {
-                        if (!refused.TryGetValue(row.Folder, out var why)) refused[row.Folder] = why = TidyTarget(plan.Folder, row.Folder);
-                        return why ?? StillSame(row);
-                    }
+                    string? Check(TidyRow row) => TidyTarget(plan.Folder, row.Folder) ?? StillSame(row);
                     var done = TidyLog.Run(log, plan.Folder, rows, at, SafeMove.Move, Check, (n, total) => progress(new("tidy", n, total)), stop);
                     return (done, TidyLog.Load(log) is { } last && last.At == at ? last.Places : []);
                 });
@@ -205,7 +201,9 @@ internal sealed partial class MainWindow
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "Windows does not allow access to this folder."; }
     }
     /// <summary>Folders inside the tidied one are made when needed. Chosen ones have to be there.</summary>
-    private static string? TidyTarget(string root, string folder) => !Path.Exists(folder) && string.Equals(Path.GetDirectoryName(folder), root, StringComparison.OrdinalIgnoreCase) ? null : SendTarget(folder);
+    private static string? TidyTarget(string root, string folder) => !Path.Exists(folder) && string.Equals(Path.GetDirectoryName(folder), root, StringComparison.OrdinalIgnoreCase) ? null :
+        SendTarget(folder) ?? (Leads(folder, root) ? "That folder leads back to the one you tidy." : null);
+    private static bool Leads(string folder, string root) => SafeMove.WithReal([folder]).Contains(root, StringComparer.OrdinalIgnoreCase);
 
     private static string? StillSame(TidyRow row)
     {
@@ -230,6 +228,8 @@ internal sealed partial class MainWindow
             {
                 string folder = TidyFolder((place == "folder" ? picked : find(place)) ?? throw new InvalidOperationException("Windows does not say where this folder is."));
                 bool desktop = find("desktop") is { } at && Directory.Exists(at) && string.Equals(SafeMove.Real(at), folder, StringComparison.OrdinalIgnoreCase);
+                // A rule can name this very folder through a link. Its files are in place then.
+                rules = [.. rules.Select(r => r is { Enabled: true, Folder: { } to } && by == "rules" && Leads(to, folder) ? r with { Folder = folder } : r)];
                 try
                 {
                     var (files, left) = Tidy.Look(folder, shortcuts || !desktop, look.Token);
@@ -268,7 +268,7 @@ internal sealed partial class MainWindow
 
     private async Task<object?> PutOnShelf(string[] paths)
     {
-        var there = await Task.Run(() => paths.Where(x => x.Length is > 0 and <= 32000 && Path.IsPathFullyQualified(x) && File.Exists(x)).Select(Path.GetFullPath).ToArray());
+        var there = await Task.Run(() => paths.Where(x => x.Length is > 0 and <= 32000 && Path.IsPathFullyQualified(x) && File.Exists(x) && Path.GetFullPath(x).EndsWith(Path.GetFileName(x), StringComparison.Ordinal)).Select(Path.GetFullPath).ToArray());
         int before = store.Current.Tidy.Shelf.Length;
         var set = Tidy.Shelve(store.Current.Tidy, there, DateTimeOffset.Now);
         if (set != store.Current.Tidy) Commit(store.Current with { Tidy = set });
@@ -296,6 +296,7 @@ internal sealed partial class MainWindow
         var (report, places) = await RunFileJob("shelf", (progress, stop) =>
         {
             if (SendTarget(folder) is { } refused) throw new InvalidOperationException(refused);
+            SafeMove.Sweep([folder]);
             List<TidyTrouble> problems = [];
             List<(string, string)> places = [];
             var sizes = items.Select(s => new FileInfo(s.Path) is { Exists: true } f ? f.Length : 0).ToArray();
@@ -313,6 +314,7 @@ internal sealed partial class MainWindow
                     if (remove && string.Equals(SafeMove.Real(Path.GetDirectoryName(from)!), SafeMove.Real(folder), StringComparison.OrdinalIgnoreCase)) { problems.Add(new(name, "It is in this folder already.")); continue; }
                     if (remove && SafeMove.Busy(from)) { problems.Add(new(name, "It is open in another app.")); continue; }
                     string to = Path.Combine(folder, Tidy.Free(folder, name, Path.Exists));
+                    if (BatchRename.Problem(folder, Path.GetFileName(to)) is { } bad) { problems.Add(new(name, bad)); continue; }
                     if (remove) SafeMove.Move(from, to, Step, stop);
                     else SafeMove.Copy(from, to, false, Step, stop);
                     if (remove) places.Add((from, to));
