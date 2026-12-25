@@ -106,6 +106,14 @@ export async function start(page: Page, hash='') {
           const points=Array.from({length:count},(_,i)=>({at:new Date(Date.now()-(count-i)*step).toISOString(),cpu:22+14*Math.sin(i/9)+9*Math.sin(i/2.3),gpu:i%5?18+12*Math.sin(i/14):null,ram:52+9*Math.sin(i/40),samples:5})).filter((_,i)=>i<count*.3||i>count*.52)
           result={points,days:Array.from({length:12},(_,i)=>{const d=new Date(Date.now()-(11-i)*86400000);return {day:d.toISOString().slice(0,10),down:(1+i*7%5)*1.4e9,up:(1+i*3%4)*2e8}})}
           break}
+         case 'usage.get':case 'usage.app':{
+          const row=(id:string,name:string,kind:string,limit:number,seconds:number)=>({id,name,kind,limit,seconds}),key=(back:number)=>{const d=new Date();d.setDate(d.getDate()-back);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+          const rows=[row('editor','Text editor','work',0,7260),row('browser','Browser','other',0,4980),row('chat','Chat','social',30,1980),row('player','Video player with quite a long name','video',60,1500),row('music','音楽プレーヤー','other',0,840),row('notes','Notes','work',0,42)]
+          const daily=(count:number)=>Array.from({length:count},(_,i)=>({day:key(count-1-i),seconds:i%6===4?0:3600*(2+i*5%7)*.8}))
+          if(command==='usage.app'){result={app:{...rows.find(r=>r.id===data.id)??rows[0],seconds:260000},today:1980,days:daily(30).map(d=>({...d,seconds:d.seconds/4}))};break}
+          result={on:true,until:null,blocked:false,breaks:true,every:50,eyes:false,first:key(60),today:key(0),shown:data.day||key(0),skipped:[{id:'bank',name:'Budget planner'}],
+           day:data.range==='week'?null:{day:data.day||key(0),seconds:rows.reduce((a,r)=>a+r.seconds,0),hours:[0,0,0,0,0,0,0,300,2400,3300,3480,1500,600,2700,2322,0,0,0,0,0,0,0,0,0],rows},
+           week:data.range==='week'?{days:daily(7),average:14200,change:-12,rows:rows.map(r=>({...r,seconds:r.seconds*5}))}:null};break}
          case 'inbox.read':result={status:'ask',items:[]};break
          case 'steam.list':result=[{appId:42,name:'Demo game'}];break
          case 'timer':

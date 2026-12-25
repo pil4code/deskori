@@ -1,0 +1,57 @@
+.usageTools strong{font-size:14px}
+.usageWhen{min-width:150px;text-align:center}
+.usageState{display:flex;align-items:center;gap:10px;margin:0 0 var(--gap);padding:11px 16px;border-radius:12px;background:var(--wash);border:1px solid var(--line);color:var(--secondary);font-size:13px}
+.usageStale{opacity:.55;transition:opacity .15s .1s}
+.usageTop{display:flex;align-items:flex-start;gap:18px 46px;flex-wrap:wrap;margin-bottom:26px}
+.usageTotal{min-width:0;max-width:60%}
+.usageTop p{margin-top:2px}
+.usageTop .second{font-size:23px;line-height:48px;font-weight:560;color:var(--secondary)}
+.usageForget{margin-left:auto}
+.columnsPlot{position:relative;height:168px;padding-right:46px}
+.columnsGrid{position:absolute;inset:0}
+.columnsGrid div{position:absolute;left:0;right:0;height:1px;background:var(--line)}
+.columnsGrid span{position:absolute;right:0;bottom:3px;font-size:10.5px;color:var(--secondary);font-variant-numeric:tabular-nums}
+.columnsBars{position:relative;display:flex;height:100%;border-radius:6px;outline-offset:4px}
+.columnsBars:focus-visible{outline:2px solid var(--accent)}
+.columnsBars>span{flex:1;min-width:0;display:flex;justify-content:center;align-items:flex-end;padding:0 1px}
+.columnsBars i{width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--accent);transition:height .3s,opacity .15s}
+.columnsBars .off i{opacity:.5}
+.columnsTip{position:absolute;transform:translateX(-50%);z-index:1;pointer-events:none;min-width:104px;max-width:190px;text-align:center;padding:6px 11px 7px;border-radius:10px;background:var(--lift);border:1px solid var(--lineBold);box-shadow:0 6px 20px #0003}
+.columnsTip strong,.columnsTip small{display:block;white-space:nowrap}
+.columnsTip small{color:var(--secondary)}
+.columnsLimit{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--secondary);pointer-events:none}
+.columnsLimit{z-index:1}
+.columnsLimit span{position:absolute;right:0;bottom:3px;font-size:10.5px;color:var(--text)}
+.limited .columnsPlot{padding-right:76px}
+.limited .columnsAxis{margin-right:76px}
+.columnsAxis{display:flex;height:17px;margin:8px 46px 0 0;font-size:11px;color:var(--secondary)}
+.columnsAxis span{flex:1;width:0;display:flex;justify-content:center;white-space:nowrap}
+.columnsAxis .strong{color:var(--text);font-weight:600}
+.columnsTable{margin-top:12px;font-size:12px;color:var(--secondary)}
+.columnsTable summary{cursor:pointer;width:max-content;border-radius:5px}
+.columnsTable table{margin-top:9px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.columnsTable :is(th,td){text-align:left;font-weight:450;padding:4px 32px 4px 0}
+.columnsTable thead th{font-weight:600}
+.columnsTable td{color:var(--text)}
+.usageApp{display:flex;align-items:center;gap:14px;width:calc(100% + 20px);margin:0 -10px;padding:10px;border-radius:12px}
+.usageApp:hover{background:var(--wash)}
+.usageApp:focus-visible{outline-offset:-2px}
+.usageLine{display:flex;align-items:baseline;gap:10px}
+.usageLine small{flex-shrink:0;color:var(--secondary)}
+.usageLine .over{color:var(--peach);font-weight:560}
+.usageLine b{margin-left:auto;font-size:13px;font-weight:560;white-space:nowrap;font-variant-numeric:tabular-nums}
+.usageBar{display:block;margin-top:8px}
+.usageBar i{display:block;height:6px;border-radius:0 4px 4px 0;background:var(--accent)}
+.usageMore{margin-top:8px}
+.usageKinds{display:grid;gap:15px}
+.usageKinds>div{display:grid;grid-template-columns:1fr auto}
+.usageKinds dt,.usageKinds dd{font-size:13px;font-weight:540}
+.usageKinds dd{font-variant-numeric:tabular-nums}
+.usageKinds small{display:inline-block;min-width:42px;text-align:right}
+.usageKinds .usageBar{grid-column:1/-1}
+.usageNote{margin-top:12px}
+.usageBack{margin:-4px 0 12px -9px}
+.usageHead{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.usageHead :is(.appIcon,.appLetter){width:44px;height:44px;border-radius:12px}
+.usageHead .appLetter{font-size:19px}
+.usagePauses .button{height:42px}

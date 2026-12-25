@@ -33,8 +33,10 @@ public sealed class LocalStore
         return state;
     }
 
+    /// <summary>Screen time stays out of backups, so its notices with app names do too.</summary>
     public static void Export(Workspace value, string file) =>
-        WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null, Clocks = new() { Cities = value.Clocks.Cities } }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
+        WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null, Clocks = new() { Cities = value.Clocks.Cities },
+            Alerts = [.. value.Alerts.Where(a => a.Kind != "usage")] }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
 
     /// <summary>Reads a backup and checks every part. What is running right now stays as it is.</summary>
     public static Workspace Import(string file, Workspace now)

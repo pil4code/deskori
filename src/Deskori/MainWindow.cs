@@ -326,6 +326,7 @@ internal sealed partial class MainWindow : Form
         quitting = leaving;
         // Windows can still cancel a shutdown after asking, so only save here and keep running.
         if (!verify) trends.Saver()();
+        SaveUsage();
         if (clips.Dirty && !verify) try { clips.Save(); } catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
         base.OnFormClosing(e);
     }
