@@ -1,4 +1,4 @@
-export type Page = 'windows'|'files'|'text'|'captures'|'habits'|'clock'|'home'|'sound'|'devices'|'performance'|'network'|'gaming'|'displays'|'care'|'automation'|'clipboard'|'tools'|'reminders'|'focus'|'notes'|'alerts'|'settings'
+export type Page = 'tasks'|'storage'|'tidy'|'recorder'|'usage'|'bills'|'windows'|'files'|'text'|'captures'|'habits'|'clock'|'home'|'sound'|'devices'|'performance'|'network'|'gaming'|'displays'|'care'|'automation'|'clipboard'|'tools'|'reminders'|'focus'|'notes'|'alerts'|'settings'
 export type Accent = 'iris'|'aqua'|'blue'|'peach'|'pink'
 export type Preferences = {
   closeToTray:boolean; banners:boolean; deviceAlerts:boolean; quiet:boolean; hotkey:boolean

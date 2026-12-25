@@ -167,7 +167,7 @@ test('search ignores word order and hyphens and finds profiles',async({page})=>{
  await start(page)
  await page.keyboard.press('Control+k')
  const input=page.getByLabel('Search commands')
- for(const [query,result] of [['wifi','Network & storage'],['dark theme','Settings'],['work deep','Deep work profile'],['task','Task Manager'],['friday movie','New reminder: Movie']]){
+ for(const [query,result] of [['wifi','Network & storage'],['dark theme','Settings'],['work deep','Deep work profile'],['task man','Task Manager'],['to-do','Tasks'],['friday movie','New reminder: Movie']]){
    await input.fill(query)
    await expect(page.getByRole('dialog').getByRole('option').first()).toContainText(result)
  }

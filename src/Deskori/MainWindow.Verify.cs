@@ -283,6 +283,12 @@ internal sealed partial class MainWindow
         await VerifyCaptures(checker);
         await VerifyHabits(checker);
         await VerifyClock(checker);
+        await VerifyTasks(checker);
+        await VerifyStorage(checker);
+        await VerifyTidy(checker);
+        await VerifyRecorder(checker);
+        await VerifyUsage(checker);
+        await VerifyBills(checker);
         await Record(Environment.TickCount64);
         Check(trends.Current.Points.Length == 0, "the first reading is only a baseline");
         await Task.Delay(1100);

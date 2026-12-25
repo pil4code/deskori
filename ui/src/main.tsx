@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore, type ComponentType} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Activity,Headphones,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,Pin,KeyRound,QrCode,TextQuote,type LucideIcon} from 'lucide-react'
+import {ChartPie,CircleCheckBig,FolderSync,Hourglass,Receipt,Video,Activity,Headphones,Columns2,Files,Type,Images,Flame,Clock3,ScanText,Rocket,AlarmClock,AppWindow,ClipboardList,Crop,MonitorCog,Pipette,Sparkles,Workflow,Wrench,ArrowUpRight,AudioLines,Calculator,Bell,BellOff,Bluetooth,ChevronRight,Coffee,Copy,FolderOpen,Gamepad2,HardDrive,Keyboard,LayoutDashboard,ListChecks,Minus,Monitor,Moon,NotebookPen,PanelLeft,PanelsTopLeft,Plus,Search,Settings,Square,SquarePen,Timer,Usb,Volume2,X,Pin,KeyRound,QrCode,TextQuote,type LucideIcon} from 'lucide-react'
 import '@fontsource-variable/inter'
 import logo from '../../assets/Logo150.png'
 import {act,close,copy,go,init,isPanel,openTool,report,pop,rpc,settings,snapshot,toast,toggleSidebar,useHub} from './bridge'
@@ -34,6 +34,12 @@ import {ShotEditor} from './ShotEditor'
 import {HabitDialog,HabitsPage} from './Habits'
 import {CityDialog,ClockPage} from './Clock'
 import {calculate,convert,lengthText,parseReminder,parseTimer} from './smart'
+import {TasksPage} from './Tasks'
+import {StoragePage} from './Storage'
+import {TidyPage} from './Tidy'
+import {RecorderPage} from './Recorder'
+import {UsagePage} from './Usage'
+import {BillsPage} from './Bills'
 import './styles.css'
 import './dashboard.css'
 import './views.css'
@@ -48,24 +54,32 @@ const groups:{name:string;routes:Route[]}[]=[
   {key:'devices',label:'Devices',icon:Usb,view:DevicesPage,keywords:'drivers hardware keyboard mouse printer'},
   {key:'performance',label:'Performance',icon:Activity,view:PerformancePage,keywords:'cpu ram memory gpu processor power processes task'},
   {key:'network',label:'Network & storage',icon:HardDrive,view:NetworkPage,keywords:'internet wi-fi speed drives disk capacity ip connection check router ping dns slow'},
+  {key:'storage',label:'Storage map',icon:ChartPie,view:StoragePage,keywords:'disk space usage folders big what takes space treemap uninstall apps'},
   {key:'care',label:'PC care',icon:Sparkles,view:CarePage,keywords:'clean up temp-files startup apps large-files installed uninstall recycle bin drive health'},
  ]},
  {name:'Toolbox',routes:[
   {key:'tools',label:'Tools',icon:Wrench,view:ToolsPage,keywords:'screenshot capture color picker app launcher shortcuts sleep timer shut down turn off'},
   {key:'windows',label:'Window layout',icon:Columns2,view:WindowsPage,keywords:'snap layout arrange always on top side by side tile move open windows'},
   {key:'files',label:'File tools',icon:Files,view:FilesPage,keywords:'files rename batch duplicates convert resize images pictures checksum hash'},
+  {key:'tidy',label:'Tidy up',icon:FolderSync,view:TidyPage,keywords:'downloads desktop sort organize folders move files rules shelf'},
   {key:'text',label:'Text tools',icon:Type,view:TextPage,keywords:'snippets password generator qr code case json base64 uuid count'},
   {key:'captures',label:'Captures',icon:Images,view:CapturesPage,keywords:'screenshots gallery annotate arrow blur crop edit pin'},
+  {key:'recorder',label:'Recorder',icon:Video,view:RecorderPage,keywords:'screen recording video voice memo microphone record capture'},
   {key:'clipboard',label:'Clipboard',icon:ClipboardList,view:ClipboardPage,keywords:'copy paste history text'},
+ ]},
+ {name:'Personal',routes:[
+  {key:'tasks',label:'Tasks',icon:CircleCheckBig,view:TasksPage,keywords:'to-do list today plan day projects due agenda'},
+  {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks calendar month'},
+  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
+  {key:'habits',label:'Habits',icon:Flame,view:HabitsPage,keywords:'streak daily routine goals track'},
+  {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
+  {key:'clock',label:'Clock',icon:Clock3,view:ClockPage,keywords:'stopwatch countdown timer world clock time zone'},
+  {key:'usage',label:'Screen time',icon:Hourglass,view:UsagePage,keywords:'app usage time spent today week limit break rest eyes'},
+  {key:'bills',label:'Bills',icon:Receipt,view:BillsPage,keywords:'subscriptions money monthly cost payments renew spending'},
  ]},
  {name:'Workspace',routes:[
   {key:'gaming',label:'Game hub',icon:Gamepad2,view:GamingPage,keywords:'gaming profile apps shortcuts power plan'},
   {key:'automation',label:'Automation',icon:Workflow,view:AutomationPage,keywords:'rules schedule automatic when app opens'},
-  {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks calendar month'},
-  {key:'habits',label:'Habits',icon:Flame,view:HabitsPage,keywords:'streak daily routine goals track'},
-  {key:'clock',label:'Clock',icon:Clock3,view:ClockPage,keywords:'stopwatch countdown timer world clock time zone'},
-  {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
-  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
   {key:'alerts',label:'Notifications',icon:Bell,view:NotificationsPage,keywords:'alerts inbox windows'},
  ]},
 ]

@@ -308,6 +308,12 @@ internal sealed partial class MainWindow
             case var _ when command.StartsWith("files."): return await FilesFeature(command, p);
             case var _ when command.StartsWith("text."): return await TextToolsFeature(command, p);
             case var _ when command.StartsWith("shots."): return await CapturesFeature(command, p);
+            case var _ when command.StartsWith("tasks."): return await TasksFeature(command, p);
+            case var _ when command.StartsWith("storage."): return await StorageFeature(command, p);
+            case var _ when command.StartsWith("tidy."): return await TidyFeature(command, p);
+            case var _ when command.StartsWith("recorder."): return await RecorderFeature(command, p);
+            case var _ when command.StartsWith("usage."): return await UsageFeature(command, p);
+            case var _ when command.StartsWith("bills."): return await BillsFeature(command, p);
             case var _ when command.StartsWith("clock."): return await ClockFeature(command, p);
             case var _ when command.Split('.')[0] is "sleep" or "clip" or "media" or "display" or "apps" or "capture" or "care" or "backup" or "panel" || command == "color.pick":
                 return await Feature(command, p);
