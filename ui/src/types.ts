@@ -6,7 +6,7 @@ export type Preferences = {
   focusMinutes:number; breakMinutes:number; clipboardHistory:boolean; clipboardImages:boolean; hotkeys:HotkeyName[]|null
   widgets?:string[]|null; tiles?:string[]|null; healthAlerts?:boolean
 }
-export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'|'winLeft'|'winRight'|'winFull'|'winCenter'
+export type HotkeyName='clipboard'|'capture'|'color'|'mic'|'text'|'record'|'winLeft'|'winRight'|'winFull'|'winCenter'
 export type WindowLayout={id:string;name:string;saved:string;windows:{app:string;name:string;title:string}[]}
 export type Rule={id:string;name:string;enabled:boolean;when:'app'|'time'|'device'|'away'|'battery'|'start';value:string;do:'profile'|'quiet'|'loud'|'awake'|'mic'|'volume'|'brightness'|'focus'|'notify'|'layout'|'open'|'sleep';target:string;undo:boolean;days:number[]|null}
 export type Clip={id:string;text:string;length:number;at:string;pinned:boolean;app:string|null;image?:{width:number;height:number;preview:string}|null}
@@ -34,7 +34,7 @@ export type Workspace = {
   settings:Preferences; reminders:Reminder[]; notes:Note[]; alerts:AppAlert[]; clock:Clock|null
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
   rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null; layouts?:WindowLayout[]; snippets:Snippet[]
-  habits:Habit[]; clocks:{timers:Countdown[];cities:string[];watch:StopClock}
+  recorder:RecorderChoices; habits:Habit[]; clocks:{timers:Countdown[];cities:string[];watch:StopClock}
 }
 export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;sleepTimer?:{action:'sleep'|'shutdown';at:string}|null;version:string}
 export type Disk = {root:string;name:string;total:number;free:number;format:string;type:string}
@@ -47,6 +47,9 @@ export type Channel = {id:string;name:string;active:boolean;volume:number;muted:
 export type Audio = {devices:Endpoint[];sessions:Channel[];error?:string}
 export type Hardware = {id:string;name:string;className:string;group:string;maker:string;location:string;driver:string;problem:number|null}
 export type Inbox = {status:'allowed'|'portable'|'ask'|'denied'|'unavailable';items:{id:number;app:string;title:string;body:string;at:string}[]}
+export type RecorderChoices={fps:30|60;quality:'small'|'normal'|'high';pointer:boolean;sound:boolean;mic:boolean}
+/** What the recorder is doing. `since` is when `before` milliseconds had been recorded, or null while it stands still. */
+export type Tape={phase:'idle'|'starting'|'recording'|'paused'|'saving';title:string;voice:boolean;sound:boolean;mic:boolean;low:boolean;locked:boolean;before:number;since:number|null;trim:{name:string;percent:number}|null}
 export type Dialog =
   | {kind:'search'|'add'|'customize'|'restore'|'steam'|'licenses'}
   | {kind:'shot'; name:string}

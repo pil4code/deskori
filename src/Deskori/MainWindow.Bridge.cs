@@ -108,6 +108,7 @@ internal sealed partial class MainWindow
                 if (info != null) Push("info", info);
                 Push("clips", ClipView());
                 Push("media", playing);
+                Push("recorder", TapeView());
                 nextMedia = 0;
                 _ = GetInfo();
                 _ = GetDevices();

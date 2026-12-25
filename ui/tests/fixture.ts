@@ -32,6 +32,7 @@ export async function start(page: Page, hash='') {
      settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,clipboardImages:false,hotkeys:[]},
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
      layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],
+     recorder:{fps:30,quality:'normal',pointer:true,sound:true,mic:false},
      habits:sampleHabits(),clocks:sampleClocks(),
      snippets:[{id:'s1',name:'Meeting follow-up',text:'Hello,\n\nthank you for the call on {date}. Here is a short summary of what we agreed.',group:'Work',pinned:true},{id:'s2',name:'Support reply',text:'Hi {clipboard}, we are looking into it and will write back soon.',group:'Work',pinned:false},{id:'s3',name:'Home address',text:'12 Example Street\nSampletown',group:'',pinned:false}],
      rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
@@ -95,6 +96,15 @@ export async function start(page: Page, hash='') {
            {id:'13',app:'music',name:'Music player',title:'音楽 - Music player',icon:'',screen:'s2',state:'max',top:false,admin:false,bounds:{x:2560,y:180,width:1920,height:1032}},
            {id:'14',app:'monitor',name:'System monitor',title:'System monitor',icon:'',screen:'s1',state:'min',top:false,admin:true,bounds:{x:300,y:300,width:900,height:700}}]};break
          case 'shots.list':result={items:[2,5,29,31].map((h,i)=>({name:'Capture 2026-09-0'+(h<24?9:8)+' 10-00-00-00'+i+(i===1?' edited':'')+'.png',at:new Date(now.getTime()-h*36e5).toISOString(),size:4e5*(i+1),online:i===3,width:1920,height:1080})),total:4,pins:0};break
+         case 'recorder.sources':result={supported:true,screens:[{id:'s1',name:'Screen 1',primary:true,width:2560,height:1440},{id:'s2',name:'Screen 2',primary:false,width:1920,height:1080}],windows:[{id:'11',name:'Text editor',title:'Trip plan - Text editor'},{id:'12',name:'Browser',title:'A very long page title about gardening in small spaces with many useful tips - Browser'}]};break
+         case 'recorder.list':result={total:6,leftovers:1,items:[
+          {name:'Garden tour with a rather long name that goes on.mp4',at:new Date(now.getTime()-2*36e5).toISOString(),size:4.2e7,online:false,video:true,seconds:94.4,width:1920,height:1080,sound:true},
+          {name:'Voice memo 2026-09-09 11-05-12.m4a',at:new Date(now.getTime()-3*36e5).toISOString(),size:1.9e6,online:false,video:false,seconds:73,width:0,height:0,sound:true},
+          {name:'Recording 2026-09-08 16-40-02.mp4',at:new Date(now.getTime()-22*36e5).toISOString(),size:9.1e8,online:false,video:true,seconds:3845,width:2560,height:1440,sound:false},
+          {name:'Ideas for spring.m4a',at:new Date(now.getTime()-30*36e5).toISOString(),size:7.7e6,online:false,video:false,seconds:412,width:0,height:0,sound:true},
+          {name:'Recording 2026-09-06 09-12-44.mp4',at:new Date(now.getTime()-77*36e5).toISOString(),size:3.3e7,online:true,video:true,seconds:null,width:0,height:0,sound:false},
+          {name:'Broken.mp4',at:new Date(now.getTime()-99*36e5).toISOString(),size:2e3,online:false,video:true,seconds:null,width:0,height:0,sound:false}]};break
+         case 'recorder.wave':result=Array.from({length:64},(_,i)=>Math.round(20+60*Math.abs(Math.sin(i*1.7)*Math.cos(i/9))));break
          case 'files.state':result={busy:null,renames:3,undo:{count:4,at:now.toISOString(),from:'Hike 01.jpg',to:'IMG_2041.jpg'},pictures:[{id:'p1',name:'Lake.png',folder:'C:\\Pictures\\Trip',size:8e6},{id:'p2',name:'Forest.heic',folder:'C:\\Pictures\\Trip',size:3e6}],check:{id:'k',name:'setup.iso',folder:'C:\\Downloads',size:5e9},formats:['jpeg','png'],folder:'C:\\Pictures',scan:null,converted:false};break
          case 'files.rename.plan':result={plan:'plan1',rows:[['r1','IMG_1.jpg'],['r2','IMG_2.jpg'],['r3','Notes.txt']].map(([id,from])=>({id,folder:'C:\\Pictures\\Trip',from,to:data.rules.before+from,problem:data.rules.before.includes('?')?'Windows does not allow ? in a name.':null}))};break
          case 'capture.text':result='Room 204';break

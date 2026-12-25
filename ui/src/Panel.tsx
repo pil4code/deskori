@@ -1,6 +1,7 @@
 import {useEffect,useRef} from 'react'
 import {AlarmClock,BellOff,ClipboardList,Coffee,Crop,Maximize2,MicOff,Pipette,Settings} from 'lucide-react'
 import {TimerRow} from './Clock'
+import {TapeRow} from './Recorder'
 import {HabitStrip} from './Habits'
 import {act,go,report,settings,useHub} from './bridge'
 import {due,pct,sorted,time,when} from './format'
@@ -59,6 +60,7 @@ export function TrayView(){
    <header><strong>{time(now,state.settings.use24Hour)}</strong><small>{sample?`CPU ${Math.round(sample.cpu??0)}% · Memory ${Math.round(pct(sample))}%`:''}</small><span className="grow"/>
      <IconButton icon={Settings} label="Settings" onClick={()=>go('settings')}/><IconButton icon={Maximize2} label="Open Deskori" onClick={()=>go('home')}/></header>
    <div className="trayTiles">{tiles.map(({label,icon:Icon,on,off,run})=><button key={label} disabled={off} aria-pressed={on} className={on?'on':''} onClick={()=>void run()}><span><Icon size={19}/></span>{label}</button>)}</div>
+   <TapeRow/>
    {audio?<SoundPanel home/>:<section className="panel"><Loading/></section>}
    <PanelDisplays/>
    <MediaCard compact/>

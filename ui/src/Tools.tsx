@@ -26,7 +26,7 @@ export async function loadApps(always=true){
  update({apps:await rpc<StartApp[]>('apps.list')})
  appsRead=Date.now()
 }
-const keys:[HotkeyName,string,string][]=[['capture','Screenshot an area','S'],['clipboard','Open clipboard history','V'],['text','Copy text from the screen','T'],['color','Pick a color','C'],['mic','Mute or unmute the microphone','M']]
+const keys:[HotkeyName,string,string][]=[['capture','Screenshot an area','S'],['clipboard','Open clipboard history','V'],['text','Copy text from the screen','T'],['color','Pick a color','C'],['record','Stop a recording, or open the recorder','R'],['mic','Mute or unmute the microphone','M']]
 export function HotkeySettings(){
  const {state:{settings:p}}=useHub()
  const active=p.hotkeys??[]

@@ -173,7 +173,7 @@ internal sealed partial class MainWindow : Form
         environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(directory, "WebView"), new("--autoplay-policy=no-user-gesture-required"));
         await view.EnsureCoreWebView2Async(environment);
         var browser = view.CoreWebView2;
-        LocalContent.Install(browser, ShotPicture);
+        LocalContent.Install(browser, ShotPicture, RecordingPart);
         browser.WebMessageReceived += Receive;
         var owner = view;
         browser.ProcessFailed += (_, e) =>
@@ -323,6 +323,7 @@ internal sealed partial class MainWindow : Form
             Reveal();
             return;
         }
+        if (HoldForTape(e)) return;
         quitting = leaving;
         // Windows can still cancel a shutdown after asking, so only save here and keep running.
         if (!verify) trends.Saver()();
@@ -343,6 +344,7 @@ internal sealed partial class MainWindow : Form
         SyncHotkeys([], []);
         WatchClipboard(false);
         EndCaptures();
+        EndTape();
         notice?.Dispose();
         panel?.Dispose();
         tray.Visible = false;

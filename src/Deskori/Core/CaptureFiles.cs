@@ -10,11 +10,12 @@ public static class CaptureFiles
     private static readonly string[] Kinds = [".png", ".jpg", ".jpeg", ".bmp"];
     private static readonly string[] Reserved = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
 
-    public static bool Safe(string? name)
+    public static bool Safe(string? name) => Safe(name, Kinds);
+    public static bool Safe(string? name, string[] kinds)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name[^1] is ' ' or '.') return false;
         if (name.Any(c => c < 32 || c is '\\' or '/' or ':' or '*' or '?' or '"' or '<' or '>' or '|')) return false;
-        if (!Kinds.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)) return false;
+        if (!kinds.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)) return false;
         var stem = name.Split('.')[0].TrimEnd();
         return !Reserved.Contains(stem, StringComparer.OrdinalIgnoreCase) &&
             !(stem.Length == 4 && (char.IsDigit(stem[3]) || stem[3] is '\u00b9' or '\u00b2' or '\u00b3') && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
@@ -33,9 +34,9 @@ public static class CaptureFiles
         return path;
     }
 
-    private static bool Link(FileInfo file) => file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.LinkTarget != null;
+    internal static bool Link(FileInfo file) => file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.LinkTarget != null;
     /// <summary>Kept in the cloud only. Reading it would download it.</summary>
-    private static bool Online(FileInfo file) => ((int)file.Attributes & (0x1000 | 0x400000)) != 0;
+    internal static bool Online(FileInfo file) => ((int)file.Attributes & (0x1000 | 0x400000)) != 0;
 
     /// <summary>Newest first.</summary>
     public static (Shot[] Items, int Total) Page(string folder, int skip, int take)
