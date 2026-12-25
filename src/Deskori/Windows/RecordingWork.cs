@@ -3,6 +3,7 @@ using global::Windows.Media.Transcoding;
 using global::Windows.Storage;
 using NAudio.Wave;
 using Deskori.Core;
+using StorageFile = global::Windows.Storage.StorageFile;
 
 namespace Deskori.Windows;
 
