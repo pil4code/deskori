@@ -25,7 +25,7 @@ public static partial class Stickies
         // From the top right corner, each a little lower, on the first step that is still free.
         int width = (int)(UsualWidth * scale), height = (int)(UsualHeight * scale), step = (int)(38 * scale), margin = (int)(28 * scale);
         Point Spot(int n) => new(Math.Max(area.Left, area.Right - width - margin - n * step), Math.Max(area.Top, Math.Min(area.Top + margin + n * step, area.Bottom - height)));
-        var spot = Enumerable.Range(0, Most).Select(Spot).First(p => kept.All(k => Math.Abs(k.X - p.X) + Math.Abs(k.Y - p.Y) > step / 2));
+        var spot = Enumerable.Range(0, Most).Select(Spot).Where(p => kept.All(k => Math.Abs(k.X - p.X) + Math.Abs(k.Y - p.Y) > step / 2)).Append(Spot(0)).First(); // a small screen can be full
         return s with { Stickies = [.. kept, new(id, spot.X, spot.Y, Color: Colors[kept.Length % Colors.Length])] };
     }
 
@@ -81,7 +81,7 @@ public static partial class Stickies
     [GeneratedRegex(@"^- \[([ xX])\] ", RegexOptions.Multiline)] private static partial Regex Saved();
     [GeneratedRegex(@"^([☐☑]) ?", RegexOptions.Multiline)] private static partial Regex Shown();
     /// <summary>Checklist lines are saved as "- [ ] milk" and shown with a box.</summary>
-    public static string Show(string body) => Saved().Replace(body.Replace("\r\n", "\n"), m => (m.Groups[1].Value == " " ? Empty : Done) + " ");
+    public static string Show(string body) => Saved().Replace(body.Replace("\r\n", "\n").Replace("\0", ""), m => (m.Groups[1].Value == " " ? Empty : Done) + " ");
     public static string Save(string shown) => Shown().Replace(shown.Replace("\r\n", "\n").Replace('\r', '\n'), m => m.Groups[1].Value[0] == Empty ? "- [ ] " : "- [x] ");
 
     /// <summary>For a restored backup: windows belong to this PC and stay when their note is still there.</summary>

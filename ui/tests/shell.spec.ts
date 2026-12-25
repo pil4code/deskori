@@ -284,7 +284,7 @@ test('checklists in notes and images in clipboard history',async({page})=>{
  await expect(text).toHaveValue('- [ ] milk\n- [ ] tea\n')
  await nav(page,'Save note')
  await page.getByRole('checkbox',{name:'tea'}).click()
- await expect.poll(()=>sent(page,'note.check')).toEqual([{id:'note',line:1}])
+ await expect.poll(()=>sent(page,'note.check')).toEqual([{id:'note',line:1,text:'- [ ] tea'}])
  await expect(page.getByText('0 of 2 done')).toBeVisible()
  await page.screenshot({path:'../artifacts/previews/notes.png',animations:'disabled'})
  await page.evaluate(()=>(window as any).send('clips',[{id:'p1',text:'',length:0,at:new Date().toISOString(),pinned:false,app:'Snip',image:{width:800,height:600,preview:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22120%22%3E%3Crect width=%22160%22 height=%22120%22 fill=%22teal%22/%3E%3C/svg%3E'}}]))

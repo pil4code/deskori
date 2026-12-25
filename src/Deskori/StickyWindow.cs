@@ -55,7 +55,10 @@ internal sealed class StickyWindow : Form
         text.TextChanged += (_, _) =>
         {
             if (filling) return;
-            if (Stickies.Save(text.Text).Length > Stickies.MostText) { filling = true; text.Undo(); filling = false; System.Media.SystemSounds.Beep.Play(); return; }
+            int length = Stickies.Save(text.Text).Length;
+            if (length > Stickies.MostText) { filling = true; text.Undo(); filling = false; System.Media.SystemSounds.Beep.Play(); return; }
+            // Undo takes back a whole run of typing. Close to the limit it may only take the last key.
+            if (length > Stickies.MostText - 100) text.EndStep();
             // Not restarted by every key, so long typing is saved on the way.
             if (!saving.Enabled) saving.Start();
         };
@@ -321,6 +324,8 @@ internal sealed class PaperText : RichTextBox
         SendParagraph(Handle, 0x447, 0, ref format);
         ClearUndo();
     }
+
+    public void EndStep() => SendMessageW(Handle, 0x458, 0, 0);
 
     private static bool Box(char c) => c is Stickies.Empty or Stickies.Done;
     private static int LineStart(string text, int at) => at == 0 ? 0 : text.LastIndexOf('\n', at - 1) + 1;

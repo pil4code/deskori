@@ -75,6 +75,11 @@ test('add a bill with a free trial and edit one that is on the 31st',async({page
  await page.evaluate(()=>{const w=window as any,s=w.testWorkspace;s.bills={...s.bills,items:s.bills.items.map((b:any)=>b.id==='b1'?{...b,next:'2027-02-28',day:31}:b)};w.send('state',{...s})})
  await page.locator('.billRow .itemTitle',{hasText:'Rent'}).click()
  await expect(page.locator('.billPreview')).toContainText('on the 31st')
+ await page.keyboard.press('Escape')
+ await page.evaluate(()=>{const w=window as any,s=w.testWorkspace;s.bills={...s.bills,items:s.bills.items.map((b:any)=>b.id==='b4'?{...b,day:3}:b)};w.send('state',{...s})})
+ await page.locator('.billRow .itemTitle',{hasText:'Swimming class'}).click()
+ await page.getByLabel('Repeats').selectOption('monthly')
+ await expect(page.locator('.billPreview')).toContainText('every month on the 10th')
  expect(errors).toEqual([])
 })
 

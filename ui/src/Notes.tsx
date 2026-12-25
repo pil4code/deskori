@@ -21,7 +21,7 @@ function NoteBody({note}:{note:Note}){
  if(!items.length)return <button className="noteContent" onClick={open}><h2 className="ellipsis">{note.title||'Untitled note'}</h2><p>{note.body}</p></button>
  const plain=lines.filter(l=>!l.mark&&l.text.trim()).map(l=>l.text).join('\n'),done=items.filter(l=>l.mark!==' ').length
  return <div className="noteList"><button className="noteContent" onClick={open}><h2 className="ellipsis">{note.title||'Untitled note'}</h2>{plain&&<p>{plain}</p>}</button>
-  {(all?items:[...items].sort((a,b)=>Number(a.mark!==' ')-Number(b.mark!==' ')).slice(0,6)).map(l=><button role="checkbox" aria-checked={l.mark!==' '} className="noteCheck" key={l.line} onClick={()=>act('note.check',{id:note.id,line:l.line})}><i>{l.mark!==' '&&<Check size={12}/>}</i><span className="ellipsis">{l.text.slice(6)}</span></button>)}
+  {(all?items:[...items].sort((a,b)=>Number(a.mark!==' ')-Number(b.mark!==' ')).slice(0,6)).map(l=><button role="checkbox" aria-checked={l.mark!==' '} className="noteCheck" key={l.line} onClick={()=>act('note.check',{id:note.id,line:l.line,text:l.text})}><i>{l.mark!==' '&&<Check size={12}/>}</i><span className="ellipsis">{l.text.slice(6)}</span></button>)}
   {items.length>6&&<div><Button small tone="quiet" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'Show less':`Show ${items.length-6} more`}</Button></div>}
   <small>{done} of {items.length} done</small></div>
 }

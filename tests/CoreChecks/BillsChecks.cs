@@ -50,6 +50,11 @@ static class BillsChecks
         check(renamed.Bills.Items[0] is { Day: 31, Next: "2026-02-28", History: [{ Amount: 9.99m }] }, "a new name or price keeps the 31st and past amounts");
         check(Do(renamed, "bills.skip", new { id, due = "2026-02-28" }).Bills.Items[0] is { Next: "2026-03-31", History: [_, { Skipped: true }] }, "skip a payment and return to the 31st");
         check(Do(s, "bills.save", Entry("2026-02-27", id: id)).Bills.Items[0].Day == 27, "a chosen day replaces the old one");
+        var wandered = Bills.Tick(Do(new(), "bills.save", Entry("2026-01-12", "weekly")), At("2026-02-22"), zone);
+        wandered = Do(wandered, "bills.save", Entry("2026-02-23", id: wandered.Bills.Items[0].Id), "2026-02-22");
+        check(wandered.Bills.Items[0] is { Next: "2026-02-23", Day: 23, Repeat: "monthly" }, "a weekly bill made monthly stays on the day that was shown");
+        var ancient = Do(new(), "bills.save", Entry("2026-01-05", auto: false));
+        check(Do(ancient, "bills.save", Entry("2026-01-05", id: ancient.Bills.Items[0].Id, name: "Tapes", auto: false), "2027-06-01").Bills.Items[0].Name == "Tapes", "a bill late for over a year can still be edited");
         reject(() => Do(s, "bills.undo", new { id, due = "2026-02-28" }), "undo only what is there");
         check(Do(s, "bills.undo", new { id, due = "2026-01-31" }).Bills.Items[0] is { Next: "2026-01-31", History: [] }, "undo a payment");
         reject(() => Do(s, "bills.undo", new { id, due = "2026-01-31" }, "2026-02-02"), "no undo that would count again at once");

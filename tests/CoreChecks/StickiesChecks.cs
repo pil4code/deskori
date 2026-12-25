@@ -42,6 +42,19 @@ static class StickiesChecks
         check(Do(edited, "note.save", new { id = "n2", title = "Trip", body = "new", pinned = true }).Notes.Length == 14, "an editor that does not tell works as before");
         check(Stickies.Overtaken(new("a", new('T', 120), "b", false, now), "a", "c", now)!.Title.Length == 120, "a long title still fits");
 
+        var onlyTitle = Do(edited, "note.save", new { id = "n2", title = "Trip", body = "text 2", pinned = true, @base = "text 2" });
+        check(onlyTitle.Notes.Length == 14 && onlyTitle.Notes[0] is { Title: "Trip", Body: "from the desktop" }, "a new title alone never brings back an older text");
+        // The page shows a line that typing on the desktop has just moved.
+        Workspace boxes = new() { Notes = [new("c", "", "- [ ] new\n- [ ] milk\n- [ ] same\n- [ ] same", false, now)] };
+        check(Do(boxes, "note.check", new { id = "c", line = 0, text = "- [ ] milk" }).Notes[0].Body.StartsWith("- [ ] new\n- [x] milk"), "a tick follows its line");
+        check(Do(boxes, "note.check", new { id = "c", line = 3, text = "- [ ] same" }).Notes[0].Body.EndsWith("- [ ] same\n- [x] same"), "lines with the same text are told apart by their place");
+        reject(() => Do(boxes, "note.check", new { id = "c", line = 0, text = "- [ ] same" }), "refuse to guess between equal lines");
+        reject(() => Do(boxes, "note.check", new { id = "c", line = 0, text = "- [ ] gone" }), "refuse a line that is gone");
+        Rectangle little = new(0, 0, 800, 560);
+        Workspace crowded = new() { Notes = s.Notes };
+        for (int i = 0; i < Stickies.Most; i++) crowded = Stickies.Open(crowded, "n" + i, little, 1.5);
+        check(crowded.Stickies.Length == Stickies.Most, "a small screen still takes every note");
+
         const string saved = "Trip\n- [ ] tent\n- [x] map\n - [ ] not a box\n- [] nor this";
         check(Stickies.Show(saved) == "Trip\n☐ tent\n☑ map\n - [ ] not a box\n- [] nor this" && Stickies.Save(Stickies.Show(saved)) == saved, "checklists are shown as boxes and saved as before");
         check(Stickies.Save("☐\n☑done\r\nx ☐") == "- [ ] \n- [x] done\nx ☐", "boxes typed by hand become a checklist");

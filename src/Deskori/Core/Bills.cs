@@ -89,7 +89,8 @@ public static class Bills
                 if (!decimal.TryParse(p.Text("amount", 16), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) || !Money(amount, currency))
                     throw new ArgumentException(Digits(currency) == 0 ? "Enter a whole amount above zero." : $"Enter an amount above zero with up to {Digits(currency)} decimals.");
                 if (!Repeats.Contains(repeat) || !Categories.Contains(category) || accent is not ("iris" or "aqua" or "peach" or "pink" or "blue")) throw new ArgumentException("Choose how often it repeats, a category and a color.");
-                if (!Date(p.Text("next", 10), out var next) || next < today.AddYears(-1) || next > today.AddYears(20)) throw new ArgumentException("Choose a payment day within the last year or the next 20 years.");
+                // A bill that has been late for years can still get a new name.
+                if (!Date(p.Text("next", 10), out var next) || bill?.Next != Key(next) && (next < today.AddYears(-1) || next > today.AddYears(20))) throw new ArgumentException("Choose a payment day within the last year or the next 20 years.");
                 int? remind = p.TryGetProperty("remind", out var r) && r.ValueKind != JsonValueKind.Null ? r.GetInt32() : null;
                 if (remind is < 0 or > 60) throw new ArgumentException("Choose 0 to 60 days for the reminder.");
                 bool auto = p.GetProperty("auto").GetBoolean();
@@ -99,7 +100,8 @@ public static class Bills
                 if (trialText != "" && trial > next) throw new ArgumentException("The first payment cannot be before the free trial ends.");
                 bool moved = bill == null || bill.Next != Key(next);
                 // The 31st that waits on 28 February is still the 31st after a new name or price.
-                int day = moved ? next.Day : bill!.Day;
+                // A weekly one moved through the month, so its first day means nothing.
+                int day = moved || bill!.Repeat == "weekly" ? next.Day : bill.Day;
                 if (moved && auto && next < today)
                 {
                     if (repeat == "once") throw new ArgumentException("That day has passed. Choose today or later.");

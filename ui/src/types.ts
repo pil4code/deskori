@@ -28,7 +28,7 @@ export type AppAlert = {id:string;kind:string;title:string;body:string;at:string
 export type Clock = {mode:'focus'|'break';seconds:number;remaining:number;end:string|null}
 export type Preset = {id:string; name:string; color:Accent; scheme:string|null; volume:number|null; micMute:true|null; quiet:boolean|null; keepAwake:boolean; brightness?:number|null}
 export type Habit = {id:string;name:string;icon:string;accent:Accent;plans:{from:string;days:number[];target:number}[];log:Record<string,number>;nudge:string|null;archived:boolean}
-export type Interval='none'|'daily'|'weekdays'|'weekly'|'monthly'
+export type Interval='none'|'daily'|'days2'|'weekdays'|'weekly'|'weeks2'|'monthly'
 export type Todo = {id:string;title:string;note:string;due:string|null;planned:string|null;important:boolean;list:string;steps:{id:string;text:string;done:boolean}[];repeat:Interval;monthDay:number|null;done:string|null;next:string|null}
 export type BillPayment = {due:string;on:string;amount:number;currency:string;skipped:boolean}
 export type Bill = {id:string;name:string;amount:number;currency:string;repeat:'once'|'weekly'|'monthly'|'quarterly'|'yearly';next:string|null;day:number;category:string;accent:Accent;note:string;trial:string|null;remind:number|null;auto:boolean;paused:boolean;history:BillPayment[]|null}
@@ -66,6 +66,7 @@ export type Dialog =
   | {kind:'note'; item?:Note}
   | {kind:'habit'; item?:Habit}
   | {kind:'task'; item?:Todo; today?:boolean}
+  | {kind:'taskList'; name:string}
   | {kind:'bill'; item?:Bill; idea?:Partial<Bill>}
   | {kind:'city'}
   | {kind:'snippet'; item?:Snippet}

@@ -34,7 +34,7 @@ import {ShotEditor} from './ShotEditor'
 import {HabitDialog,HabitsPage} from './Habits'
 import {CityDialog,ClockPage} from './Clock'
 import {calculate,convert,lengthText,parseReminder,parseTimer} from './smart'
-import {TaskDialog,TasksPage} from './Tasks'
+import {ListDialog,TaskDialog,TasksPage} from './Tasks'
 import {StoragePage} from './Storage'
 import {TidyPage,TidyRuleDialog} from './Tidy'
 import {RecorderPage} from './Recorder'
@@ -207,6 +207,8 @@ function Finder({add=false}:{add?:boolean}){
    ...state.rules.map(r=>({name:r.name,icon:Workflow,run:()=>pop({kind:'rule',item:r}),hint:'Rule',keywords:'automation '+r.value})),
    ...state.shortcuts.map(s=>({name:s.name,icon:Gamepad2,run:()=>{close();void act('shortcut.launch',{id:s.id})},hint:'Launch'})),
    ...state.notes.map(n=>({name:n.title||n.body.slice(0,80),icon:NotebookPen,run:()=>pop({kind:'note',item:n}),hint:'Note',keywords:n.body})),
+   ...state.tasks.items.filter(t=>!t.done).map(t=>({name:t.title,icon:CircleCheckBig,run:()=>pop({kind:'task',item:t}),hint:'Task',keywords:t.list+' '+t.note})),
+   ...state.bills.items.map(b=>({name:b.name,icon:Receipt,run:()=>pop({kind:'bill',item:b}),hint:'Bill',keywords:b.note})),
    ...state.snippets.map(s=>({name:s.name,icon:TextQuote,run:()=>{close();copySnippet(s).catch(report)},hint:'Copy snippet',keywords:s.group+' '+s.text})),
    ...state.reminders.map(r=>({name:r.title,icon:AlarmClock,run:()=>pop({kind:'reminder',item:r}),hint:'Reminder'})),
    ...(devices??[]).map(d=>({name:d.name,icon:deviceIcon(d),run:()=>pop({kind:'device',item:d}),hint:d.group,keywords:d.className})),
@@ -255,6 +257,7 @@ function Overlay(){
   case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title} due={dialog.due}/>
   case 'note':return <NoteDialog item={dialog.item}/>
   case 'task':return <TaskDialog item={dialog.item} today={dialog.today}/>
+  case 'taskList':return <ListDialog name={dialog.name}/>
   case 'habit':return <HabitDialog item={dialog.item}/>
   case 'bill':return <BillDialog item={dialog.item} idea={dialog.idea}/>
   case 'city':return <CityDialog/>
