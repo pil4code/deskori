@@ -228,6 +228,7 @@ WindowsChecks.Run(Check, Reject);
 RuleChecks.Run(Check, Reject);
 NetworkCheckChecks.Run(Check);
 HabitsChecks.Run(Check, Reject);
+BillsChecks.Run(Check, Reject);
 ClockChecks.Run(Check, Reject);
 TextToolsChecks.Run(Check, Reject);
 FilesChecks.Run(Check, Reject);

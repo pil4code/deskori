@@ -1,0 +1,59 @@
+.billTotals{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:12px 26px}
+.billTotals>div{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.slim.billTotals{align-items:start}
+.billTotals>div:not(.wide){border-left:1px solid var(--line);padding-left:24px;justify-content:center}
+.billTotals small{color:var(--secondary)}
+.billTotals .bigNumber{line-height:1.25;margin-top:3px;overflow-wrap:anywhere}
+.billTotals strong{font-size:20px;font-weight:600;letter-spacing:-.035em;margin-top:3px;overflow-wrap:anywhere}
+.billTotals p{font-size:12px;margin-top:2px}
+.billMeter{width:100%;height:8px;border-radius:4px;margin:11px 0 7px;background:color-mix(in srgb,var(--accent) 20%,transparent);overflow:hidden}
+.billMeter i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+/* Further currencies keep the numbers and drop the picture. */
+.panel.billTotals.slim{padding-block:15px}
+.slim .bigNumber{font-size:20px;font-weight:600;letter-spacing:-.035em;line-height:1.48;margin-top:3px}
+.slim .billMeter,.slim>div:not(.wide) p{display:none}
+.billTotals .late,.billRow .late,.billRow .soon{color:var(--peach)}
+.billColumns{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:var(--gap);align-items:start}
+.billRow{padding:13px 0;gap:13px}
+.billRow .itemTitle p{min-width:0}
+.billRow .itemTitle p>span:first-child{flex-shrink:0;font-weight:560;color:var(--secondary)}
+.billRow .itemTitle p>.late:first-child,.billRow .itemTitle p>.soon:first-child{color:var(--peach)}
+.billAmount{font-variant-numeric:tabular-nums;white-space:nowrap}
+.gone{text-decoration:line-through;color:var(--muted)}
+.billActions{display:flex;gap:1px;margin-right:-7px}
+.billActions .iconButton{color:var(--muted)}
+.billActions .iconButton:first-child{color:var(--ok)}
+.billTrial{display:flex;align-items:center;gap:15px}
+.stack>.panel.billTrial{border-color:color-mix(in srgb,var(--peach) 42%,transparent)}
+.billTrial p{color:var(--secondary);margin-top:3px}
+.billShares{display:grid;gap:15px}
+.billShares+.billShares{margin-top:21px;padding-top:17px;border-top:1px solid var(--line)}
+.billShares>div{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:7px 10px;align-items:center;font-size:13px}
+.billShares svg{color:var(--muted)}
+.billShares strong{font-variant-numeric:tabular-nums;font-size:13px}
+.billShares i{grid-column:1/-1;height:8px;width:max(3px,var(--share));border-radius:0 4px 4px 0;background:var(--accent)}
+.billShares>div:hover i{filter:brightness(1.12)}
+.billMonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.billMonth>small{text-align:center;font-size:11px;color:var(--secondary);padding-bottom:4px}
+.billMonth button{display:flex;flex-direction:column;align-items:center;gap:3px;height:42px;padding-top:5px;border-radius:10px;border:1px solid transparent}
+.billMonth button:hover{background:var(--hover)}
+.billMonth button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,transparent);border-color:var(--accent)}
+.billMonth b{font-size:12.5px;font-weight:500;line-height:19px;min-width:22px;text-align:center;border-radius:7px}
+.billMonth [aria-current=date] b{background:var(--accent);color:var(--onAccent);font-weight:620}
+.billMonth span{display:flex;gap:3px;height:7px}
+.billMonth i{width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.billMonth .paid,.billMonth .skipped{background:none;border:1.5px solid var(--ink)}
+.billMonth .skipped{opacity:.55}
+.billDay{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:grid;gap:8px;font-size:13px}
+.billDay strong{font-variant-numeric:tabular-nums;font-size:13px}
+.billPast{padding:10px 0}
+.billPast .iconButton{color:var(--muted);margin-right:-7px}
+.billMore{margin:9px 0 -5px -10px}
+.billIdeas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:620px;margin:-22px auto 30px}
+.billIdeas button{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--wash);border:1px solid var(--line);min-width:0}
+.billIdeas button:hover{background:var(--hover);border-color:var(--lineBold)}
+.billIdeas small{display:block;margin-top:2px;color:var(--secondary)}
+.billPreview{margin:-6px 0 -3px}
+.billPreview strong{color:var(--text);font-size:12px}
+.billExtra{max-width:190px;padding-bottom:12px}
+@media (max-width:1000px){.billColumns{grid-template-columns:minmax(0,1fr)}.billTotals{grid-template-columns:repeat(3,minmax(0,1fr))}.billTotals>.wide{grid-column:1/-1}.slim.billTotals{grid-template-columns:repeat(4,minmax(0,1fr))}.slim.billTotals>.wide{grid-column:auto}.billTotals:not(.slim)>div:nth-child(2){border-left:0;padding-left:0}}

@@ -26,6 +26,8 @@ export type AppAlert = {id:string;kind:string;title:string;body:string;at:string
 export type Clock = {mode:'focus'|'break';seconds:number;remaining:number;end:string|null}
 export type Preset = {id:string; name:string; color:Accent; scheme:string|null; volume:number|null; micMute:true|null; quiet:boolean|null; keepAwake:boolean; brightness?:number|null}
 export type Habit = {id:string;name:string;icon:string;accent:Accent;plans:{from:string;days:number[];target:number}[];log:Record<string,number>;nudge:string|null;archived:boolean}
+export type BillPayment = {due:string;on:string;amount:number;currency:string;skipped:boolean}
+export type Bill = {id:string;name:string;amount:number;currency:string;repeat:'once'|'weekly'|'monthly'|'quarterly'|'yearly';next:string|null;day:number;category:string;accent:Accent;note:string;trial:string|null;remind:number|null;auto:boolean;paused:boolean;history:BillPayment[]|null}
 export type Countdown = {id:string;name:string;seconds:number;remaining:number;end:string|null;repeat:boolean;finished:string|null}
 export type StopClock = {since:string|null;before:number;laps:number[]|null}
 export type Shortcut = {id:string;name:string;target:string;profileId:string|null;icon:string|null}
@@ -34,6 +36,7 @@ export type Workspace = {
   settings:Preferences; reminders:Reminder[]; notes:Note[]; alerts:AppAlert[]; clock:Clock|null
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
   rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null; layouts?:WindowLayout[]; snippets:Snippet[]
+  bills:{items:Bill[];currency:string}
   habits:Habit[]; clocks:{timers:Countdown[];cities:string[];watch:StopClock}
 }
 export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;sleepTimer?:{action:'sleep'|'shutdown';at:string}|null;version:string}
@@ -57,6 +60,7 @@ export type Dialog =
   | {kind:'reminder'; item?:Reminder; title?:string; due?:Date}
   | {kind:'note'; item?:Note}
   | {kind:'habit'; item?:Habit}
+  | {kind:'bill'; item?:Bill; idea?:Partial<Bill>}
   | {kind:'city'}
   | {kind:'snippet'; item?:Snippet}
   | {kind:'device';item:Hardware}

@@ -39,7 +39,7 @@ import {StoragePage} from './Storage'
 import {TidyPage} from './Tidy'
 import {RecorderPage} from './Recorder'
 import {UsagePage} from './Usage'
-import {BillsPage} from './Bills'
+import {BillDialog,BillsPage} from './Bills'
 import './styles.css'
 import './dashboard.css'
 import './views.css'
@@ -157,6 +157,7 @@ const createItems:Command[]=[
  {name:'New reminder',icon:AlarmClock,run:()=>pop({kind:'reminder'}),hint:'Ctrl R'},
  {name:'New note',icon:SquarePen,run:()=>pop({kind:'note'}),hint:'Ctrl N'},
  {name:'New habit',icon:Flame,run:()=>pop({kind:'habit'}),hint:'Habits'},
+ {name:'New bill',icon:Receipt,run:()=>pop({kind:'bill'}),hint:'Bills'},
  {name:'New snippet',icon:TextQuote,run:()=>pop({kind:'snippet'}),hint:'Text tools'},
  {name:'New profile',icon:Gamepad2,run:()=>pop({kind:'preset'}),hint:'Game hub'},
  {name:'New rule',icon:Workflow,run:()=>pop({kind:'rule'}),hint:'Automation'},
@@ -253,6 +254,7 @@ function Overlay(){
   case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title} due={dialog.due}/>
   case 'note':return <NoteDialog item={dialog.item}/>
   case 'habit':return <HabitDialog item={dialog.item}/>
+  case 'bill':return <BillDialog item={dialog.item} idea={dialog.idea}/>
   case 'city':return <CityDialog/>
   case 'snippet':return <SnippetDialog item={dialog.item}/>
   case 'preset':return <PresetDialog item={dialog.item}/>

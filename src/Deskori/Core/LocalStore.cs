@@ -28,7 +28,7 @@ public sealed class LocalStore
             state.Notes is null || state.Presets is null || state.Shortcuts is null ||
             state.Pins is null || state.Sessions is null ||
             state.Rules is null || state.Holds is null || state.Colors is null || state.Layouts is null || state.Snippets is null ||
-            state.Habits is null || state.Clocks is not { Timers: not null, Cities: not null, Watch: not null }) throw new JsonException("Invalid workspace.");
+            state.Habits is null || state.Bills is not { Items: not null } || state.Clocks is not { Timers: not null, Cities: not null, Watch: not null }) throw new JsonException("Invalid workspace.");
         if (state.Version != 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
         return state;
     }
@@ -41,7 +41,7 @@ public sealed class LocalStore
     {
         if (new FileInfo(file).Length > 50_000_000) throw new InvalidDataException("That file is too large to be a Deskori backup.");
         Workspace saved;
-        bool habits, clocks, layouts, snippets; // older backups have none, so what is here now stays
+        bool bills, habits, clocks, layouts, snippets; // older backups have none, so what is here now stays
         // Every property has a default, so check that this really is a backup before replacing anything.
         try
         {
@@ -51,6 +51,7 @@ public sealed class LocalStore
                 !new[] { "settings", "notes", "reminders", "presets" }.All(key => root.TryGetProperty(key, out _)))
                 throw new JsonException();
             habits = root.TryGetProperty("habits", out _);
+            bills = root.TryGetProperty("bills", out _);
             layouts = root.TryGetProperty("layouts", out _);
             snippets = root.TryGetProperty("snippets", out _);
             clocks = root.TryGetProperty("clocks", out _);
@@ -72,6 +73,7 @@ public sealed class LocalStore
             Colors = Clean(saved.Colors, c => c.Length == 7 && c[0] == '#' && c[1..].All(char.IsAsciiHexDigit)),
             Layouts = layouts ? WindowLayouts.Clean(saved.Layouts) : now.Layouts,
             PinNames = saved.PinNames ?? [],
+            Bills = bills ? Bills.Clean(saved.Bills) : now.Bills,
             Habits = habits ? Habits.Clean(saved.Habits, DateTimeOffset.Now) : now.Habits,
             Clocks = now.Clocks with { Cities = clocks ? Clocks.CleanCities(saved.Clocks.Cities) : now.Clocks.Cities },
             Snippets = snippets ? Snippets.Clean(saved.Snippets) : now.Snippets,

@@ -23,7 +23,7 @@ internal sealed partial class MainWindow
         {
             var prior = store.Current;
             var now = DateTimeOffset.Now;
-            var state = Clocks.Tick(Habits.Tick(Scheduler.Tick(prior, now), now), now);
+            var state = Bills.Tick(Clocks.Tick(Habits.Tick(Scheduler.Tick(prior, now), now), now), now);
             if (ReferenceEquals(prior, state)) return;
             Keep(state);
             var known = prior.Alerts.Select(a => a.Id).ToHashSet();
