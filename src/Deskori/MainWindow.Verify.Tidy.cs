@@ -32,6 +32,7 @@ internal sealed partial class MainWindow
             var before = Tree(downloads);
             await t.Open("tidy");
             t.Check(view.AllowExternalDrop, "this page takes dropped files");
+            await Ready("Downloads");
             await Click("Downloads");
             await Ready("Tidy 4 files");
             t.Check(Tree(downloads).SequenceEqual(before), "a preview moves nothing");
