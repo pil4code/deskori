@@ -244,6 +244,7 @@ internal sealed partial class MainWindow
         var map = places.Where(p => p.From != p.To).ToDictionary(p => p.From, p => p.To, StringComparer.OrdinalIgnoreCase);
         renames = [.. renames.Select(f => map.TryGetValue(f.Path, out var now) ? f with { Path = now } : f)];
         pictures = [.. pictures.Select(f => map.TryGetValue(f.Path, out var now) ? f with { Path = now } : f)];
+        FollowShelf(map);
         if (checking != null && map.TryGetValue(checking.Path, out var moved)) checking = checking with { Path = moved };
         taken.Clear();
     }

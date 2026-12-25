@@ -38,6 +38,7 @@ internal sealed partial class MainWindow
         Guard(() => TrendStep(time));
         Guard(() => UsageStep(time));
         Guard(() => StorageStep(time));
+        Guard(() => TidyStep(time));
         if (refreshDevicesAt != 0 && time >= refreshDevicesAt && !readingDevices)
         {
             refreshDevicesAt = 0;

@@ -3,21 +3,24 @@ import type {AppAlert,Audio,Clip,Dialog,Hardware,Host,NowPlaying,Page,StartApp,P
 
 interface WebBridge {
   postMessage(message:unknown):void
+  postMessageWithAdditionalObjects(message:unknown,objects:ArrayLike<unknown>):void
   addEventListener(event:'message', cb:(event:MessageEvent)=>void):void
 }
 const bridge = (window as unknown as {chrome?:{webview?:WebBridge}}).chrome?.webview
 const callbacks = new Map<number, {resolve:(value:unknown)=>void;reject:(e:Error)=>void}>()
 let serial = 0
-export function rpc<T = unknown>(command:string, data:object={}):Promise<T> {
+/** @param files Dropped files. Windows learns where they are, the page never does. */
+export function rpc<T = unknown>(command:string, data:object={}, files?:File[]):Promise<T> {
   return new Promise<T>((resolve, reject)=>{
     if(!bridge) return reject(new Error('Open Deskori.exe to connect to Windows.'))
     const id = ++serial
     const timeout = window.setTimeout(()=>{
       callbacks.delete(id)
       reject(new Error('Windows is taking longer than expected. Try refreshing.'))
-    }, /^files\.(rename|same|pictures|check)\./.test(command) ? 86400000 : ['shortcut.add','backup.save','backup.load','text.qr.save','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle','shots.take','shots.pin.area','shots.recycle','shots.text','net.check','storage.pick','storage.recycle'].includes(command) ? 600000 : 20000)
+    }, /^(files\.(rename|same|pictures|check)|tidy\.(pick|plan|run|undo|rule|shelf))(\.|$)/.test(command) ? 86400000 : ['shortcut.add','backup.save','backup.load','text.qr.save','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle','shots.take','shots.pin.area','shots.recycle','shots.text','net.check','storage.pick','storage.recycle'].includes(command) ? 600000 : 20000)
     callbacks.set(id, {resolve:v=>{clearTimeout(timeout);resolve(v as T)}, reject:e=>{clearTimeout(timeout);reject(e)}})
-    bridge.postMessage({id,command,data})
+    if(files)bridge.postMessageWithAdditionalObjects({id,command,data},files)
+    else bridge.postMessage({id,command,data})
   })
 }
 

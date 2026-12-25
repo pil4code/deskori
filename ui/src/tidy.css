@@ -1,0 +1,57 @@
+/* Tidy up page */
+.tidyPlaces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tidyPlaces button{display:flex;align-items:center;gap:13px;min-width:0;padding:15px 16px;border-radius:14px;background:var(--wash);border:1px solid var(--line)}
+.tidyPlaces button:hover:not(:disabled){background:var(--hover)}
+.tidyPlaces button>svg{color:var(--secondary)}
+.tidyPlaces button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 11%,transparent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.tidyPlaces button[aria-pressed=true]>svg{color:var(--accent)}
+.tidyPlaces strong{display:block}
+.tidyPlaces small{margin-top:2px;color:var(--secondary)}
+.tidyHow{display:flex;align-items:center;flex-wrap:wrap;gap:9px 14px;margin-top:17px;font-size:13px}
+.tidyHow+.setting{margin-top:12px;border-top:1px solid var(--line)}
+.tidyRules{list-style:none;margin:0;padding:0}
+.tidyRules .listRow{padding:11px 0;gap:6px}
+.tidyRules .grow{margin-left:8px}
+.tidyRules+.hint{margin-top:10px}
+.tidyTurn{display:grid;place-items:center;flex-shrink:0;width:24px;height:24px;border-radius:8px;background:var(--hover);color:var(--secondary);font-size:12px;font-weight:580;font-variant-numeric:tabular-nums}
+.tidyGoal{display:flex;align-items:center;gap:6px}
+.tidyChosen{display:flex;align-items:center;gap:11px;padding:10px 10px 10px 14px;border-radius:12px;background:var(--wash);border:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.tidyChosen svg{color:var(--accent)}
+.tidySummary{display:flex;align-items:center;gap:12px 20px;margin-bottom:14px}
+.tidySummary h2{font-size:20px}
+.tidySummary p{margin-top:3px}
+.tidySummary .wrap{justify-content:flex-end}
+.tidyWarn{margin-bottom:12px;background:color-mix(in srgb,var(--peach) 11%,transparent)}
+.tidyWarn>svg{color:var(--peach)}
+.tidyGroups,.tidyFiles{list-style:none;margin:0;padding:0}
+.tidyGroups>li{border-top:1px solid var(--line)}
+.tidyGroup{display:flex;align-items:center;gap:14px}
+.checkCircle[aria-checked=mixed]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);border-color:var(--accent)}
+.tidyFold{display:flex;align-items:center;gap:14px;padding:12px 8px 12px 0;border-radius:10px;min-width:0}
+.tidyFold small{margin-top:2px}
+.tidyFold>svg{transition:transform .2s}
+.tidyFold[aria-expanded=true]>svg{transform:rotate(180deg)}
+.tidyFold:hover>svg{color:var(--text)}
+.tidyFold:focus-visible{outline-offset:-2px}
+.tidySize{width:72px;text-align:right}
+.tidyDate{color:var(--muted)}
+.tidyGroups .out strong,.tidyFiles .out .ellipsis{color:var(--muted)}
+.tidyFiles{margin:0 0 12px 33px;padding:4px 14px;border-radius:13px;background:var(--wash);max-height:340px;overflow:auto}
+.tidyFiles li{display:flex;align-items:center;gap:13px;padding:8px 0;font-size:13px}
+.tidyFiles li+li{border-top:1px solid var(--line)}
+.tidyFiles .checkCircle{width:17px;height:17px}
+.tidyFiles .grow .ellipsis{user-select:text}
+.tidyFiles .more{justify-content:center}
+.tidyBad{margin-top:4px;padding:13px 16px;border-radius:13px;background:color-mix(in srgb,var(--peach) 9%,transparent)}
+.tidyBad p{color:var(--secondary);overflow-wrap:anywhere;margin-top:3px}
+.tidyPreview>.hint{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.tidySuggest .setting{padding:0;min-height:0}
+.tidyDrop .listRow{padding:11px 0;gap:13px}
+.tidyDrop .listRow .iconButton{margin-left:-6px}
+.tidyFoot{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:6px;padding-top:14px;border-top:1px solid var(--line)}
+.tidyFoot .hint{min-width:220px}
+.tidyOver{position:fixed;inset:14px;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:24px;border:2px dashed var(--accent);background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(7px);pointer-events:none;animation:arrive .15s ease-out}
+.tidyOver svg{color:var(--accent)}
+.tidyOver strong{font-size:18px;font-weight:620;letter-spacing:-.03em}
+@media (max-width:1180px){.tidyDrop .tidySummary{flex-wrap:wrap}.tidyDrop .tidySummary .grow{flex-basis:100%}.tidyDrop .tidySummary .wrap{justify-content:flex-start}}
+@media (max-width:920px){.tidyPlaces{gap:9px}.tidyPlaces button{padding:12px;gap:10px}.tidyDate{display:none}.tidyFiles{margin-left:0}.tidySize{width:62px}}

@@ -36,7 +36,7 @@ import {CityDialog,ClockPage} from './Clock'
 import {calculate,convert,lengthText,parseReminder,parseTimer} from './smart'
 import {TaskDialog,TasksPage} from './Tasks'
 import {StoragePage} from './Storage'
-import {TidyPage} from './Tidy'
+import {TidyPage,TidyRuleDialog} from './Tidy'
 import {RecorderPage} from './Recorder'
 import {UsagePage} from './Usage'
 import {BillsPage} from './Bills'
@@ -257,6 +257,7 @@ function Overlay(){
   case 'habit':return <HabitDialog item={dialog.item}/>
   case 'city':return <CityDialog/>
   case 'snippet':return <SnippetDialog item={dialog.item}/>
+  case 'tidyRule':return <TidyRuleDialog item={dialog.item}/>
   case 'preset':return <PresetDialog item={dialog.item}/>
   case 'restore':return <RestoreDialog/>
   case 'steam':return <SteamDialog/>

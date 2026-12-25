@@ -28,7 +28,7 @@ public sealed class LocalStore
             state.Notes is null || state.Presets is null || state.Shortcuts is null ||
             state.Pins is null || state.Sessions is null ||
             state.Rules is null || state.Holds is null || state.Colors is null || state.Layouts is null || state.Snippets is null ||
-            state.Tasks is not { Items: not null } ||
+            state.Tasks is not { Items: not null } || state.Tidy is not { Rules: not null, Shelf: not null } ||
             state.Habits is null || state.Clocks is not { Timers: not null, Cities: not null, Watch: not null }) throw new JsonException("Invalid workspace.");
         if (state.Version != 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
         return state;
@@ -37,14 +37,14 @@ public sealed class LocalStore
     /// <summary>Screen time stays out of backups, so its notices with app names do too.</summary>
     public static void Export(Workspace value, string file) =>
         WriteWhole(file, JsonSerializer.Serialize(value with { Active = null, Holds = [], Clock = null, Dimmed = null, Clocks = new() { Cities = value.Clocks.Cities },
-            Alerts = [.. value.Alerts.Where(a => a.Kind != "usage")] }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
+            Tidy = value.Tidy with { Shelf = [], Suggested = null }, Alerts = [.. value.Alerts.Where(a => a.Kind != "usage")] }, new JsonSerializerOptions(Workspace.Json) { WriteIndented = true }));
 
     /// <summary>Reads a backup and checks every part. What is running right now stays as it is.</summary>
     public static Workspace Import(string file, Workspace now)
     {
         if (new FileInfo(file).Length > 50_000_000) throw new InvalidDataException("That file is too large to be a Deskori backup.");
         Workspace saved;
-        bool habits, tasks, clocks, layouts, snippets; // older backups have none, so what is here now stays
+        bool habits, tasks, clocks, layouts, snippets, tidy; // older backups have none, so what is here now stays
         // Every property has a default, so check that this really is a backup before replacing anything.
         try
         {
@@ -58,6 +58,7 @@ public sealed class LocalStore
             layouts = root.TryGetProperty("layouts", out _);
             snippets = root.TryGetProperty("snippets", out _);
             clocks = root.TryGetProperty("clocks", out _);
+            tidy = root.TryGetProperty("tidy", out _);
         }
         catch (JsonException) { throw new InvalidDataException("That file is not a Deskori backup."); }
         try { saved = Read(file); }
@@ -80,6 +81,7 @@ public sealed class LocalStore
             Tasks = tasks ? Tasks.Clean(saved.Tasks) : now.Tasks,
             Clocks = now.Clocks with { Cities = clocks ? Clocks.CleanCities(saved.Clocks.Cities) : now.Clocks.Cities },
             Snippets = snippets ? Snippets.Clean(saved.Snippets) : now.Snippets,
+            Tidy = tidy ? Tidy.Clean(saved.Tidy) with { Shelf = now.Tidy.Shelf, Suggested = now.Tidy.Suggested } : now.Tidy, // the shelf is not in backups
             Active = now.Active, Holds = now.Holds, Clock = now.Clock, Dimmed = now.Dimmed
         };
         // The profile in use must stay available so it can be restored.
