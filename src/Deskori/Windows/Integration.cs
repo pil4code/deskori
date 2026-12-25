@@ -54,17 +54,17 @@ internal static class Integration
     public static void OpenFolder(string path) => Shell(Explorer, $"\"{path}\"");
     public static void RevealFile(string path)
     {
-        if (!File.Exists(path)) throw new InvalidOperationException("That file has moved or was deleted.");
+        if (!Path.Exists(path)) throw new InvalidOperationException("That item has moved or was deleted.");
         Shell(Explorer, $"/select,\"{path}\"");
     }
     public static void Recycle(string path)
     {
-        if (!File.Exists(path)) throw new InvalidOperationException("That file has moved or was deleted.");
+        if (!Path.Exists(path)) throw new InvalidOperationException("That item has moved or was deleted.");
         if (new DriveInfo(Path.GetPathRoot(path)!).DriveType != DriveType.Fixed)
-            throw new InvalidOperationException("This drive has no Recycle Bin. Open the folder to delete the file yourself.");
+            throw new InvalidOperationException("This drive has no Recycle Bin. Remove it in File Explorer yourself.");
         var job = new FileJob { Operation = 3, From = path + "\0\0", Flags = 0x40 | 0x10 | 0x4000 }; // undo, no prompt, but still warn before a permanent delete
-        if (SHFileOperationW(ref job) != 0 || job.Aborted != 0 || File.Exists(path))
-            throw new InvalidOperationException("Windows did not move that file to the Recycle Bin.");
+        if (SHFileOperationW(ref job) != 0 || job.Aborted != 0 || Path.Exists(path))
+            throw new InvalidOperationException("Windows did not move it to the Recycle Bin. Something in it may be open in another app.");
     }
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private struct FileJob

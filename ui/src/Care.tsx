@@ -74,14 +74,15 @@ function LargeFiles(){
      <IconButton icon={Trash2} className="dangerHover" label={'Move '+name(f.path)+' to Recycle Bin'} onClick={()=>confirmAction('Move to Recycle Bin?',name(f.path)+' ('+capacity(f.size)+'). Only remove files you recognize. Apps and games can stop working without theirs. In a synced folder it is also removed from your other devices.','Move to Recycle Bin',async()=>{setFiles(await rpc<BigFile[]>('care.recycle',{id:f.path}));toast('Moved to Recycle Bin')},true)}/></div>):<Empty compact icon={ShieldCheck} title="No files over 50 MB here"/>}
  </section>
 }
-function Installed(){
+/** Also shown on the Storage map page. */
+export function Installed(){
  const {data,load,error}=useLoad<InstalledApp[]>('care.installed')
  const [query,setQuery]=useState(''),[order,setOrder]=useState<'name'|'size'>('size'),[all,setAll]=useState(false)
  const q=query.trim().toLowerCase()
  const list=(data??[]).filter(a=>(a.name+' '+a.publisher).toLowerCase().includes(q)).sort((a,b)=>order==='size'?b.size-a.size:a.name.localeCompare(b.name))
  const shown=all||q?list:list.slice(0,30)
  return <section className="panel">
-   <PanelTitle title="Installed apps" icon={PackageOpen}><Tool tool="apps">Uninstall apps</Tool></PanelTitle>
+   <PanelTitle title="Installed apps" icon={PackageOpen}><Tool tool="apps">Uninstall in Windows</Tool></PanelTitle>
    <div className="toolbar"><SearchBox placeholder="Find an installed app" value={query} set={setQuery}/><Segments label="Sort apps by" value={order} set={setOrder} items={[['size','Size'],['name','Name']]}/></div>
    {error?<Failed error={error} retry={load}/>:!data?<Loading/>:shown.map(a=><div className="listRow" key={a.name+a.version}><div className="grow"><h3 className="ellipsis">{a.name}</h3><p className="ellipsis">{[a.publisher,a.version].filter(Boolean).join(' · ')||'Unknown publisher'}</p></div><span className="amount">{a.size?capacity(a.size):'—'}</span></div>)}
    {data&&!list.length&&<Empty compact icon={PackageOpen} title="No matching apps"/>}
