@@ -369,7 +369,7 @@ internal sealed partial class MainWindow
     // Three modifiers keep these clear of AltGr letters on European keyboards.
     private static readonly Dictionary<string, (int Id, Keys Key)> Shortcuts = new()
     {
-        ["clipboard"] = (1281, Keys.V), ["capture"] = (1282, Keys.S), ["color"] = (1283, Keys.C), ["mic"] = (1284, Keys.M), ["text"] = (1285, Keys.T),
+        ["clipboard"] = (1281, Keys.V), ["capture"] = (1282, Keys.S), ["color"] = (1283, Keys.C), ["mic"] = (1284, Keys.M), ["text"] = (1285, Keys.T), ["record"] = (1286, Keys.R),
         ["winLeft"] = (1291, Keys.Left), ["winRight"] = (1292, Keys.Right), ["winFull"] = (1293, Keys.Up), ["winCenter"] = (1294, Keys.Down)
     };
     private readonly HashSet<string> registered = [];
@@ -409,6 +409,7 @@ internal sealed partial class MainWindow
                 case "capture": await CaptureScreen(false); break;
                 case "color": await PickColor(); break;
                 case "text": await CopyText(); break;
+                case "record": if (tape != null) StopTape(); else Go("recorder"); break;
                 case "winLeft": await PlaceActive("left"); break;
                 case "winRight": await PlaceActive("right"); break;
                 case "winFull": await PlaceActive("full"); break;

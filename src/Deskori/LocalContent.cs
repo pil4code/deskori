@@ -8,13 +8,18 @@ internal static class LocalContent
     public const string Start = "https://deskori.invalid/index.html";
     public const string Panel = Start + "#panel";
     private const string Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-        "font-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; frame-ancestors 'none'; " +
+        "font-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'none'; frame-src 'none'; frame-ancestors 'none'; " +
         "base-uri 'none'; form-action 'none'; object-src 'none'";
 
     public static bool IsHome(string? location) => location is Start or Panel;
 
+    /// <summary>A file for the page, or the part of it that a player asked for.</summary>
+    /// <param name="Total">The length of the whole file when this is only a part.</param>
+    public sealed record Piece(byte[] Data, string Kind, long From = 0, long? Total = null);
+
     /// <param name="pictures">Finds the capture behind /shots/kind/name, or null when the page may not have it.</param>
-    public static void Install(CoreWebView2 web, Func<string, Task<(byte[] Data, string Kind)?>>? pictures = null)
+    /// <param name="recordings">The same for /recordings/kind/name, with the part a player asked for.</param>
+    public static void Install(CoreWebView2 web, Func<string, Task<(byte[] Data, string Kind)?>>? pictures = null, Func<string, string?, Task<Piece?>>? recordings = null)
     {
         var settings = web.Settings;
         settings.IsNonClientRegionSupportEnabled = true;
@@ -46,6 +51,11 @@ internal static class LocalContent
                 _ = Send(web, e, pictures(uri.AbsolutePath[7..]));
                 return;
             }
+            if (own && recordings != null && uri.AbsolutePath.StartsWith("/recordings/", StringComparison.Ordinal))
+            {
+                _ = Send(web, e, recordings(uri.AbsolutePath[12..], e.Request.Headers.Contains("Range") ? e.Request.Headers.GetHeader("Range") : null));
+                return;
+            }
             if (own)
                 file = Assembly.GetExecutingAssembly().GetManifestResourceStream(key);
             var mime = Path.GetExtension(key) switch
@@ -64,15 +74,18 @@ internal static class LocalContent
         };
     }
 
-    private static async Task Send(CoreWebView2 web, CoreWebView2WebResourceRequestedEventArgs e, Task<(byte[] Data, string Kind)?> reading)
+    private static async Task Send(CoreWebView2 web, CoreWebView2WebResourceRequestedEventArgs e, Task<(byte[] Data, string Kind)?> reading) =>
+        await Send(web, e, reading.ContinueWith(r => r.Result is { } whole ? new Piece(whole.Data, whole.Kind) : null, TaskScheduler.Default));
+    private static async Task Send(CoreWebView2 web, CoreWebView2WebResourceRequestedEventArgs e, Task<Piece?> reading)
     {
         var wait = e.GetDeferral();
         try
         {
             var found = await reading;
-            e.Response = found is not { } picture ? web.Environment.CreateWebResourceResponse(null, 404, "Missing", "")
-                : web.Environment.CreateWebResourceResponse(new MemoryStream(picture.Data), 200, "OK",
-                    $"Content-Type: {picture.Kind}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nContent-Security-Policy: {Policy}");
+            e.Response = found == null ? web.Environment.CreateWebResourceResponse(null, 404, "Missing", "")
+                : web.Environment.CreateWebResourceResponse(new MemoryStream(found.Data), found.Total == null ? 200 : 206, found.Total == null ? "OK" : "Partial Content",
+                    (found.Total is { } total ? $"Accept-Ranges: bytes\r\nContent-Length: {found.Data.Length}\r\nContent-Range: bytes {found.From}-{found.From + found.Data.Length - 1}/{total}\r\n" : "") +
+                    $"Content-Type: {found.Kind}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nContent-Security-Policy: {Policy}");
             wait.Complete();
         }
         catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException) { System.Diagnostics.Debug.WriteLine(error); } // the page closed meanwhile

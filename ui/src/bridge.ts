@@ -1,5 +1,5 @@
 import {useSyncExternalStore} from 'react'
-import type {AppAlert,Audio,Clip,Dialog,Hardware,Host,NowPlaying,Page,StartApp,Preferences,Runtime,Sample,Task,Widget,Workspace} from './types'
+import type {AppAlert,Audio,Clip,Dialog,Hardware,Host,NowPlaying,Page,StartApp,Preferences,Runtime,Sample,Tape,Task,Widget,Workspace} from './types'
 
 interface WebBridge {
   postMessage(message:unknown):void
@@ -17,7 +17,7 @@ export function rpc<T = unknown>(command:string, data:object={}, files?:File[]):
     const timeout = window.setTimeout(()=>{
       callbacks.delete(id)
       reject(new Error('Windows is taking longer than expected. Try refreshing.'))
-    }, /^(files\.(rename|same|pictures|check)|tidy\.(pick|plan|run|undo|rule|shelf))(\.|$)/.test(command) ? 86400000 : ['shortcut.add','backup.save','backup.load','text.qr.save','bills.export','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle','shots.take','shots.pin.area','shots.recycle','shots.text','net.check','storage.pick','storage.recycle'].includes(command) ? 600000 : 20000)
+    }, /^(files\.(rename|same|pictures|check)|tidy\.(pick|plan|run|undo|rule|shelf))(\.|$)/.test(command) ? 86400000 : ['shortcut.add','backup.save','backup.load','text.qr.save','bills.export','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle','shots.take','shots.pin.area','shots.recycle','shots.text','net.check','storage.pick','storage.recycle','recorder.start','recorder.stop','recorder.recycle','recorder.leftovers'].includes(command) ? 600000 : 20000)
     callbacks.set(id, {resolve:v=>{clearTimeout(timeout);resolve(v as T)}, reject:e=>{clearTimeout(timeout);reject(e)}})
     if(files)bridge.postMessageWithAdditionalObjects({id,command,data},files)
     else bridge.postMessage({id,command,data})
@@ -28,7 +28,7 @@ type Toast = {id:number;message:string;detail?:string;error?:boolean;target?:Pag
 type Store = {
   state:Workspace;runtime:Runtime;page:Page;dialog:Dialog|null; dialogId:number; toast:Toast|null
   info:Host|null;audio:Audio|null;devices:Hardware[]|null;sample:Sample|null;history:Sample[]
-  clips:Clip[];media:NowPlaying|null;apps:StartApp[]|null;displayRevision:number;shotsRevision:number;asking:boolean
+  clips:Clip[];media:NowPlaying|null;tape:Tape|null;apps:StartApp[]|null;displayRevision:number;shotsRevision:number;asking:boolean
   processes:Task[]|null;collapsed:boolean;widgets:Widget[];loaded:boolean;problem:string
 }
 export const allWidgets:Widget[] = ['metrics','media','sound','focus','controls','reminders','habits','tasks','pins']
@@ -42,7 +42,7 @@ function visibleWidgets(saved?:string[]|null){
 }
 let current:Store = {
   state:{} as Workspace, runtime:{awake:false,startup:false,maximized:false,packaged:false,version:'0.1.0'},
-  page:'home',dialog:null,dialogId:0,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,apps:null,displayRevision:0,shotsRevision:0,asking:false,
+  page:'home',dialog:null,dialogId:0,toast:null,info:null,audio:null,devices:null,sample:null,history:[],processes:null,clips:[],media:null,tape:null,apps:null,displayRevision:0,shotsRevision:0,asking:false,
   collapsed:localStorage.getItem('compact')==='yes',widgets:visibleWidgets(),loaded:false,problem:''
 }
 
@@ -130,6 +130,8 @@ export function init(){
       case 'shots':update({shotsRevision:current.shotsRevision+1});break
       case 'banner':{ if(isPanel)break; const a=data as AppAlert;toast(a.title,a.body,false,'alerts');break }
       case 'storage':window.dispatchEvent(new CustomEvent('storagemap',{detail:data}));break
+      case 'recorder':update({tape:data});break
+      case 'recordings':case 'recorderLevel':case 'recorderDone':window.dispatchEvent(new CustomEvent(type,{detail:data}));break
       case 'files':window.dispatchEvent(new CustomEvent('files',{detail:data}));break
       case 'error':toast(data,undefined,true);break
       case 'navigate':

@@ -7,9 +7,9 @@ internal sealed class CountdownNotice : Form
 {
     private readonly Label number = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter };
 
-    public CountdownNotice(int seconds, Icon? icon, Action cancel)
+    public CountdownNotice(int seconds, Icon? icon, Action cancel, string text = "Screenshot soon")
     {
-        Text = "Deskori screenshot";
+        Text = "Deskori countdown";
         AccessibleRole = AccessibleRole.Alert;
         Icon = icon;
         AutoScaleMode = AutoScaleMode.None;
@@ -27,7 +27,7 @@ internal sealed class CountdownNotice : Form
         number.Font = new Font("Segoe UI Semibold", 17);
         number.ForeColor = Color.FromArgb(175, 161, 255);
         number.Bounds = new(S(8), 0, S(52), S(60));
-        var label = new Label { Text = "Screenshot soon", TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9.5f), Bounds = new(S(60), 0, S(120), S(60)) };
+        var label = new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9.5f), Bounds = new(S(60), 0, S(120), S(60)) };
         var button = new Button
         {
             Text = "Cancel", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(58, 59, 74), Font = new Font("Segoe UI Semibold", 9),

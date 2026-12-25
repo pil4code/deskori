@@ -28,7 +28,7 @@ public sealed class LocalStore
             state.Notes is null || state.Presets is null || state.Shortcuts is null ||
             state.Pins is null || state.Sessions is null ||
             state.Rules is null || state.Holds is null || state.Colors is null || state.Layouts is null || state.Snippets is null ||
-            state.Tasks is not { Items: not null } || state.Bills is not { Items: not null } || state.Stickies is null || state.Tidy is not { Rules: not null, Shelf: not null } ||
+            state.Tasks is not { Items: not null } || state.Bills is not { Items: not null } || state.Stickies is null || state.Recorder is null || state.Tidy is not { Rules: not null, Shelf: not null } ||
             state.Habits is null || state.Clocks is not { Timers: not null, Cities: not null, Watch: not null }) throw new JsonException("Invalid workspace.");
         if (state.Version != 1) throw new InvalidDataException("This workspace needs a newer Deskori version.");
         return state;
@@ -84,6 +84,7 @@ public sealed class LocalStore
             Clocks = now.Clocks with { Cities = clocks ? Clocks.CleanCities(saved.Clocks.Cities) : now.Clocks.Cities },
             Snippets = snippets ? Snippets.Clean(saved.Snippets) : now.Snippets,
             Tidy = tidy ? Tidy.Restore(saved.Tidy, now.Tidy) : now.Tidy,
+            Recorder = now.Recorder, // a file never switches a microphone on
             Active = now.Active, Holds = now.Holds, Clock = now.Clock, Dimmed = now.Dimmed
         };
         saved = saved with { Stickies = Stickies.Keep(now.Stickies, saved.Notes) };
