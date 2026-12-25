@@ -94,6 +94,7 @@ internal sealed partial class MainWindow : Form
                 refreshDevicesAt = 1; // device rules work even before the page has loaded
             }
 
+            SyncStickies();
             tick.Start();
             await OpenPage();
 #if DEBUG
@@ -324,6 +325,7 @@ internal sealed partial class MainWindow : Form
             return;
         }
         quitting = leaving;
+        FlushStickies();
         // Windows can still cancel a shutdown after asking, so only save here and keep running.
         if (!verify) trends.Saver()();
         SaveUsage();
@@ -335,6 +337,7 @@ internal sealed partial class MainWindow : Form
     {
         if (modeTrial != null) try { RevertMode(); } catch (InvalidOperationException) { }
         UndoBeforeQuit();
+        EndStickies();
         store.Save();
         quitting = true;
         ready = false;

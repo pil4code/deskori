@@ -1,6 +1,6 @@
-import {useRef,useState,type KeyboardEvent} from 'react'
-import {AlarmClockPlus,Check,Copy,ListChecks,NotebookPen,Pin,PinOff,Plus,Trash2} from 'lucide-react'
-import {act,confirmAction,copy,pop,rpc,toast,useHub} from './bridge'
+import {useEffect,useRef,useState,type KeyboardEvent} from 'react'
+import {AlarmClockPlus,Check,Copy,ListChecks,NotebookPen,Pin,PinOff,Plus,StickyNote,Trash2} from 'lucide-react'
+import {act,confirmAction,copy,pop,rpc,snapshot,toast,useHub} from './bridge'
 import {when} from './format'
 import {Button,Empty,Form,IconButton,Modal,PageTitle,SearchBox,Toggle} from './shared'
 import type {Note} from './types'
@@ -28,6 +28,9 @@ function NoteBody({note}:{note:Note}){
 export function NoteDialog({item}:{item?:Note}){
  const [title,setTitle]=useState(item?.title||''),[body,setBody]=useState(item?.body||''),[pinned,setPinned]=useState(item?.pinned??false)
  const area=useRef<HTMLTextAreaElement>(null)
+ // The same note can be open on the desktop. Its typing shows up here until something is typed here as well.
+ const [seen,setSeen]=useState(item?.body??''),live=useHub().state.notes.find(n=>n.id===item?.id)?.body??seen,newer=live!==seen&&body!==seen&&live!==body
+ useEffect(()=>{if(live!==seen&&(body===seen||body===live)){setSeen(live);setBody(live)}},[live,seen,body])
  /** Types into the field like a person would, so Ctrl+Z still works. */
  function write(from:number,to:number,text:string){
    const a=area.current!
@@ -48,20 +51,22 @@ export function NoteDialog({item}:{item?:Note}){
    else write(at,at,'\n- [ ] ')
  }
  async function save(){
-   await rpc('note.save',{id:item?.id,title,body,pinned})
-   toast('Note saved')
+   const kept=newer&&!!live.trim()&&!body.includes(live),before=snapshot().state.notes.length
+   await rpc('note.save',{id:item?.id,title,body,pinned,...(item?{base:seen}:{})})
+   toast('Note saved',kept||item&&snapshot().state.notes.length>before?'The text from the desktop is now a note of its own.':undefined)
  }
  return <Modal title={item?'Edit note':'New note'} wide>
    <Form submit="Save note" onSave={save}>
     <input data-focus aria-label="Note title" placeholder="Title" maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} className="noteTitleInput"/>
     <textarea ref={area} onKeyDown={key} aria-label="Note text" placeholder="Write something…" value={body} maxLength={30000} onChange={e=>setBody(e.target.value)} rows={10}/>
+    {newer&&<p className="hint" role="status">This note was also changed on the desktop. If you save, your text here stays in the note and the other text becomes a note of its own.</p>}
     <div className="row"><Button small icon={ListChecks} onClick={list}>Checklist</Button></div>
     <Toggle label="Pin to top" value={pinned} onChange={setPinned} icon={Pin}/>
    </Form>
  </Modal>
 }
 export function NotesPage(){
- const {state:{notes,settings}}=useHub()
+ const {state:{notes,settings,stickies=[]}}=useHub()
  const [query,set]=useState('')
  const list=notes.filter(n=>(n.title+' '+n.body).toLowerCase().includes(query.toLowerCase().trim())).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Date.parse(b.updated)-Date.parse(a.updated))
  const add=()=>pop({kind:'note'})
@@ -75,6 +80,7 @@ export function NotesPage(){
        <IconButton icon={n.pinned?PinOff:Pin} label={n.pinned?'Unpin note':'Pin note'} onClick={()=>act('note.pin',{id:n.id})}/>
        <IconButton icon={Copy} label="Copy note" onClick={()=>copy([n.title,n.body].filter(Boolean).join('\n'))}/>
        <IconButton icon={AlarmClockPlus} label="Turn into a reminder" onClick={()=>pop({kind:'reminder',title:(n.title||n.body.replace(/^- \[[ xX]\] /gm,'').split('\n').find(l=>l.trim())||'').slice(0,160)})}/>
+       <IconButton icon={StickyNote} className={stickies.some(k=>k.id===n.id)?'onDesktop':''} aria-pressed={stickies.some(k=>k.id===n.id)} label={stickies.some(k=>k.id===n.id)?'Take off the desktop':'Put on desktop'} onClick={()=>stickies.some(k=>k.id===n.id)?act('sticky.close',{id:n.id}):act('sticky.open',{id:n.id})}/>
        <span className="grow"/>
        <IconButton icon={Trash2} className="dangerHover" label="Delete note" onClick={()=>confirmAction('Delete this note?',n.title||'This note will be removed.','Delete',()=>rpc('note.delete',{id:n.id}),true)}/>
      </div>

@@ -17,7 +17,7 @@ export function rpc<T = unknown>(command:string, data:object={}, files?:File[]):
     const timeout = window.setTimeout(()=>{
       callbacks.delete(id)
       reject(new Error('Windows is taking longer than expected. Try refreshing.'))
-    }, /^(files\.(rename|same|pictures|check)|tidy\.(pick|plan|run|undo|rule|shelf))(\.|$)/.test(command) ? 86400000 : ['shortcut.add','backup.save','backup.load','text.qr.save','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle','shots.take','shots.pin.area','shots.recycle','shots.text','net.check','storage.pick','storage.recycle'].includes(command) ? 600000 : 20000)
+    }, /^(files\.(rename|same|pictures|check)|tidy\.(pick|plan|run|undo|rule|shelf))(\.|$)/.test(command) ? 86400000 : ['shortcut.add','backup.save','backup.load','text.qr.save','bills.export','properties','inbox.request','care.large','care.clean','care.scan','capture.area','capture.text','color.pick','shortcut.launch','apps.launch','care.recycle','shots.take','shots.pin.area','shots.recycle','shots.text','net.check','storage.pick','storage.recycle'].includes(command) ? 600000 : 20000)
     callbacks.set(id, {resolve:v=>{clearTimeout(timeout);resolve(v as T)}, reject:e=>{clearTimeout(timeout);reject(e)}})
     if(files)bridge.postMessageWithAdditionalObjects({id,command,data},files)
     else bridge.postMessage({id,command,data})

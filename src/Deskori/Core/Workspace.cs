@@ -42,6 +42,7 @@ public record Workspace
     public Preferences Settings { get; init; } = new();
     public Reminder[] Reminders { get; init; } = [];
     public Note[] Notes { get; init; } = [];
+    public Sticky[] Stickies { get; init; } = [];
     public Alert[] Alerts { get; init; } = [];
     public FocusClock? Clock { get; init; }
     public Session[] Sessions { get; init; } = [];
@@ -60,6 +61,7 @@ public record Workspace
     public Habit[] Habits { get; init; } = [];
     public TaskBook Tasks { get; init; } = new();
     public ClockSet Clocks { get; init; } = new();
+    public BillBook Bills { get; init; } = new();
     public Snippet[] Snippets { get; init; } = [];
     public TidySet Tidy { get; init; } = new();
     public RestorePoint? Active { get; init; }

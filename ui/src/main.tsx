@@ -39,7 +39,7 @@ import {StoragePage} from './Storage'
 import {TidyPage,TidyRuleDialog} from './Tidy'
 import {RecorderPage} from './Recorder'
 import {UsagePage} from './Usage'
-import {BillsPage} from './Bills'
+import {BillDialog,BillsPage} from './Bills'
 import './styles.css'
 import './dashboard.css'
 import './views.css'
@@ -70,7 +70,7 @@ const groups:{name:string;routes:Route[]}[]=[
  {name:'Personal',routes:[
   {key:'tasks',label:'Tasks',icon:CircleCheckBig,view:TasksPage,keywords:'to-do list today plan day projects due agenda'},
   {key:'reminders',label:'Reminders',icon:ListChecks,view:RemindersPage,keywords:'schedule to-do tasks calendar month'},
-  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list'},
+  {key:'notes',label:'Notes',icon:NotebookPen,view:NotesPage,keywords:'memo notebook checklist list sticky desktop'},
   {key:'habits',label:'Habits',icon:Flame,view:HabitsPage,keywords:'streak daily routine goals track'},
   {key:'focus',label:'Focus timer',icon:Timer,view:FocusPage,keywords:'pomodoro break productivity'},
   {key:'clock',label:'Clock',icon:Clock3,view:ClockPage,keywords:'stopwatch countdown timer world clock time zone'},
@@ -158,6 +158,7 @@ const createItems:Command[]=[
  {name:'New note',icon:SquarePen,run:()=>pop({kind:'note'}),hint:'Ctrl N'},
  {name:'New task',icon:CircleCheckBig,run:()=>pop({kind:'task'}),hint:'Tasks',keywords:'to-do'},
  {name:'New habit',icon:Flame,run:()=>pop({kind:'habit'}),hint:'Habits'},
+ {name:'New bill',icon:Receipt,run:()=>pop({kind:'bill'}),hint:'Bills'},
  {name:'New snippet',icon:TextQuote,run:()=>pop({kind:'snippet'}),hint:'Text tools'},
  {name:'New profile',icon:Gamepad2,run:()=>pop({kind:'preset'}),hint:'Game hub'},
  {name:'New rule',icon:Workflow,run:()=>pop({kind:'rule'}),hint:'Automation'},
@@ -255,6 +256,7 @@ function Overlay(){
   case 'note':return <NoteDialog item={dialog.item}/>
   case 'task':return <TaskDialog item={dialog.item} today={dialog.today}/>
   case 'habit':return <HabitDialog item={dialog.item}/>
+  case 'bill':return <BillDialog item={dialog.item} idea={dialog.idea}/>
   case 'city':return <CityDialog/>
   case 'snippet':return <SnippetDialog item={dialog.item}/>
   case 'tidyRule':return <TidyRuleDialog item={dialog.item}/>

@@ -40,11 +40,23 @@ export async function start(page: Page, hash='') {
      return {timers:[{id:'t1',name:'Tea',seconds:600,remaining:600,end:at(7),repeat:false,finished:null},{id:'t2',name:'Stretch',seconds:3600,remaining:3600,end:at(65),repeat:true,finished:null},{id:'t3',name:'Pasta',seconds:540,remaining:200,end:null,repeat:false,finished:null},{id:'t4',name:'',seconds:300,remaining:300,end:null,repeat:false,finished:at(-12)}],
        cities:['London','Tokyo','New York'],watch:{since:null,before:204380,laps:[61200,118900,204380]}}
    }
+   function sampleBills(){
+     const bill=(id:string,name:string,amount:number,repeat:string,next:string|null,category:string,accent:string,more:object={})=>({id,name,amount,currency:'EUR',repeat,next,day:next?+next.slice(8):1,category,accent,note:'',trial:null,remind:null,auto:true,paused:false,history:[],...more})
+     const paid=(amount:number,...days:string[])=>({history:days.map(due=>({due,on:due,amount,currency:'EUR',skipped:false}))})
+     return {currency:'EUR',items:[bill('b1','Rent',890,'monthly','2026-10-01','home','peach',{auto:false,...paid(890,'2026-08-01','2026-09-01')}),bill('b2','Music streaming',10.99,'monthly','2026-09-12','entertainment','pink',paid(10.99,'2026-07-12','2026-08-12')),
+       bill('b3','Photo editor',7.5,'monthly','2026-09-14','software','iris',{trial:'2026-09-13',remind:3}),bill('b4','Swimming class',14,'weekly','2026-09-10','health','aqua',paid(14,'2026-08-27','2026-09-03')),bill('b5','Water',61.2,'quarterly','2026-09-07','utilities','blue',{auto:false}),
+       bill('b6','Car insurance for the small red one with a rather long name',412,'yearly','2027-02-28','insurance','aqua',{day:28}),bill('b7','Magazine from abroad',1200,'monthly','2026-09-30','learning','iris',{currency:'JPY'}),bill('b8','Language course',19,'monthly','2026-09-20','learning','iris',{paused:true}),bill('b9','New passport',70,'once',null,'other','iris',paid(70,'2026-09-02'))]}
+   }
+   function billView(data:any,book:any){
+     const day=(d:number)=>data.year+'-'+String(data.month).padStart(2,'0')+'-'+String(d).padStart(2,'0'),one=(id:string,d:number,state:string,amount:number,currency='EUR')=>({id,date:day(d),state,amount,currency})
+     return {today:'2026-09-09',currencies:['EUR','JPY','KWD','USD'],currency:book.currency||'EUR',days:[one('b1',1,'paid',890),one('b9',2,'paid',70),one('b4',3,'paid',14),one('b5',7,'late',61.2),one('b4',10,'due',14),one('b2',12,'due',10.99),one('b3',14,'due',7.5),one('b4',17,'due',14),one('b4',24,'due',14),one('b7',30,'due',1200,'JPY')],
+       totals:book.items.length?[{currency:'EUR',month:1095.69,paid:974,left:121.69,late:0,perMonth:1023.89,perYear:12286.68,categories:[{category:'home',amount:890},{category:'health',amount:60.67},{category:'insurance',amount:34.33},{category:'utilities',amount:20.4},{category:'entertainment',amount:10.99},{category:'software',amount:7.5}]},{currency:'JPY',month:1200,paid:0,left:1200,late:0,perMonth:1200,perYear:14400,categories:[{category:'learning',amount:1200}]}]:[]}
+   }
    const workspace:any={
      settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,clipboardImages:false,hotkeys:[]},
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
      layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],
-     habits:sampleHabits(),tasks:{items:sampleTasks()},clocks:sampleClocks(),
+     bills:sampleBills(),habits:sampleHabits(),tasks:{items:sampleTasks()},clocks:sampleClocks(),
      snippets:[{id:'s1',name:'Meeting follow-up',text:'Hello,\n\nthank you for the call on {date}. Here is a short summary of what we agreed.',group:'Work',pinned:true},{id:'s2',name:'Support reply',text:'Hi {clipboard}, we are looking into it and will write back soon.',group:'Work',pinned:false},{id:'s3',name:'Home address',text:'12 Example Street\nSampletown',group:'',pinned:false}],
      tidy:{suggest:false,most:50,rules:[{id:'t1',when:'name',value:'invoice',to:'Invoices',folder:null,enabled:true},{id:'t2',when:'ending',value:'jpg, png',to:'',folder:'E:\\Photos\\Unsorted',enabled:true},{id:'t3',when:'older',value:'90',to:'Old files',folder:null,enabled:false}]},
      rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
@@ -129,6 +141,7 @@ export async function start(page: Page, hash='') {
           result={plan:'p1',folder:'C:\\Users\\Me\\'+(data.place==='desktop'?'Desktop':'Downloads'),desktop:data.place==='desktop',app:false,stay:0,left:{folders:3,hidden:2,unfinished:1,busy:1,shortcuts:0,online:0,links:0,more:0},folders:folders.map(name=>({name,inside:true})),
            rows:names.map(([name,to,size,as,problem],id)=>({id,name,to:folders.indexOf(to),as:as??null,size,modified:now.toISOString(),problem:problem??null}))}
           break}
+         case 'bills.view':result=billView(data,workspace.bills);break
          case 'capture.text':result='Room 204';break
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break
