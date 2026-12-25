@@ -60,6 +60,7 @@ public record Workspace
     public Habit[] Habits { get; init; } = [];
     public ClockSet Clocks { get; init; } = new();
     public Snippet[] Snippets { get; init; } = [];
+    public TidySet Tidy { get; init; } = new();
     public RestorePoint? Active { get; init; }
 
     public static string Id() => Guid.NewGuid().ToString("N");

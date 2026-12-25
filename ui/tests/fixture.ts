@@ -34,6 +34,7 @@ export async function start(page: Page, hash='') {
      layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],
      habits:sampleHabits(),clocks:sampleClocks(),
      snippets:[{id:'s1',name:'Meeting follow-up',text:'Hello,\n\nthank you for the call on {date}. Here is a short summary of what we agreed.',group:'Work',pinned:true},{id:'s2',name:'Support reply',text:'Hi {clipboard}, we are looking into it and will write back soon.',group:'Work',pinned:false},{id:'s3',name:'Home address',text:'12 Example Street\nSampletown',group:'',pinned:false}],
+     tidy:{suggest:false,most:50,rules:[{id:'t1',when:'name',value:'invoice',to:'Invoices',folder:null,enabled:true},{id:'t2',when:'ending',value:'jpg, png',to:'',folder:'E:\\Photos\\Unsorted',enabled:true},{id:'t3',when:'older',value:'90',to:'Old files',folder:null,enabled:false}]},
      rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
      presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},
        {id:'deep',name:'Deep work',color:'aqua',scheme:null,volume:null,micMute:true,quiet:true,keepAwake:false},
@@ -56,6 +57,7 @@ export async function start(page: Page, hash='') {
    win.chrome=win.chrome||{}
    win.chrome.webview={
      addEventListener(_key:string,cb:typeof notify){notify=cb},
+     postMessageWithAdditionalObjects(message:any,objects:ArrayLike<unknown>){win.dropped=[...objects as any].map((f:any)=>f.name);this.postMessage(message)},
      postMessage({id,command,data}:any){
        calls.push({command,data})
        let result=null
@@ -97,6 +99,13 @@ export async function start(page: Page, hash='') {
          case 'shots.list':result={items:[2,5,29,31].map((h,i)=>({name:'Capture 2026-09-0'+(h<24?9:8)+' 10-00-00-00'+i+(i===1?' edited':'')+'.png',at:new Date(now.getTime()-h*36e5).toISOString(),size:4e5*(i+1),online:i===3,width:1920,height:1080})),total:4,pins:0};break
          case 'files.state':result={busy:null,renames:3,undo:{count:4,at:now.toISOString(),from:'Hike 01.jpg',to:'IMG_2041.jpg'},pictures:[{id:'p1',name:'Lake.png',folder:'C:\\Pictures\\Trip',size:8e6},{id:'p2',name:'Forest.heic',folder:'C:\\Pictures\\Trip',size:3e6}],check:{id:'k',name:'setup.iso',folder:'C:\\Downloads',size:5e9},formats:['jpeg','png'],folder:'C:\\Pictures',scan:null,converted:false};break
          case 'files.rename.plan':result={plan:'plan1',rows:[['r1','IMG_1.jpg'],['r2','IMG_2.jpg'],['r3','Notes.txt']].map(([id,from])=>({id,folder:'C:\\Pictures\\Trip',from,to:data.rules.before+from,problem:data.rules.before.includes('?')?'Windows does not allow ? in a name.':null}))};break
+         case 'tidy.state':result={busy:null,undo:{count:12,at:now.toISOString(),folder:'C:\\Users\\Me\\Downloads'},folder:null,shelf:[{id:'s1',name:'Trip plan.pdf',folder:'C:\\Documents\\Trip',size:2e6},{id:'s2',name:'Lake at sunrise with a rather long name that has to be cut off somewhere near the end of the row.jpg',folder:'E:\\Photos\\Unsorted',size:8e6},{id:'s3',name:'Old draft.docx',folder:'C:\\Documents',size:-1}]};break
+         case 'tidy.plan':{
+          const names:[string,string,number,(string|null)?,(string|null)?][]=[['Lake.jpg','Pictures',4e6],['Forest.png','Pictures',8e6,'Forest (2).png'],['写真.heic','Pictures',3e6],['Clip.mp4','Videos',9e8],['Invoice March.pdf','Documents',3e5],['Notes.txt','Documents',900],['Report.docx','Documents',4e5],['Photos.zip','Archives',2e9],['setup.exe','Apps and installers',8e7],['data.xyz','Other',1e4],['Long.txt','Documents',10,null,'The name and its folder path are too long together.']]
+          const folders=[...new Set(names.map(n=>n[1]))]
+          result={plan:'p1',folder:'C:\\Users\\Me\\'+(data.place==='desktop'?'Desktop':'Downloads'),desktop:data.place==='desktop',app:false,stay:0,left:{folders:3,hidden:2,unfinished:1,busy:1,shortcuts:0,online:0,links:0,more:0},folders:folders.map(name=>({name,inside:true})),
+           rows:names.map(([name,to,size,as,problem],id)=>({id,name,to:folders.indexOf(to),as:as??null,size,modified:now.toISOString(),problem:problem??null}))}
+          break}
          case 'capture.text':result='Room 204';break
         case 'rule.save':workspace.rules=[{...data,id:'r1'}];send('state',{...workspace});break
          case 'rule.toggle':workspace.rules=workspace.rules.map((r:any)=>({...r,enabled:!r.enabled}));send('state',{...workspace});break

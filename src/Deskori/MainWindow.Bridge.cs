@@ -81,7 +81,8 @@ internal sealed partial class MainWindow
                 pages.Add(origin);
                 if (origin == view.CoreWebView2) unsaved = false; // the tray panel has no forms
             }
-            var result = await Dispatch(command, data);
+            // Dropped files only come along with the message itself.
+            var result = command == "tidy.shelf.drop" && origin == view.CoreWebView2 ? await DropOnShelf(args.AdditionalObjects) : await Dispatch(command, data);
             Reply(origin, new { type = "reply", id, result });
         }
         catch (Exception error)
@@ -115,6 +116,7 @@ internal sealed partial class MainWindow
                 break;
             case "visit":
                 page = p.Text("page", 24);
+                view.AllowExternalDrop = page == "tidy"; // the shelf is the only place that takes files
                 nextAudio = nextSample = nextTasks = nextMedia = 0;
                 if (page == "sound") _ = GetAudio();
                 break;

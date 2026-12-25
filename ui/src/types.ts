@@ -21,6 +21,7 @@ export type DriveHealth={name:string;kind:string;health:string;size:number}
 export type BigFile={path:string;size:number;modified:string}
 export type Reminder = {id:string;title:string;due:string;repeat:'none'|'daily'|'weekdays'|'weekly';done:boolean;fired:boolean;snoozeUntil:string|null;at?:string|null}
 export type Note = {id:string; title:string;body:string;pinned:boolean;updated:string}
+export type TidyRule = {id:string;when:'name'|'ending'|'older'|'larger';value:string;to:string;folder?:string|null;enabled:boolean}
 export type Snippet = {id:string;name:string;text:string;group:string;pinned:boolean}
 export type AppAlert = {id:string;kind:string;title:string;body:string;at:string;related?:string;read:boolean}
 export type Clock = {mode:'focus'|'break';seconds:number;remaining:number;end:string|null}
@@ -35,6 +36,7 @@ export type Workspace = {
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
   rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null; layouts?:WindowLayout[]; snippets:Snippet[]
   habits:Habit[]; clocks:{timers:Countdown[];cities:string[];watch:StopClock}
+  tidy:{suggest:boolean;most:number;rules:TidyRule[]}
 }
 export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;sleepTimer?:{action:'sleep'|'shutdown';at:string}|null;version:string}
 export type Disk = {root:string;name:string;total:number;free:number;format:string;type:string}
@@ -59,6 +61,7 @@ export type Dialog =
   | {kind:'habit'; item?:Habit}
   | {kind:'city'}
   | {kind:'snippet'; item?:Snippet}
+  | {kind:'tidyRule'; item?:TidyRule}
   | {kind:'device';item:Hardware}
   | {kind:'preset';item?:Preset}
   | {kind:'shortcut';item:Shortcut}
