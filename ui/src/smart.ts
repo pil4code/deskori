@@ -45,7 +45,7 @@ export function calculate(text:string):number|null{
 }
 
 const weekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
-const months='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
+export const months='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
 // A time phrase that was not understood. Better no reminder than one at the wrong time.
 const unclear=new RegExp(`\\b(every|each|daily|weekly|monthly|midnight|noon|morning|tmrw|tmr|tmw|(sun|mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?)(day)?s?|\\d{1,2}(st|nd|rd|th)|o'?clock|half past|quarter)\\b|\\bnext (week|month|year)\\b|\\b(\\d{1,2}(st|nd|rd|th)?( of)? (${months})|(${months}) \\d{1,2})\\b|\\b\\d{1,2}[/.]\\d{1,2}\\b|\\b\\d{4}-\\d|\\b\\d{1,2}:\\d\\d\\b|\\b(an?|\\d+) (minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\\b|\\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|few|couple of) (minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\\b|\\bin the (afternoon|evening)\\b|\\bat night\\b|\\b(and a half|today|tonight|tomorrow|am|pm)\\b|\\bat \\d`,'i')
 export type TypedReminder={title:string;due:Date;exact:boolean}

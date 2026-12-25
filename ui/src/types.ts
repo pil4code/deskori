@@ -26,6 +26,8 @@ export type AppAlert = {id:string;kind:string;title:string;body:string;at:string
 export type Clock = {mode:'focus'|'break';seconds:number;remaining:number;end:string|null}
 export type Preset = {id:string; name:string; color:Accent; scheme:string|null; volume:number|null; micMute:true|null; quiet:boolean|null; keepAwake:boolean; brightness?:number|null}
 export type Habit = {id:string;name:string;icon:string;accent:Accent;plans:{from:string;days:number[];target:number}[];log:Record<string,number>;nudge:string|null;archived:boolean}
+export type Interval='none'|'daily'|'weekdays'|'weekly'|'monthly'
+export type Todo = {id:string;title:string;note:string;due:string|null;planned:string|null;important:boolean;list:string;steps:{id:string;text:string;done:boolean}[];repeat:Interval;monthDay:number|null;done:string|null;next:string|null}
 export type Countdown = {id:string;name:string;seconds:number;remaining:number;end:string|null;repeat:boolean;finished:string|null}
 export type StopClock = {since:string|null;before:number;laps:number[]|null}
 export type Shortcut = {id:string;name:string;target:string;profileId:string|null;icon:string|null}
@@ -34,7 +36,7 @@ export type Workspace = {
   settings:Preferences; reminders:Reminder[]; notes:Note[]; alerts:AppAlert[]; clock:Clock|null
   sessions:{mode:string; seconds:number; at:string}[]; pins:string[]; pinNames:Record<string,string>; shortcuts:Shortcut[]
   rules:Rule[]; colors:string[]; presets:Preset[]; active:RestorePoint|null; layouts?:WindowLayout[]; snippets:Snippet[]
-  habits:Habit[]; clocks:{timers:Countdown[];cities:string[];watch:StopClock}
+  habits:Habit[]; tasks:{items:Todo[]}; clocks:{timers:Countdown[];cities:string[];watch:StopClock}
 }
 export type Runtime = {awake:boolean;startup:boolean;maximized:boolean;packaged:boolean;firstRun?:boolean;sleepTimer?:{action:'sleep'|'shutdown';at:string}|null;version:string}
 export type Disk = {root:string;name:string;total:number;free:number;format:string;type:string}
@@ -57,10 +59,11 @@ export type Dialog =
   | {kind:'reminder'; item?:Reminder; title?:string; due?:Date}
   | {kind:'note'; item?:Note}
   | {kind:'habit'; item?:Habit}
+  | {kind:'task'; item?:Todo; today?:boolean}
   | {kind:'city'}
   | {kind:'snippet'; item?:Snippet}
   | {kind:'device';item:Hardware}
   | {kind:'preset';item?:Preset}
   | {kind:'shortcut';item:Shortcut}
   | {kind:'confirm'; title:string;body:string;action:string;ok:()=>Promise<unknown>;destructive?:boolean}
-export type Widget = 'metrics'|'media'|'sound'|'focus'|'controls'|'reminders'|'habits'|'pins'
+export type Widget = 'metrics'|'media'|'sound'|'focus'|'controls'|'reminders'|'habits'|'tasks'|'pins'

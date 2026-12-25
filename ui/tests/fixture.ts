@@ -14,6 +14,18 @@ export async function start(page: Page, hash='') {
    const later=new Date(today);later.setHours(18,0,0,0)
    const machine={computer:'Studio PC',os:'Windows 11',cpu:'Intel Core i7-14700K',threads:28,gpus:['NVIDIA GeForce RTX 4070'],
      disks:[{root:'C:\\',name:'System',total:1000e9,free:400e9,type:'Fixed',format:'NTFS'}],plans:[{id:'one',name:'Balanced',current:true},{id:'two',name:'High performance'}]}
+   function sampleTasks(){
+     const task=(id:string,title:string,change={})=>({id,title,note:'',due:null,planned:null,important:false,list:'',steps:[],repeat:'none',monthDay:null,done:null,next:null,...change})
+     return [task('k1','Return library books',{due:'2026-09-07',list:'Errands'}),
+       task('k2','Pay rent',{due:'2026-09-09',important:true,list:'Home',repeat:'monthly',monthDay:9}),
+       task('k3','Prepare the team presentation',{due:'2026-09-09',list:'Work',note:'Keep it under ten minutes.',steps:[{id:'a',text:'Collect the numbers',done:true},{id:'b',text:'Draft the slides',done:false},{id:'c',text:'Practice once',done:false}]}),
+       task('k4','Choose a birthday present',{planned:'2026-09-09',list:'Family'}),
+       task('k5','Call the dentist',{due:'2026-09-10'}),
+       task('k6','Water the plants',{due:'2026-09-11',list:'Home',repeat:'weekly'}),
+       task('k7','Book train tickets for the autumn trip and compare the prices of the early and the late connection',{due:'2026-09-24',list:'Family',important:true}),
+       task('k8','Sort old photos',{list:'Home'}),
+       task('k9','Renew the passport',{due:'2026-09-08',done:'2026-09-08T10:00:00Z',list:'Errands'})]
+   }
    function sampleHabits(){
      const day=(back:number)=>{const d=new Date(2026,8,9-back);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
      const log=(goal:number,from:number,gap:number)=>Object.fromEntries(Array.from({length:120-from},(_,i)=>i+from).filter(i=>i%gap||!i).map(i=>[day(i),goal>1&&i%5===0?Math.ceil(goal/2):goal]))
@@ -32,7 +44,7 @@ export async function start(page: Page, hash='') {
      settings:{theme:'dark',accent:'iris',hotkey:false,deviceAlerts:true,closeToTray:true,banners:true,quiet:false,use24Hour:false,reducedMotion:true,focusMinutes:25,breakMinutes:5,clipboardHistory:true,clipboardImages:false,hotkeys:[]},
      reminders:[{id:'1',title:'Review game clips',due:today.toISOString(),repeat:'none',done:false,fired:false},{id:'2',title:'Back up project files',due:later.toISOString(),repeat:'daily',done:false,fired:false}],
      layouts:[{id:'l1',name:'Work',saved:now.toISOString(),windows:[{app:'editor',name:'Text editor',title:'Trip plan'},{app:'browser',name:'Browser',title:'News'},{app:'chat',name:'Chat',title:'Team'}]}],
-     habits:sampleHabits(),clocks:sampleClocks(),
+     habits:sampleHabits(),tasks:{items:sampleTasks()},clocks:sampleClocks(),
      snippets:[{id:'s1',name:'Meeting follow-up',text:'Hello,\n\nthank you for the call on {date}. Here is a short summary of what we agreed.',group:'Work',pinned:true},{id:'s2',name:'Support reply',text:'Hi {clipboard}, we are looking into it and will write back soon.',group:'Work',pinned:false},{id:'s3',name:'Home address',text:'12 Example Street\nSampletown',group:'',pinned:false}],
      rules:[],colors:['#AF52DE','#34C759'],notes:[],pins:[],shortcuts:[],sessions:[],alerts:[],active:null,clock:null,
      presets:[{id:'play',name:'Gaming',color:'iris',scheme:'two',volume:65,micMute:null,quiet:true,keepAwake:true},

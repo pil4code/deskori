@@ -34,7 +34,7 @@ import {ShotEditor} from './ShotEditor'
 import {HabitDialog,HabitsPage} from './Habits'
 import {CityDialog,ClockPage} from './Clock'
 import {calculate,convert,lengthText,parseReminder,parseTimer} from './smart'
-import {TasksPage} from './Tasks'
+import {TaskDialog,TasksPage} from './Tasks'
 import {StoragePage} from './Storage'
 import {TidyPage} from './Tidy'
 import {RecorderPage} from './Recorder'
@@ -156,6 +156,7 @@ type Command={name:string;icon:LucideIcon;run:()=>void;hint?:string;keywords?:st
 const createItems:Command[]=[
  {name:'New reminder',icon:AlarmClock,run:()=>pop({kind:'reminder'}),hint:'Ctrl R'},
  {name:'New note',icon:SquarePen,run:()=>pop({kind:'note'}),hint:'Ctrl N'},
+ {name:'New task',icon:CircleCheckBig,run:()=>pop({kind:'task'}),hint:'Tasks',keywords:'to-do'},
  {name:'New habit',icon:Flame,run:()=>pop({kind:'habit'}),hint:'Habits'},
  {name:'New snippet',icon:TextQuote,run:()=>pop({kind:'snippet'}),hint:'Text tools'},
  {name:'New profile',icon:Gamepad2,run:()=>pop({kind:'preset'}),hint:'Game hub'},
@@ -252,6 +253,7 @@ function Overlay(){
   case 'confirm':return <ConfirmDialog/>
   case 'reminder':return <ReminderDialog item={dialog.item} title={dialog.title} due={dialog.due}/>
   case 'note':return <NoteDialog item={dialog.item}/>
+  case 'task':return <TaskDialog item={dialog.item} today={dialog.today}/>
   case 'habit':return <HabitDialog item={dialog.item}/>
   case 'city':return <CityDialog/>
   case 'snippet':return <SnippetDialog item={dialog.item}/>
