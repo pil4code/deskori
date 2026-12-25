@@ -79,6 +79,16 @@ internal sealed partial class MainWindow
         await Until(() => Saved("idea").Body == "Something else", "the last one to save wins");
         t.Check(store.Current.Notes.Any(n => n.Id != "idea" && n.Body == "A thought about boats and trains") && idea.Paper.Text == "Something else", "the other text is kept as its own note");
 
+        // A checklist takes more room saved than shown, so the note can be full while typing.
+        string rows = string.Concat(Enumerable.Repeat("- [ ] ab\n", 3300));
+        Commit(store.Current with { Notes = [new("full", "Full", rows + new string('x', Stickies.MostText - rows.Length - 5), false, now), .. store.Current.Notes] });
+        await t.Api("sticky.open", new { id = "full" });
+        var full = stickies["full"].Paper;
+        full.Select(full.TextLength, 0);
+        foreach (char c in "abcdefg") SendMessageW(full.Handle, 0x102, c, 0);
+        t.Check(full.Text.EndsWith("xabcde") || full.Text.EndsWith("xabcdeg"), "a full note refuses more text and keeps what was typed: " + full.Text[^12..]);
+        await t.Api("note.delete", new { id = "full" });
+
         // Color, place, restart, removal.
         Keep(Stickies.Change(store.Current, "trip", k => k with { Color = "blue", Front = true }));
         trip.Remember(new(trip.Wanted.X - 40, trip.Wanted.Y + 30, trip.Wanted.Width + 80, trip.Wanted.Height));

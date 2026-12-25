@@ -19,10 +19,17 @@ test('plain words become a day, a list, a repeat and importance',()=>{
   ['party 5 March','Party|2027-03-05|||none'],['party on Sep 9','Party|2026-09-09|||none'],['party dec 24th','Party|2026-12-24|||none'],['trip 2026-10-02','Trip|2026-10-02|||none'],['trip 3 oct 2028','Trip|2028-10-03|||none'],['leap 29 feb','Leap|2028-02-29|||none'],
   ['odd 31 april','Odd 31 april||||none'],['pay on the 5th','Pay|2026-10-05|||none'],
   // Things that only look special stay in the title.
-  ['Call mom!','Call mom!||||none'],['Fix bug #123','Fix bug #123||||none'],['Learn C#','Learn C#||||none'],['Dinner by 2 chefs','Dinner by 2 chefs||||none'],['Buy milk next week','Buy milk next week||||none'],
+  ['Call mom!','Call mom!||||none'],['Fix bug #123','Fix bug #123||||none'],['Learn C#','Learn C#||||none'],['Dinner by 2 chefs','Dinner by 2 chefs||||none'],['Plan for next week','Plan for next week||||none'],['Read next week’s menu','Read next week’s menu||||none'],
+  // Next week is its Monday, or the day named with it.
+  ['Buy milk next week','Buy milk|2026-09-14|||none'],['next week call Sam','Call Sam|2026-09-14|||none'],['send it by next week !','Send it|2026-09-14|!||none'],['call Sam friday next week','Call Sam|2026-09-18|||none'],['call Sam next week on sunday','Call Sam|2026-09-20|||none'],['bins every friday next week','Bins|2026-09-18|||weekly'],
+  ['water plants every other day','Water plants|2026-09-09|||days2'],['water plants every 2 days','Water plants|2026-09-09|||days2'],['water plants every second day #home','Water plants|2026-09-09||Home|days2'],
+  ['bins every 2 weeks','Bins|2026-09-09|||weeks2'],['bins every other friday','Bins|2026-09-11|||weeks2'],['bins every two weeks on friday','Bins|2026-09-11|||weeks2'],['report fortnightly','Report|2026-09-09|||weeks2'],
+  ['bins every 3 weeks','Bins every 3 weeks||||none'],['pay every other month','Pay every other month||||none'],['walk every second monday','Walk every second monday||||none'],
   // A time stays readable.
   ['call Sam tomorrow at 5pm','Call Sam at 5pm|2026-09-10|||none'],['meet at 9:30','Meet at 9:30|2026-09-09|||none'],['meet at 9:30 am','Meet at 9:30 am|2026-09-10|||none']
  ])expect(read(text),text).toBe(want)
+ expect([13,14].map(d=>parseTask('call Sam next week',[],new Date(2026,8,d,9))!.due)).toEqual(['2026-09-14','2026-09-21']) // a Sunday and a Monday
+ expect(['bins every 3 weeks','pay tax every year','run each morning','read every day','pay insurance yearly','a yearly plan','Everyday things'].map(t=>parseTask(t,[],now)!.unread)).toEqual(['every 3 weeks','every year','each morning','','yearly','',''])
  expect(read('pay rent today',new Date(2026,8,9,23,50))).toBe('Pay rent|2026-09-09|||none')
  expect(read('pay rent tomorrow',new Date(2026,11,31,0,5))).toBe('Pay rent|2027-01-01|||none')
  expect(read('standup every weekday',new Date(2026,8,12,9))).toBe('Standup|2026-09-14|||weekdays')
@@ -199,6 +206,38 @@ test('the dialog edits everything, also from search',async({page})=>{
  await row(page,'k3').getByText('Prepare the team presentation').click()
  await nav(page,'Remove step 2');await nav(page,'No day');await nav(page,'Save changes')
  await expect.poll(async()=>(await sent(page,'tasks.save'))[1]).toEqual({id:'k3',title:'Prepare the team presentation',note:'Keep it under ten minutes.',due:'',repeat:'none',list:'Work',important:false,steps:[{id:'a',text:'Collect the numbers',done:true},{id:'c',text:'Practice once',done:false}]})
+ expect(errors).toEqual([])
+})
+
+test('a list can be renamed, and joining another one is told first',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Tasks');await nav(page,'All');await nav(page,'Rename list Home')
+ const dialog=page.getByRole('dialog',{name:'Rename list'}),name=dialog.getByLabel('Name')
+ await expect(name).toBeFocused();await expect(name).toHaveValue('Home')
+ await name.fill('home');await expect(dialog.locator('.hint')).toHaveCount(0)
+ await name.fill('work ')
+ await expect(dialog).toContainText('There is already a list named Work.');await expect(dialog.getByRole('button',{name:'Join lists'})).toBeVisible()
+ await name.fill('House')
+ if(process.env.SHOTS)await page.screenshot({path:'../artifacts/previews/pages/task-list.png',animations:'disabled'})
+ await dialog.getByRole('button',{name:'Rename',exact:true}).click()
+ await expect.poll(()=>sent(page,'tasks.list')).toEqual([{list:'Home',name:'House'}])
+ await expect(page.locator('.toast')).toContainText('List renamed')
+ expect(errors).toEqual([])
+})
+
+test('a repeat that is not understood is said plainly, and search finds tasks and bills',async({page})=>{
+ const errors=await start(page)
+ await nav(page,'Tasks')
+ await page.getByLabel('Add a task').fill('descale the kettle every 3 months')
+ await expect(page.locator('.taskRead')).toContainText('Deskori cannot repeat a task “every 3 months”. The words stay in the title.')
+ if(process.env.SHOTS)await page.screenshot({path:'../artifacts/previews/pages/task-unread.png',animations:'disabled'})
+ await page.getByLabel('Add a task').fill('descale the kettle every 2 weeks')
+ await expect(page.locator('.taskRead')).toHaveText(/Descale the kettle\s*Today\s*Every 2 weeks/)
+ for(const [query,title,field] of [['dentist','Edit task','Task'],['music stream','Edit bill','Name']]){
+   await page.keyboard.press('Control+k');await page.getByLabel('Search commands').fill(query);await page.keyboard.press('Enter')
+   await expect(page.getByRole('dialog',{name:title}).getByLabel(field,{exact:true})).toHaveValue(/dentist|Music/)
+   await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0)
+ }
  expect(errors).toEqual([])
 })
 

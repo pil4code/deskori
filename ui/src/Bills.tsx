@@ -44,7 +44,7 @@ export function BillDialog({item,idea}:{item?:Bill;idea?:Partial<Bill>}){
  const names=useMemo(()=>{const n=new Intl.DisplayNames('en-US',{type:'currency'});return list.map(c=>[c,n.of(c)??c]).sort((a,b)=>a[1].localeCompare(b[1]))},[list])
  const used=[...new Set([currency,...bills.items.map(b=>b.currency)])].filter(Boolean)
  const plain=currency?readAmount(amount,digits(currency)):null,ink=accent??kind(category)[2]
- const day=item?.next===next?item.day:+next.slice(8),ends=trying&&trial?trial:''
+ const day=item?.next===next&&item.repeat!=='weekly'?item.day:+next.slice(8),ends=trying&&trial?trial:''
  async function save(){
    if(!plain)throw new Error(currency&&!digits(currency)?'Enter a whole amount, such as 1200.':'Enter an amount, such as 9.99.')
    if(ends&&ends>next)throw new Error('The first payment cannot be before the free trial ends.')

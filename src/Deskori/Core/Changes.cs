@@ -81,10 +81,12 @@ public static class Changes
                 Exists(id == "" || s.Notes.Any(n => n.Id == id));
                 var title = p.Text("title", 120, false);
                 var body = p.GetProperty("body").GetString() ?? "";
+                // Only the title or the pin was changed here, so the text from the desktop stays.
+                if (p.TryGetProperty("base", out var seen) && seen.GetString() == body && s.Notes.FirstOrDefault(n => n.Id == id) is { } same) body = same.Body;
                 if (body.Length > 30000 || (title == "" && string.IsNullOrWhiteSpace(body)))
                     throw new ArgumentException("Add some text and keep your note under 30,001 characters.");
                 // The text on the desktop may be newer than the one this editor started from.
-                var other = p.TryGetProperty("base", out var seen) && s.Notes.FirstOrDefault(n => n.Id == id) is { } before ? Stickies.Overtaken(before, seen.GetString(), body, now) : null;
+                var other = seen.ValueKind == JsonValueKind.String && s.Notes.FirstOrDefault(n => n.Id == id) is { } before ? Stickies.Overtaken(before, seen.GetString(), body, now) : null;
                 Note note = new(id == "" ? Workspace.Id() : id, title, body, p.GetProperty("pinned").GetBoolean(), now);
                 return s with { Notes = [note, .. other == null ? [] : new[] { other }, .. s.Notes.Where(n => n.Id != id)] };
             }
@@ -93,6 +95,9 @@ public static class Changes
                 var note = s.Notes.SingleOrDefault(n => n.Id == id) ?? throw new KeyNotFoundException("That note no longer exists.");
                 var lines = note.Body.Split('\n');
                 int line = p.GetProperty("line").GetInt32();
+                // Typing on the desktop may have moved the line this page still shows.
+                if (p.TryGetProperty("text", out var shown) && shown.GetString() is { } wanted && lines.ElementAtOrDefault(line) != wanted)
+                    line = lines.Count(l => l == wanted) == 1 ? Array.IndexOf(lines, wanted) : -1;
                 if (line < 0 || line >= lines.Length || !System.Text.RegularExpressions.Regex.IsMatch(lines[line], @"^- \[[ xX]\] "))
                     throw new ArgumentException("That note has changed. Try again.");
                 lines[line] = (lines[line][3] == ' ' ? "- [x] " : "- [ ] ") + lines[line][6..];

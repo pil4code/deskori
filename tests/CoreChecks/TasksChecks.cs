@@ -39,6 +39,21 @@ static class TasksChecks
         check(chosen.Tasks.Items[0].Planned == "2026-03-11" && Do(chosen, "tasks.today", new { id = task.Id, value = false }).Tasks.Items[0].Planned == null, "choose for today and take it back");
         check(Do(Do(chosen, "tasks.today", new { id = task.Id, value = false }), "tasks.today", new { id = task.Id, value = true }, now.AddHours(14)).Tasks.Items[0].Planned == "2026-03-12", "after midnight today is the next day");
 
+        // Moved to a later day, a task leaves Today.
+        check(Do(chosen, "tasks.save", New("Pay", task.Id, "2026-03-20")).Tasks.Items[0].Planned == null, "a task moved to later is no longer chosen for today");
+        check(Do(chosen, "tasks.save", New("Pay", task.Id, "2026-03-13")).Tasks.Items[0].Planned == "2026-03-11", "a new name keeps the choice for today");
+
+        // Rename a list.
+        var lists = Add(New("C", list: "Work"), Add(New("B", list: "Home"), Add(New("A", list: "Home"))));
+        lists = Do(lists, "tasks.done", new { id = lists.Tasks.Items[0].Id, value = true });
+        string Lists(Workspace w) => string.Join(",", w.Tasks.Items.Select(t => t.List));
+        check(Lists(Do(lists, "tasks.list", new { list = "home", name = " House " })) == "House,House,Work", "rename a list, also for completed tasks");
+        check(Lists(Do(lists, "tasks.list", new { list = "Home", name = "HOME" })) == "HOME,HOME,Work", "change only the spelling");
+        check(Lists(Do(lists, "tasks.list", new { list = "Home", name = "work" })) == "Work,Work,Work", "a name in use joins the lists");
+        check(ReferenceEquals(lists, Do(lists, "tasks.list", new { list = "Home", name = "Home" })), "the same name changes nothing");
+        foreach (var bad in new[] { "", " ", new string('x', 41) }) reject(() => Do(lists, "tasks.list", new { list = "Home", name = bad }), "refuse a list name without sense");
+        reject(() => Do(lists, "tasks.list", new { list = "Gone", name = "Home" }), "refuse to rename a missing list");
+
         // Completing and taking it back.
         var done = Do(s, "tasks.done", new { id = task.Id, value = true });
         check(done.Tasks.Items.Single() is { Next: null } d && d.Done == now, "complete a task");
@@ -57,6 +72,8 @@ static class TasksChecks
             ("2026-03-13", "2026-03-13", "weekdays", null, "2026-03-16"), ("2026-03-13", "2026-03-14", "weekdays", null, "2026-03-16"), ("2026-03-11", "2026-03-11", "weekdays", null, "2026-03-12"),
             ("2026-03-11", "2026-03-11", "weekly", null, "2026-03-18"), ("2026-03-02", "2026-03-11", "weekly", null, "2026-03-16"), ("2026-03-04", "2026-03-11", "weekly", null, "2026-03-18"), ("2026-03-14", "2026-03-11", "weekly", null, "2026-03-21"),
             ("2026-03-28", "2026-03-28", "weekly", null, "2026-04-04"), // clocks change in between
+            ("2026-03-11", "2026-03-11", "days2", null, "2026-03-13"), ("2026-03-08", "2026-03-11", "days2", null, "2026-03-12"), ("2026-03-13", "2026-03-11", "days2", null, "2026-03-15"),
+            ("2026-03-11", "2026-03-11", "weeks2", null, "2026-03-25"), ("2026-02-20", "2026-03-11", "weeks2", null, "2026-03-20"), ("2026-12-28", "2026-12-28", "weeks2", null, "2027-01-11"),
             ("2026-01-31", "2026-01-31", "monthly", 31, "2026-02-28"), ("2026-02-28", "2026-02-28", "monthly", 31, "2026-03-31"), ("2026-03-31", "2026-03-31", "monthly", 31, "2026-04-30"),
             ("2028-01-31", "2028-01-31", "monthly", 31, "2028-02-29"), ("2028-02-29", "2028-02-29", "monthly", 29, "2028-03-29"), ("2026-12-31", "2026-12-31", "monthly", 31, "2027-01-31"),
             ("2026-01-15", "2026-03-11", "monthly", 15, "2026-03-15"), ("2026-01-05", "2026-03-11", "monthly", null, "2026-04-05"), ("2026-03-15", "2026-03-11", "monthly", 15, "2026-04-15"), ("2026-02-28", "2026-03-31", "monthly", 31, "2026-04-30")

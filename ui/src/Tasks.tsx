@@ -1,5 +1,5 @@
 import {memo,useEffect,useMemo,useRef,useState,type FormEvent,type KeyboardEvent,type PointerEvent,type ReactNode} from 'react'
-import {AlarmClock,AlarmClockPlus,CalendarDays,Check,ChevronDown,ChevronRight,Circle,CircleAlert,CircleCheckBig,Flag,GripVertical,ListTodo,NotepadText,Play,Plus,Repeat2,Sun,Sunrise,Tag,Trash2,X,type LucideIcon} from 'lucide-react'
+import {AlarmClock,AlarmClockPlus,CalendarDays,Check,ChevronDown,ChevronRight,Circle,CircleAlert,CircleCheckBig,Flag,GripVertical,ListTodo,NotepadText,Pencil,Play,Plus,Repeat2,Sun,Sunrise,Tag,Trash2,X,type LucideIcon} from 'lucide-react'
 import {act,confirmAction,go,markUnsaved,pop,rpc,snapshot,toast,useHub} from './bridge'
 import {dateKey,due,time} from './format'
 import {iconOf,useToday} from './Habits'
@@ -74,6 +74,17 @@ export function TaskDialog({item,today:fresh}:{item?:Todo;today?:boolean}){
  </Modal>
 }
 
+export function ListDialog({name}:{name:string}){
+ const {state:{tasks}}=useHub(),[value,set]=useState(name),same=(a:string,b:string)=>a.toLowerCase()===b.trim().toLowerCase()
+ const other=same(name,value)?undefined:tasks.items.find(t=>t.list&&same(t.list,value))?.list
+ return <Modal title="Rename list">
+  <Form submit={other?'Join lists':'Rename'} onSave={async()=>{await rpc('tasks.list',{list:name,name:value});toast(other?'Lists joined':'List renamed',other??value.trim())}}>
+   <label className="field">Name<input data-focus required maxLength={40} autoComplete="off" value={value} onChange={e=>set(e.target.value)} onFocus={e=>e.target.select()}/></label>
+   {other&&<p className="hint" role="status">There is already a list named {other}. Its tasks and these will be in one list.</p>}
+  </Form>
+ </Modal>
+}
+
 function Chip({icon:Icon,tone='',children}:{icon:LucideIcon;tone?:string;children:ReactNode}){return <span className={'taskChip '+tone}><Icon size={13}/><span className="ellipsis">{children}</span></span>}
 /** Shows what was understood before anything is added. */
 function QuickAdd({view,today}:{view:View;today:string}){
@@ -102,6 +113,7 @@ function QuickAdd({view,today}:{view:View;today:string}){
     {typed.repeat!=='none'&&<Chip icon={Repeat2} tone="on">{intervals[typed.repeat]}</Chip>}
     {typed.important&&<Chip icon={Flag} tone="flagged">Important</Chip>}
     {typed.list&&<Chip icon={Tag} tone="on">{typed.list}</Chip>}
+    {typed.unread&&<span className="taskUnread">Deskori cannot repeat a task “{typed.unread.toLowerCase()}”. The words stay in the title.</span>}
     {long&&<span className="errorText">This is too long for a title.</span>}
    </>:text.trim()?<span>Add a few words for the task itself.</span>:<span>Try “Pay rent friday”. Add ! for important and #home for a list.</span>}</div>
   {typed?.timed&&<div className="taskTimed"><AlarmClock size={15}/><span className="grow">Tasks have a day but do not ring. For {time(typed.timed.due,snapshot().state.settings.use24Hour)}, use a reminder.</span><Button small onClick={()=>pop({kind:'reminder',title:typed.timed!.title,due:typed.timed!.due})}>Set a reminder</Button></div>}
@@ -247,7 +259,7 @@ export function TasksPage(){
      {rest.length>0&&<section className="panel"><PanelTitle title="Today" icon={Sun}>{count(rest.length)}</PanelTitle><TaskList items={rest} today={today} day={today}/></section>}
      {!waiting&&empty(Sun,none?'What needs to be done?':'All clear for today',none?'Type it above. Give it a day, a list or a few steps, or just get it out of your head.':'Pick something from All with the sun button, or enjoy the free time.')}</>}
     {view==='upcoming'&&(days.length?<section className="panel taskDaysPanel">{days.map(([day,items])=><div key={day} role="group" aria-label={fullDay(day,today)}><h2>{fullDay(day,today)}</h2><TaskList items={items} today={today} day={day}/></div>)}</section>:empty(CalendarDays,'Nothing ahead','Tasks with a day after today appear here.'))}
-    {view==='all'&&(open.length?lists.map(([name,items])=><section className="panel" key={name}><PanelTitle title={name||(lists.length>1?'No list':'Tasks')} icon={name?Tag:ListTodo}>{count(items.length)}</PanelTitle><TaskList items={items} today={today} list={false}/></section>):empty(ListTodo,'No open tasks','Add one above. Write #home to put it in a list.'))}
+    {view==='all'&&(open.length?lists.map(([name,items])=><section className="panel" key={name}><PanelTitle title={name||(lists.length>1?'No list':'Tasks')} icon={name?Tag:ListTodo}>{count(items.length)}{name&&<IconButton icon={Pencil} size={15} label={'Rename list '+name} onClick={()=>pop({kind:'taskList',name})}/>}</PanelTitle><TaskList items={items} today={today} list={false}/></section>):empty(ListTodo,'No open tasks','Add one above. Write #home to put it in a list.'))}
     {view==='done'&&(done.length?<section className="panel"><PanelTitle title="Done" icon={CircleCheckBig}>{count(done.length)}<Button small tone="quiet" onClick={()=>confirmAction('Clear completed tasks?',(total===1?'The completed task':'All '+total+' completed tasks')+' will be deleted. This cannot be undone.','Clear',async()=>{await rpc('tasks.clear');undo=null},true)}>Clear</Button></PanelTitle>{done.map(t=><DoneRow key={t.id} item={t} today={today}/>)}</section>:empty(CircleCheckBig,'Nothing completed yet','Tasks you check off appear here.'))}
    </div>
    {view==='today'&&<YourDay today={today} openDone={()=>setView('done')}/>}

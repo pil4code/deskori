@@ -25,7 +25,7 @@ public static class Tasks
     private static string Key(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     private static bool Day(string? text, out DateOnly day) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day) && day >= first && day <= last;
-    private static bool Interval(string? repeat) => repeat is "none" or "daily" or "weekdays" or "weekly" or "monthly";
+    private static bool Interval(string? repeat) => repeat is "none" or "daily" or "days2" or "weekdays" or "weekly" or "weeks2" or "monthly";
     private static bool Weekend(DateOnly day) => day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
     private static DateOnly Workday(DateOnly day)
     {
@@ -41,7 +41,11 @@ public static class Tasks
         {
             case "daily": return after.AddDays(1);
             case "weekdays": return Workday(after.AddDays(1));
-            case "weekly": return due.AddDays(((after.DayNumber - due.DayNumber) / 7 + 1) * 7);
+            case "days2":
+            case "weekly":
+            case "weeks2":
+                int step = repeat == "days2" ? 2 : repeat == "weekly" ? 7 : 14;
+                return due.AddDays(((after.DayNumber - due.DayNumber) / step + 1) * step);
             case "monthly":
             {
                 int own = monthDay ?? due.Day;
@@ -86,6 +90,15 @@ public static class Tasks
             int at = Math.Clamp(p.GetProperty("index").GetInt32(), 0, items.Length);
             return With(s, [.. items[..at], task, .. items[at..]]);
         }
+        if (command == "tasks.list")
+        {
+            string old = p.Text("list", ListLength), name = p.Text("name", ListLength);
+            bool Is(Todo t, string list) => t.List.Equals(list, StringComparison.OrdinalIgnoreCase);
+            if (!items.Any(t => Is(t, old))) throw new InvalidOperationException("That list is no longer available.");
+            // A name already in use joins the two lists and keeps its spelling.
+            name = items.FirstOrDefault(t => Is(t, name) && !Is(t, old))?.List ?? name;
+            return items.All(t => !Is(t, old) || t.List == name) ? s : With(s, items.Select(t => Is(t, old) ? t with { List = name } : t));
+        }
         var id = p.Text("id", 64, false);
         var item = items.SingleOrDefault(t => t.Id == id);
         if (item == null && (command != "tasks.save" || id != "")) throw new InvalidOperationException("That task is no longer available.");
@@ -120,7 +133,9 @@ public static class Tasks
                     bool chosen = p.TryGetProperty("today", out var pick) && pick.GetBoolean();
                     return With(s, [.. items, new(Workspace.Id(), title, note, due == "" ? null : due, chosen ? Key(today) : null, important, list, [.. steps], repeat, monthDay)]);
                 }
-                return Put(Open() with { Title = title, Note = note, Due = due == "" ? null : due, Important = important, List = list, Steps = [.. steps], Repeat = repeat, MonthDay = monthDay });
+                // Moved to a later day, it is no longer meant for the day it was chosen for.
+                bool later = due != (item.Due ?? "") && string.CompareOrdinal(due, Key(today)) > 0;
+                return Put(Open() with { Title = title, Note = note, Due = due == "" ? null : due, Planned = later ? null : item.Planned, Important = important, List = list, Steps = [.. steps], Repeat = repeat, MonthDay = monthDay });
             }
             case "tasks.done":
             {
