@@ -44,6 +44,19 @@ File tools
   Converted pictures are saved as copies in a Converted folder. Originals are never changed.
   Duplicates you remove go to the Recycle Bin.
 
+Tidy up
+  Pick a folder, look at the preview, untick what should stay, then press Tidy. Nothing is ever replaced.
+  The last tidy can be undone, also after a restart. The shelf only remembers where files are.
+
+Storage map
+  A scan only reads names and sizes. Items you remove go to the Recycle Bin after a question.
+  Folders that belong to Windows, your apps or your account cannot be removed from here.
+
+Recorder
+  The microphone is off until you turn it on. A small window shows that a recording is running.
+  Videos are saved in Videos\Deskori and voice memos in Music\Deskori.
+  Ctrl + Alt + Shift + R stops a recording once you turn it on in Tools.
+
 Text tools
   A snippet can fill in the date, the time or the text you copied last. Find it with Ctrl + K.
   Passwords are made on this PC and never saved. Keep them in your password manager.
@@ -56,6 +69,7 @@ PC care
 
 Sidebar and calendar
   Click a heading such as System to fold its pages away.
+  Point at a page and click its star to keep it under Favorites at the top. Right-click for more.
   Reminders has a Calendar view. Pick a day and press + to add one there.
 
 Connection check
@@ -78,6 +92,18 @@ Habits and Clock
   World clock: move the slider to see what time it is elsewhere when you plan a call.
   Focus sounds are on the Focus timer page and can start and pause with it.
 
+Tasks and Bills
+  Type a task the way you would say it, such as "pay rent friday #home !". A task has a day, not a time.
+  Use a reminder when you want to be told at a certain time.
+  Bills is your own list. Deskori never pays or cancels anything. Different currencies are not mixed.
+
+Sticky notes
+  In Notes, put a note on the desktop. Closing the sticky keeps the note.
+
+Screen time
+  Off until you turn it on. It keeps app names and minutes, never window titles, websites or text.
+  Limits and breaks only remind you. They never close or block an app.
+
 Timers and alerts
   Closing the window keeps the app in the system tray by default. Double-click its tray icon to reopen.
   Keep the app running for on-time reminders. Missed alerts appear on the next launch.
@@ -93,7 +119,7 @@ Game hub
   Keep awake ends when the app quits. Restoring a previously live microphone can unmute it.
 
 Your data
-  Local files include private notes, schedules, habits, snippets, launcher paths and recent Deskori alerts.
+  Local files include private notes, schedules, tasks, habits, bills, snippets, launcher paths and recent Deskori alerts.
   The portable version uses %LOCALAPPDATA%\Deskori. Keep this folder out of GitHub.
   Settings > Local data saves and restores a backup. It is a readable file, so store it safely.
   Deskori has no cloud sync or analytics.
