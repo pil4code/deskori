@@ -29,6 +29,20 @@ internal static class Audio
         catch (COMException) { return null; }
     }
 
+    // Windows needs around 50 ms of work for one name, and the mixer reads every second or two.
+    private static readonly Dictionary<string, (string Name, long Until)> Names = [];
+    private static string NameOf(MMDevice device)
+    {
+        string id = device.ID;
+        long now = Environment.TickCount64;
+        if (Names.TryGetValue(id, out var known) && now < known.Until) return known.Name;
+        string name = device.FriendlyName;
+        Names[id] = (name, now + 300000);
+        return name;
+    }
+    /// <summary>Devices changed or someone asked for fresh data, so read the names again.</summary>
+    public static void ForgetNames() { lock (Gate) Names.Clear(); }
+
     private static string AppName(AudioSessionControl channel)
     {
         if (channel.IsSystemSoundsSession) return "System sounds";
@@ -75,7 +89,7 @@ internal static class Audio
                         try
                         {
                             var volume = device.AudioEndpointVolume;
-                            devices.Add(new(device.ID, device.FriendlyName, flow == DataFlow.Capture,
+                            devices.Add(new(device.ID, NameOf(device), flow == DataFlow.Capture,
                                 device.ID == primary, Level(volume.MasterVolumeLevelScalar), volume.Mute));
                             if (mixer && primary == device.ID && flow == DataFlow.Render)
                                 ForChannels(device, c => sessions.Add(new(c.GetSessionInstanceIdentifier,

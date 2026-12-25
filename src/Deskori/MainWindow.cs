@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 using Deskori.Core;
 using Deskori.Windows;
 
@@ -8,7 +7,7 @@ namespace Deskori;
 
 internal sealed partial class MainWindow : Form
 {
-    private WebView2 view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
+    private PageView view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
     private readonly NotifyIcon tray = new();
     private readonly System.Windows.Forms.Timer tick = new() { Interval = 500 };
     private readonly LocalStore store;
@@ -85,7 +84,7 @@ internal sealed partial class MainWindow : Form
                 clips.Load();
                 trends.Load();
                 WatchClipboard(store.Current.Settings.ClipboardHistory);
-                var keys = store.Current.Settings.Hotkeys ?? [];
+                string[] keys = [.. (store.Current.Settings.Hotkeys ?? []).Where(Shortcuts.ContainsKey)]; // another version may know more of them
                 var taken = SyncHotkeys(keys, keys);
                 if (taken.Length > 0) store.Keep(store.Current.Notify("system", "Shortcut unavailable",
                     string.Join(", ", taken) + " is in use by another app. Deskori tries again next time it starts.", DateTimeOffset.Now));
@@ -265,8 +264,13 @@ internal sealed partial class MainWindow : Form
     private void HideToTray()
     {
         Hide();
-        
         // The visibility of this form gates sensor polling. Scheduling stays active.
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        view.Seen(Visible);
     }
 
     private string balloonPage = "alerts";
@@ -278,11 +282,18 @@ internal sealed partial class MainWindow : Form
         tray.ShowBalloonTip(time, title, body, icon);
     }
 
-    private void Announce(Alert alert)
+    private readonly Banners banners = new();
+    private void Announce(Alert alert, string page = "alerts")
     {
-        if (verify || store.Current.Settings.Quiet || !store.Current.Settings.Banners) return;
-        if (ready && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) Push("banner", alert);
-        else Balloon(7000, alert.Title, alert.Body, "alerts");
+        if (!verify && store.Current.Settings is { Quiet: false, Banners: true }) banners.Add(alert, page);
+    }
+
+    private void BannerStep(long time)
+    {
+        if (store.Current.Settings is not { Quiet: false, Banners: true }) { banners.Clear(); return; } // turned on meanwhile
+        if (banners.Take(time) is not { } next) return;
+        if (ready && Visible && ContainsFocus && WindowState != FormWindowState.Minimized) Push("banner", next.Alert);
+        else Balloon(7000, next.Alert.Title, next.Alert.Body, next.Page);
     }
 
     private bool unsaved; // the page has an open form with edits
@@ -416,6 +427,7 @@ internal sealed partial class MainWindow : Form
                 };
                 return;
             case WmHotkey when (int)message.WParam == Integration.ShortcutId:
+                if (picking) return; // Deskori would come up inside the picture
                 Reveal();
                 Push("navigate", "search");
                 return;

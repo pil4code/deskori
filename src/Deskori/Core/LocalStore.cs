@@ -64,15 +64,16 @@ public sealed class LocalStore
         catch (JsonException) { throw new InvalidDataException("That file is not a Deskori backup."); }
         try { saved = Read(file); }
         catch (JsonException) { throw new InvalidDataException("That file is not a Deskori backup."); }
+        // Two items with one ID could never be changed again, so only the first stays.
         T[] Clean<T>(T[] items, Func<T, bool> valid) where T : class => items.Where(i => i != null && valid(i)).ToArray();
         saved = saved with
         {
             Settings = Changes.Validate(saved.Settings) with { Quiet = now.Settings.Quiet }, // may belong to a profile or rule
-            Notes = Clean(saved.Notes, n => n is { Id: not null, Title: not null, Body: not null }),
-            Reminders = Clean(saved.Reminders, r => r is { Id: not null, Title: not null, Repeat: "none" or "daily" or "weekly" or "weekdays" }),
+            Notes = [.. Clean(saved.Notes, n => n is { Id: not null, Title: not null, Body: not null }).DistinctBy(n => n.Id)],
+            Reminders = [.. Clean(saved.Reminders, r => r is { Id: not null, Title: not null, Repeat: "none" or "daily" or "weekly" or "weekdays" }).DistinctBy(r => r.Id)],
             Alerts = Clean(saved.Alerts, a => a is { Id: not null, Kind: not null, Title: not null, Body: not null }),
-            Presets = Clean(saved.Presets, p => p is { Id: not null, Name: not null, Color: not null, Volume: null or >= 0 and <= 100, Brightness: null or >= 0 and <= 100, MicMute: not false }),
-            Shortcuts = Clean(saved.Shortcuts, s => s is { Id: not null, Name: not null, Target: not null }),
+            Presets = [.. Clean(saved.Presets, p => p is { Id: not null, Name: not null, Color: not null, Volume: null or >= 0 and <= 100, Brightness: null or >= 0 and <= 100, MicMute: not false }).DistinctBy(p => p.Id)],
+            Shortcuts = [.. Clean(saved.Shortcuts, s => s is { Id: not null, Name: not null, Target: not null }).DistinctBy(s => s.Id)],
             Sessions = Clean(saved.Sessions, s => s.Mode is "focus" or "break"),
             Pins = Clean(saved.Pins, _ => true),
             Colors = Clean(saved.Colors, c => c.Length == 7 && c[0] == '#' && c[1..].All(char.IsAsciiHexDigit)),
@@ -99,7 +100,7 @@ public sealed class LocalStore
                 var check = Orphan(r) ? r with { Do = "quiet", Target = "" } : r;
                 try { return r.Id != null && Automation.Validate(check, saved) != null; }
                 catch (ArgumentException) { return false; }
-            }).Select(r => Orphan(r) ? r with { Enabled = false } : r).ToArray()
+            }).DistinctBy(r => r.Id).Select(r => Orphan(r) ? r with { Enabled = false } : r).ToArray()
         };
     }
 

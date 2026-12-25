@@ -15,6 +15,13 @@ internal sealed partial class MainWindow
     {
         string output = Environment.GetEnvironmentVariable("DESKORI_CHECKS") ?? directory;
         Directory.CreateDirectory(output);
+        if (int.TryParse(Environment.GetEnvironmentVariable("DESKORI_IDLE"), out int idle))
+        {
+            for (int i = 0; i < 100 && !ready; i++) await Task.Delay(100);
+            await MeasureIdle(idle, Path.Combine(output, "idle.txt"));
+            Quit();
+            return;
+        }
         var browser = view.CoreWebView2;
         async Task<string> Js(string js) => await browser.ExecuteScriptAsync(js);
         async Task WaitFor(string js)
@@ -114,6 +121,11 @@ internal sealed partial class MainWindow
         string alarm = store.Current.Reminders.Single().Id;
         await Api("window", new { action = "tray" });
         Check(!Visible, "hide to tray");
+        await WaitFor("document.hidden");
+        await Js("(window.silent=new AudioContext()).resume(),0");
+        await WaitFor("window.silent.state==='running'");
+        await Js("window.silent.close(),0");
+        Check(view.CoreWebView2.MemoryUsageTargetLevel == CoreWebView2MemoryUsageTargetLevel.Low, "in the tray the page rests, and sounds still play");
         for (int i = 0; i < 40 && store.Current.Alerts.Length == 0; i++) await Task.Delay(100);
         Check(store.Current.Alerts.Single().Related == alarm, "hidden window reminder delivery");
         await Api("reminder.snooze", new { id = alarm, minutes = 10 });
@@ -122,7 +134,8 @@ internal sealed partial class MainWindow
         Check(store.Current.Reminders.Single().Done, "complete reminder");
         Show();
         await WaitFor("document.querySelector('.emptyUpcoming')");
-        Check(Visible, "reopen after tray");
+        await WaitFor("!document.hidden");
+        Check(Visible && view.CoreWebView2.MemoryUsageTargetLevel == CoreWebView2MemoryUsageTargetLevel.Normal, "reopen after tray");
         var consent = await Api("inbox.read", new { });
         Check(consent is Windows.InboxResult { Status: "ask" or "portable", Items.Length: 0 }, "no Windows inbox reads before consent");
         Commit(new Workspace());
@@ -210,6 +223,9 @@ internal sealed partial class MainWindow
         await using (var stream = File.Create(Path.Combine(output, "tray.png")))
             await panel!.View.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
         Check(await panel!.View.CoreWebView2.ExecuteScriptAsync("(e=>e.scrollHeight-e.clientHeight)(document.querySelector('.trayView'))") == "0", "tray panel fits its content");
+        panel.Hide();
+        for (int i = 0; i < 50 && await panel.View.CoreWebView2.ExecuteScriptAsync("document.hidden") != "true"; i++) await Task.Delay(50);
+        Check(await panel.View.CoreWebView2.ExecuteScriptAsync("document.hidden") == "true", "a closed tray panel rests too");
         ClosePanel();
 
         // Drive the real full-screen picker with mouse messages. Nothing is saved or copied.

@@ -104,6 +104,7 @@ internal sealed partial class MainWindow
         {
             case "init":
                 ready = true;
+                view.Seen(Visible); // it may have loaded while Deskori is in the tray
                 nextSample = nextAudio = 0;
                 Push("state", state);
                 Push("runtime", Runtime());

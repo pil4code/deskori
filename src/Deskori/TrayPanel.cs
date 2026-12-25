@@ -1,13 +1,12 @@
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 
 namespace Deskori;
 
 /// <summary>The small control center above the tray icon. Created on first use.</summary>
 internal sealed class TrayPanel : Form
 {
-    public readonly WebView2 View = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
+    public readonly PageView View = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
     public long HiddenAt { get; private set; }
 
     private readonly bool unseen;
@@ -69,7 +68,7 @@ internal sealed class TrayPanel : Form
     }
 
     protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); Hide(); }
-    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (!Visible) HiddenAt = Environment.TickCount64; }
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (!Visible) HiddenAt = Environment.TickCount64; View.Seen(Visible); }
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
